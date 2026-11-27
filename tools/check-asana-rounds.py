@@ -317,7 +317,14 @@ def flow(s):
 # so "the sound happened" is checked as "oscillators were started"
 TIMER_INIT = """(()=>{window.__tones=0;window.__buzz=0;var C=window.AudioContext||window.webkitAudioContext;
   if(C){var o=C.prototype.createOscillator;C.prototype.createOscillator=function(){window.__tones++;return o.apply(this,arguments);};}
-  Object.defineProperty(navigator,'vibrate',{value:function(){window.__buzz++;return true;},configurable:true});})()"""
+  Object.defineProperty(navigator,'vibrate',{value:function(){window.__buzz++;return true;},configurable:true});
+  /* iPhone Safari stand-ins: navigator.audioSession (Safari only) and a handle on the page's context, so a check can
+     put it in Safari's non-standard "interrupted" state and count resume() calls */
+  if(!navigator.audioSession)Object.defineProperty(navigator,'audioSession',{value:{type:'auto'},configurable:true});
+  window.__resumes=0;
+  if(C){var rs=C.prototype.resume;C.prototype.resume=function(){window.__resumes++;return rs.apply(this,arguments);};
+    var W=function(o){var c=o===undefined?new C():new C(o);window.__ac=c;return c;};W.prototype=C.prototype;
+    window.AudioContext=W;try{delete window.webkitAudioContext;}catch(e){}}})()"""
 CHIPS = ['0:30', '0:45', '1:00', '1:04', 'Custom']
 
 
@@ -528,6 +535,44 @@ def timer_flow(browser, base, label):
         check(snd.get_attribute('aria-pressed') == 'true', 'and back on')
         check(tones() > t, 'turning sound on plays a short beep to show it works')
 
+    def iphone():
+        # iPhone Safari gives web audio the "ambient" session, which the ring/silent switch mutes, and after a locked
+        # screen, a call or another app's sound it leaves the context "interrupted" (not "suspended"). Either way
+        # the page showed "Time up" and played nothing.
+        def resumes():
+            return p.evaluate('window.__resumes')
+
+        def interrupt(on):
+            p.evaluate("""on => on ? Object.defineProperty(window.__ac,'state',{get:()=>'interrupted',configurable:true})
+                                   : delete window.__ac.state""", on)
+
+        p.evaluate("navigator.audioSession.type='auto'")
+        p.locator('#tGo').click()
+        kind = p.evaluate('navigator.audioSession.type')
+        check(kind == 'playback', "Start asks for the 'playback' audio session, which the silent switch does not mute (%r)" % kind)
+
+        interrupt(True)
+        r = resumes()
+        run(70000)
+        check(state() == 'up', 'the hold ends (%r)' % state())
+        check(resumes() > r, 'time up wakes an "interrupted" context before the chime (%d resume calls)' % (resumes() - r))
+        p.locator('#tReset').click()
+
+        p.locator('#tGo').click()
+        interrupt(True)
+        r = resumes()
+        p.locator('#tLeft').click()
+        check(resumes() > r, 'a tap while a hold runs wakes an "interrupted" context, inside the tap (%d)' % (resumes() - r))
+        r = resumes()
+        p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        check(resumes() > r, 'coming back to the page wakes it too (%d)' % (resumes() - r))
+        p.locator('#tReset').click()
+
+        r = resumes()
+        p.locator('#tLeft').click()
+        check(resumes() == r, 'with no hold going a tap leaves the sound alone, so music in another app is not cut (%d)' % (resumes() - r))
+        interrupt(False)
+
     def session_end():
         if not p.locator('#roundsSel').is_visible():
             p.locator('#editRoutine > summary').click()
@@ -548,7 +593,7 @@ def timer_flow(browser, base, label):
                          ('timer: Done waits for Start', done_waits), ('timer: Undo stops it', undo_stops),
                          ('timer: Reset and Done', reset_and_done), ('timer: change while running', change_while_running),
                          ('timer: custom', customs), ('timer: editor', editor), ('timer: sound off', sound),
-                         ('timer: session end', session_end)]:
+                         ('timer: iPhone sound', iphone), ('timer: session end', session_end)]:
             run_section(name, fn)
         SECTION[0] = label + ': timer browser'
         for e in s.errors:

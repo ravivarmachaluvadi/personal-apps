@@ -520,10 +520,23 @@ input[type=text],input[type=number],select{font:15px Lexend,system-ui,sans-serif
   }
 
   /* sound: a soft blip for the last three seconds, a rising chime at time up (Dumbbell Dojo's rest bell).
-     Audio is unlocked by the tap that starts a timer or turns sound on */
+     Audio is unlocked by the tap that starts a timer or turns sound on.
+     iPhone: Safari gives web audio the "ambient" session, which the ring/silent switch mutes, so the timer asks for
+     "playback" like the Clock app's timer (iOS 17 and later). After a locked screen, a call or another app's sound
+     Safari leaves the context "interrupted", not "suspended", so anything but running is resumed */
   var AC=null;
   function soundOn(){return lsGet(SOUND_KEY,'')!=='off';}
-  function ensureAudio(){try{if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C();}if(AC&&AC.state==='suspended')AC.resume();}catch(e){}}
+  function ensureAudio(){
+    try{
+      var as=navigator.audioSession;if(as&&as.type!=='playback')as.type='playback';
+      if(AC&&AC.state==='closed')AC=null;
+      if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C();}
+      if(AC&&AC.state!=='running'){var r=AC.resume();if(r&&r.catch)r.catch(function(){});}
+    }catch(e){}
+  }
+  /* a tap while a hold runs or rings wakes the sound inside the tap, where iPhone Safari allows it; with no hold
+     going taps leave it alone, so music playing in another app is not cut off */
+  function wakeAudio(){if(AC&&T.state!=='idle'&&soundOn())ensureAudio();}
   function tone(f,t0,dur,g){
     var o=AC.createOscillator(),o2=AC.createOscillator(),gn=AC.createGain(),g2=AC.createGain();
     o.type='sine';o.frequency.value=f;o2.type='triangle';o2.frequency.value=f*2;g2.gain.value=.18;
@@ -817,7 +830,8 @@ input[type=text],input[type=number],select{font:15px Lexend,system-ui,sans-serif
   /* any tap on the timer (not on its buttons) silences the chime */
   $('#timer').addEventListener('click',function(e){if(!e.target.closest('button,input'))stopRing();});
   /* back on the page: a hold that ended while the phone was away rings now, and the screen is kept on again */
-  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){dayCheck();if(T.state==='run'){wake(true);tick();}else if(T.state==='up')wake(true);}});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){dayCheck();wakeAudio();if(T.state==='run'){wake(true);tick();}else if(T.state==='up')wake(true);}});
+  ['touchend','click'].forEach(function(ev){document.addEventListener(ev,wakeAudio,true);});
   window.addEventListener('focus',function(){dayCheck();});
   setInterval(function(){dayCheck();},60000);
 
