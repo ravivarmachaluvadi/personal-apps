@@ -48,6 +48,8 @@ button,select,input,textarea{font:inherit;color:inherit}
 .pop .row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
 .pop .row .sel{width:170px}
 .pop hr{width:100%;border:0;border-top:1px solid var(--line);margin:2px 0}
+#liveLookBtn{width:100%;justify-content:center}
+#curveNote{margin:-4px 0 0;font-size:11.5px;line-height:1.4;color:var(--muted)}
 .chk{display:flex;align-items:center;gap:9px;font-size:13px;cursor:pointer;user-select:none}
 .chk input{width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}
 
@@ -116,6 +118,18 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 .zoombar .btn:hover{border-color:var(--line)}
 #zoomLbl{min-width:48px;text-align:center;font:12px "IBM Plex Mono",ui-monospace,monospace;color:var(--muted)}
 #viewer:fullscreen{background:var(--stage)}
+
+/* the strip a folded pane leaves at the edge: click it to bring the pane back */
+.rail{flex:0 0 30px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0;border:0;background:var(--surface);color:var(--muted);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
+#edRail{border-right:1px solid var(--line)}
+#panelRail{border-left:1px solid var(--line)}
+.rail:hover{background:var(--surface-2);color:var(--text)}
+.rail:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.rail svg{width:16px;height:16px;flex:none}
+.rail span{writing-mode:vertical-rl;letter-spacing:.03em}
+.rail .rc{min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--accent);color:#FFFFFF;font-size:11px;line-height:20px;text-align:center}
+#editorHide{margin-left:auto;flex:none}
+#live:not([hidden])+#editorHide{margin-left:6px}
 
 /* the side panel */
 #panel{flex:0 0 340px;display:flex;flex-direction:column;min-height:0;background:var(--surface);border-left:1px solid var(--line)}
@@ -186,13 +200,14 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   #viewer{flex-direction:column}
   #panel{flex:0 0 auto;max-height:44%;border-left:0;border-top:1px solid var(--line)}
   .zoombar{right:8px;bottom:8px}
+  .rail,#editorHide{display:none}   /* a phone has the Text and Steps buttons for this */
 }
 @media (max-width:600px){
   .brand{font-size:0;gap:0;margin-right:0}
   #oneBtn{display:none}
 }
 </style>
-<script src="../docs/vendor/mermaid@11.15.0/mermaid.min.js"></script>
+<script src="../docs/vendor/mermaid@12.4.1/mermaid.min.js"></script>
 </head>
 <body>
 <div id="app">
@@ -206,15 +221,21 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     <input type="file" id="folderInput" webkitdirectory multiple hidden>
     <button class="btn" id="reopenBtn" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl" id="reopenName"></span></button>
     <details class="menu" id="styleMenu">
-      <summary class="btn" aria-label="Style" title="Theme, arrows, look, numbers, colours, animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-2 0-.6-.3-1-.6-1.4-.3-.4-.6-.8-.6-1.4 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-4-4-7.2-9-7.2z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="7.5" cy="11" r="1.4" fill="currentColor"/><circle cx="10" cy="7" r="1.4" fill="currentColor"/><circle cx="15" cy="7.5" r="1.4" fill="currentColor"/></svg><span class="lbl">Style</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <summary class="btn" aria-label="Style" title="Theme, layout, arrows, look, numbers, colours, animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-2 0-.6-.3-1-.6-1.4-.3-.4-.6-.8-.6-1.4 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-4-4-7.2-9-7.2z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="7.5" cy="11" r="1.4" fill="currentColor"/><circle cx="10" cy="7" r="1.4" fill="currentColor"/><circle cx="15" cy="7.5" r="1.4" fill="currentColor"/></svg><span class="lbl">Style</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
       <div class="pop" id="stylePop">
+        <button class="btn small" id="liveLookBtn" type="button" title="Theme Auto, layout ELK, look Neo and no role colours: what the Mermaid Live Editor shows">Live Editor look</button>
         <label class="row">Theme <select class="sel" id="themeSel">
-          <option value="auto">Auto (follows the page)</option><option value="default">Default</option><option value="neutral">Neutral</option>
-          <option value="forest">Forest</option><option value="dark">Dark</option><option value="base">Base</option></select></label>
+          <option value="auto">Auto (follows the page)</option>
+          <option value="redux-color">Redux colour (Live Editor)</option><option value="redux">Redux</option><option value="neo">Neo</option>
+          <option value="default">Default (older Mermaid)</option><option value="neutral">Neutral</option><option value="forest">Forest</option><option value="base">Base</option>
+          <option value="redux-dark-color">Redux dark colour</option><option value="redux-dark">Redux dark</option><option value="neo-dark">Neo dark</option><option value="dark">Dark</option></select></label>
+        <label class="row">Layout <select class="sel" id="layoutSel">
+          <option value="elk">ELK (Live Editor)</option><option value="dagre">Dagre (older Mermaid)</option></select></label>
         <label class="row">Arrows <select class="sel" id="curveSel">
           <option value="basis">Curved</option><option value="linear">Straight</option><option value="stepBefore">Stepped</option></select></label>
+        <p id="curveNote" hidden>ELK draws its own right-angled arrows. Choose Dagre to pick a style.</p>
         <label class="row">Look <select class="sel" id="lookSel">
-          <option value="classic">Classic</option><option value="handDrawn">Hand-drawn</option></select></label>
+          <option value="neo">Neo (Live Editor)</option><option value="classic">Classic (older Mermaid)</option><option value="handDrawn">Hand-drawn</option></select></label>
         <hr>
         <label class="chk"><input type="checkbox" id="numsChk" checked>Numbers on the arrows</label>
         <label class="chk"><input type="checkbox" id="rolesChk" checked>Colour boxes by role</label>
@@ -222,7 +243,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       </div>
     </details>
     <span class="grow"></span>
-    <button class="btn" id="panelBtn" type="button" aria-pressed="false" aria-controls="panel" aria-label="Steps" title="Show every arrow by number"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.6" fill="currentColor"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor"/><circle cx="4.5" cy="18" r="1.6" fill="currentColor"/></svg><span class="lbl">Steps</span></button>
+    <button class="btn" id="panelBtn" type="button" aria-pressed="false" aria-controls="panel" aria-label="Steps" title="Show or hide the side pane: every arrow by number, and the paths of what you trace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.6" fill="currentColor"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor"/><circle cx="4.5" cy="18" r="1.6" fill="currentColor"/></svg><span class="lbl">Steps</span></button>
     <button class="btn" id="svgBtn" type="button" aria-label="Download SVG" title="Download the drawing as SVG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">SVG</span></button>
     <button class="btn" id="pngBtn" type="button" aria-label="Download PNG" title="Download the drawing as PNG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">PNG</span></button>
     <button class="btn icon" id="pageThemeBtn" type="button" aria-label="Switch light or dark" title="Light or dark page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
@@ -241,11 +262,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         <ol id="libList"></ol>
         <p id="libNone" hidden>No diagram matches.</p>
       </section>
-      <div class="edhead"><b>Mermaid</b><span id="libAt"></span><button id="live" type="button" hidden data-state="on">Live</button></div>
+      <div class="edhead"><b>Mermaid</b><span id="libAt"></span><button id="live" type="button" hidden data-state="on">Live</button><button class="btn icon" id="editorHide" type="button" aria-label="Hide the text pane" title="Hide the text pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-6 6 6 6M18 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Mermaid flowchart text"></textarea>
       <pre id="err" role="alert" hidden></pre>
       <div class="edfoot"><span id="status">Nothing drawn yet</span><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> draws now · drop files or a folder here</span></div>
     </aside>
+
+    <button class="rail" id="edRail" type="button" hidden aria-controls="editor" aria-label="Show the text pane" title="Show the text pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6-6 6M12 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Text</span></button>
 
     <section id="viewer" aria-label="Diagram">
       <div id="stage" tabindex="0" aria-label="Diagram. Click a box or an arrow to trace where it leads. Drag to pan, wheel to zoom, F to fit.">
@@ -270,7 +293,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       <aside id="panel" hidden aria-label="Paths">
         <div class="phead">
           <div><div class="kicker" id="selKind">This diagram</div><h2 id="selTitle">Steps</h2><p id="selSub" hidden></p></div>
-          <button class="btn icon" id="panelClose" type="button" aria-label="Close the panel" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+          <button class="btn icon" id="panelHide" type="button" aria-label="Hide this pane" title="Hide this pane (what you traced stays lit)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6-6 6M12 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="btn icon" id="panelClose" type="button" aria-label="Close the panel" title="Close, and clear what is traced (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
         </div>
         <div class="pbody">
           <div class="seg" id="dirSeg" role="group" aria-label="Which way to trace" hidden>
@@ -298,6 +322,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
           </div>
         </div>
       </aside>
+      <button class="rail" id="panelRail" type="button" hidden aria-controls="panel" aria-label="Show the side pane" title="Show the side pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-6 6 6 6M18 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Steps</span><b class="rc" id="railCount" hidden></b></button>
     </section>
   </div>
 </div>
@@ -385,8 +410,16 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   var panel = $('#panel'), statusEl = $('#status'), zoomLbl = $('#zoomLbl');
   var zoombar = $('.zoombar'), styleMenu = $('#styleMenu'), stylePop = $('#stylePop');
 
-  var S = Object.assign({ mtheme: 'auto', curve: 'basis', look: 'classic', nums: true, roles: true, anim: true, pinned: false, dir: 'after',
-    editor: window.innerWidth > 900 }, load('settings', {}));
+  /* the defaults draw as the Mermaid Live Editor does (Mermaid 12: ELK layout, neo look, redux-color theme) */
+  var S = Object.assign({ mtheme: 'auto', layout: 'elk', curve: 'basis', look: 'neo', nums: true, roles: true, anim: true, pinned: false,
+    dir: 'after', panelOff: false, editor: window.innerWidth > 900 }, upgrade(load('settings', {})), { sv: 2 });
+  /* settings saved before version 2 kept Mermaid 11's look as a default, not as a choice: let it become the new one.
+     A look picked on purpose (hand-drawn) stays */
+  function upgrade(v) {
+    if (!v || typeof v !== 'object') return {};
+    if (!(v.sv >= 2)) { if (v.look === 'classic') delete v.look; delete v.layout; }
+    return v;
+  }
   function keep() { save('settings', S); }
 
   /* ---------------------------------------------------------------- theme */
@@ -395,12 +428,15 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (t === 'dark' || t === 'light') return t === 'dark';
     return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   }
-  function mtheme() { return S.mtheme === 'auto' ? (pageDark() ? 'dark' : 'default') : S.mtheme; }
+  function mtheme() { return S.mtheme === 'auto' ? (pageDark() ? 'redux-dark-color' : 'redux-color') : S.mtheme; }
+  function mdark() { return /dark/.test(mtheme()); }
   function accent() { return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#E0562B'; }
   function upColour() { return getComputedStyle(document.documentElement).getPropertyValue('--up').trim() || '#2A78D6'; }
   function mcfg() {
-    return { startOnLoad: false, securityLevel: 'strict', theme: mtheme(), look: S.look, handDrawnSeed: 7, htmlLabels: false,
-      flowchart: { htmlLabels: false, curve: S.curve, useMaxWidth: false } };
+    /* HTML labels, as the Live Editor draws them: a long name stays whole and the box grows (SVG text would break it
+       mid-word). Chrome still exports them to PNG (checked). `curve` only matters to Dagre; ELK routes its own arrows */
+    return { startOnLoad: false, securityLevel: 'strict', theme: mtheme(), look: S.look, layout: S.layout, handDrawnSeed: 7, htmlLabels: true,
+      flowchart: { htmlLabels: true, curve: S.curve, useMaxWidth: false } };
   }
   var ROLE = {
     light: { start: ['#DCF5E7', '#1E9E5A'], decision: ['#FFF1D6', '#D18A00'], end: ['#FCE1E1', '#D14343'] },
@@ -630,7 +666,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 
   function paintRoles() {
     if (!CUR || !CUR.G) return;
-    var pal = ROLE[mtheme() === 'dark' ? 'dark' : 'light'], on = S.roles && !CUR.G.userDefault;
+    var pal = ROLE[mdark() ? 'dark' : 'light'], on = S.roles && !CUR.G.userDefault;
     CUR.G.nodes.forEach(function (n) {
       var c = on && n.role && !n.styled ? pal[n.role] : null;
       n.shapes.forEach(function (s) {
@@ -698,7 +734,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       if (!svg) throw new Error('Mermaid drew nothing for this text.');
       var root = flow ? decorate(svg, G) : (svg.querySelector('g.root') || svg.querySelector('g'));
       var st = sv('style');
-      st.textContent = sheet(svg.id, mtheme() === 'dark', accent(), upColour());
+      st.textContent = sheet(svg.id, mdark(), accent(), upColour());
       svg.insertBefore(st, (svg.querySelector(':scope > style') || svg.firstChild).nextSibling);
       var bb = root ? root.getBBox() : null, vb = svg.viewBox.baseVal;
       var CB = bb && bb.width > 0 ? { x: bb.x, y: bb.y, w: bb.width, h: bb.height } : { x: vb.x, y: vb.y, w: vb.width || 100, h: vb.height || 100 };
@@ -969,10 +1005,23 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     return h('li', {}, [b, c]);
   }
 
+  /* the right-hand strip: there whenever the pane is not, with the number of paths of what is traced */
+  function railMark(G, open) {
+    var r = $('#panelRail'), c = $('#railCount'), n = SEL && TR ? TR.paths.length : 0;
+    r.hidden = !G || open;
+    c.hidden = !SEL;
+    c.textContent = SEL ? n + (TR && TR.more ? '+' : '') : '';
+    r.title = SEL ? 'Show the side pane: ' + plural(n, 'path', 'paths') : 'Show the side pane';
+    r.setAttribute('aria-label', r.title);
+  }
+  /* folded (panelOff) means it stays shut, even when you trace something, until you open it again */
+  function showPanel() { S.panelOff = false; if (!SEL) S.pinned = true; keep(); renderPanel(); }
+  function hidePanel() { S.panelOff = true; S.pinned = false; keep(); renderPanel(); }
   function renderPanel() {
-    var G = CUR && CUR.G, open = !!G && (S.pinned || !!SEL);
-    $('#panelBtn').setAttribute('aria-pressed', String(!!S.pinned));
+    var G = CUR && CUR.G, open = !!G && !S.panelOff && (S.pinned || !!SEL);
+    $('#panelBtn').setAttribute('aria-pressed', String(open));
     panel.hidden = !open;
+    railMark(G, open);
     $('#legend').querySelectorAll('.k-role').forEach(function (e) { e.hidden = !S.roles; });
     $('#lgBefore').hidden = S.dir === 'after';
     $('#lgAfter').hidden = S.dir === 'before';
@@ -1314,17 +1363,18 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   $('#pngBtn').addEventListener('click', function () {
     var x = exportSvg();
     if (!x) return;
-    var url = URL.createObjectURL(new Blob([x.text], { type: 'image/svg+xml' })), img = new Image();
+    /* a data: URL, not a blob: one: Chrome taints the canvas for an SVG with HTML labels (foreignObject) loaded from a
+       blob: URL, and not from a data: URL (checked on Chrome, Dec 2026, Mermaid 12.4.1) */
+    var url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x.text), img = new Image();
     img.onload = function () {
       try {
         var k = Math.min(2, 16000 / Math.max(x.w, x.h)), c = document.createElement('canvas');
         c.width = Math.ceil(x.w * k); c.height = Math.ceil(x.h * k);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         c.toBlob(function (b) { if (b) download(b, 'flow-lens.png'); else note('Could not make the PNG: the drawing is too large.', true); }, 'image/png');
-      } catch (err) { note('Could not make the PNG: ' + errText(err), true); }
-      URL.revokeObjectURL(url);
+      } catch (err) { note('Could not make the PNG: ' + errText(err) + ' The SVG download still works.', true); }
     };
-    img.onerror = function () { note('Could not make the PNG from this drawing.', true); URL.revokeObjectURL(url); };
+    img.onerror = function () { note('Could not make the PNG from this drawing. The SVG download still works.', true); };
     img.src = url;
   });
 
@@ -1762,15 +1812,30 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 
   /* ---------------------------------------------------------------- controls */
   function redraw() { if (CUR || srcEl.value.trim()) draw(srcEl.value); }
-  function bindSel(id, key) {
+  function bindSel(id, key, then) {
     var el = $(id);
     el.value = S[key];
     if (el.value !== S[key]) { el.selectedIndex = 0; S[key] = el.value; }   /* a stored value this page no longer offers */
-    el.addEventListener('change', function () { S[key] = el.value; keep(); redraw(); });
+    el.addEventListener('change', function () { S[key] = el.value; keep(); if (then) then(); redraw(); });
   }
   bindSel('#themeSel', 'mtheme');
+  bindSel('#layoutSel', 'layout', syncCurve);
   bindSel('#curveSel', 'curve');
   bindSel('#lookSel', 'look');
+  /* the arrow style is Dagre's: under ELK it would do nothing, so it is off and says why */
+  function syncCurve() {
+    var elk = S.layout === 'elk';
+    $('#curveSel').disabled = elk;
+    $('#curveNote').hidden = !elk;
+  }
+  syncCurve();
+  $('#liveLookBtn').addEventListener('click', function () {
+    S.mtheme = 'auto'; S.layout = 'elk'; S.look = 'neo'; S.roles = false;   /* the Live Editor colours no box by its role */
+    $('#themeSel').value = 'auto'; $('#layoutSel').value = 'elk'; $('#lookSel').value = 'neo'; $('#rolesChk').checked = false;
+    syncCurve();
+    keep();
+    redraw();
+  });
   function bindChk(id, key, then) {
     var el = $(id);
     el.checked = !!S[key];
@@ -1784,6 +1849,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     S.editor = !!on;
     keep();
     main.setAttribute('data-editor', on ? 'on' : 'off');
+    $('#edRail').hidden = !!on;
     $('#editorBtn').setAttribute('aria-pressed', String(!!on));
     onResize();
   }
@@ -1803,7 +1869,11 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   });
 
   $('#editorBtn').addEventListener('click', function () { setEditor(!S.editor); if (S.editor) srcEl.focus(); });
-  $('#panelBtn').addEventListener('click', function () { S.pinned = !S.pinned; keep(); renderPanel(); });
+  $('#editorHide').addEventListener('click', function () { setEditor(false); $('#edRail').focus(); });
+  $('#edRail').addEventListener('click', function () { setEditor(true); srcEl.focus(); });
+  $('#panelBtn').addEventListener('click', function () { if (panel.hidden) showPanel(); else hidePanel(); });
+  $('#panelHide').addEventListener('click', function () { hidePanel(); $('#panelRail').focus(); });
+  $('#panelRail').addEventListener('click', showPanel);
   $('#panelClose').addEventListener('click', function () { S.pinned = false; keep(); if (SEL) select(null); else renderPanel(); });
   $('#allPaths').addEventListener('click', function () { choosePath(-1); });
   $('#copyPaths').addEventListener('click', copyAll);
@@ -1830,7 +1900,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   function themeChanged() {
     if (S.mtheme === 'auto') redraw();
     else if (CUR) {
-      CUR.style.textContent = sheet(CUR.svg.id, mtheme() === 'dark', accent(), upColour());
+      CUR.style.textContent = sheet(CUR.svg.id, mdark(), accent(), upColour());
       CUR.svg.querySelectorAll('marker[id$="-fl"],marker[id$="-flu"]').forEach(function (m) { m.remove(); });   /* redrawn in the new colours */
       light();
     }
@@ -1866,7 +1936,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   /* ---------------------------------------------------------------- start */
   setEditor(S.editor);
   if (typeof mermaid === 'undefined') {
-    showErr('Mermaid did not load (vendor/mermaid@11.15.0/mermaid.min.js is missing).');
+    showErr('Mermaid did not load (vendor/mermaid@12.4.1/mermaid.min.js is missing).');
     done();
     return;
   }

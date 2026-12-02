@@ -21,7 +21,7 @@ sys.stdout.reconfigure(encoding='utf-8', errors='replace')  # the Windows consol
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, 'docs')
 PAGE = 'flow-lens.html'
-MERMAID = 'vendor/mermaid@11.15.0/mermaid.min.js'
+MERMAID = 'vendor/mermaid@12.4.1/mermaid.min.js'
 HEADED = '--headed' in sys.argv
 ONLY = [a.split('=', 1)[1] for a in sys.argv if a.startswith('--only=')]
 SHOTS = os.environ.get('FLOW_SHOTS', '')
@@ -490,17 +490,17 @@ def styling(s):
     check(start and all(f == 'rgb(220, 245, 231)' for f in start), 'Start is green (%s)' % start)
     check(check_ and all(f == 'rgb(255, 241, 214)' for f in check_), 'the decision Check is amber (%s)' % check_)
     check(done and all(f == 'rgb(252, 225, 225)' for f in done), 'Done is red (%s)' % done)
-    check(save and all(f == 'rgb(236, 236, 255)' for f in save), 'Save keeps Mermaid\'s own colour (%s)' % save)
+    check(save and len(set(save)) == 1 and save[0] not in start + check_ + done, 'Save keeps Mermaid\'s own colour (%s)' % save)
     style_menu(p)
     p.locator('#rolesChk').uncheck()
     start = fills(p, 'Start')
-    check(start and all(f == 'rgb(236, 236, 255)' for f in start), 'Role colours off returns Start to Mermaid\'s colour (%s)' % start)
+    check(start and all(f == save[0] for f in start), 'Role colours off gives Start Mermaid\'s own colour, as Save has (%s)' % start)
     p.locator('#rolesChk').check()
     p.keyboard.press('Escape')
     check(not p.locator('#stylePop').is_visible(), 'Esc closes the Style pop-up')
 
     p.locator('#stage [data-fl-node="Check"]').click()
-    for sel, val in (('#themeSel', 'dark'), ('#curveSel', 'linear'), ('#lookSel', 'handDrawn'), ('#themeSel', 'forest')):
+    for sel, val in (('#themeSel', 'dark'), ('#layoutSel', 'dagre'), ('#curveSel', 'linear'), ('#lookSel', 'handDrawn'), ('#themeSel', 'forest')):
         n = renders(p)
         style_menu(p)
         p.locator(sel).select_option(val)
@@ -537,8 +537,8 @@ def styling(s):
     p.reload()
     p.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
     check(p.evaluate("()=>document.documentElement.getAttribute('data-theme')") == 'dark', 'dark survives a reload')
-    check(p.locator('#themeSel').input_value() == 'forest' and p.locator('#lookSel').input_value() == 'handDrawn',
-          'the Mermaid theme and look survive a reload')
+    check(p.locator('#themeSel').input_value() == 'forest' and p.locator('#lookSel').input_value() == 'handDrawn'
+          and p.locator('#layoutSel').input_value() == 'dagre', 'the Mermaid theme, look and layout survive a reload')
     check(p.locator('#src').input_value().strip() == EXAMPLE.strip(), 'the last diagram is still there')
     check(len(badges(p)) == 5, 'and drawn again')
     s.clean()
@@ -1008,6 +1008,152 @@ def live(s):
     s.clean()
 
 
+# ------------------------------------------------------------------ Mermaid 12, drawn as the Live Editor draws
+def mconf(p):
+    return p.evaluate("()=>{const c=mermaid.mermaidAPI.getConfig();return {layout:c.layout,look:c.look,theme:c.theme}}")
+
+
+def live_look(s):
+    p = s.page
+    s.open()
+    draw(p, EXAMPLE)
+    c = mconf(p)
+    check(c == {'layout': 'elk', 'look': 'neo', 'theme': 'redux-color'}, 'it draws as the Live Editor does: ELK, neo, redux-color (%s)' % c)
+    check(p.evaluate('()=>mermaid.mermaidAPI.getConfig().htmlLabels') is True, 'labels are HTML, as in the Live Editor')
+    draw(p, 'flowchart TD\n  A[ExternalEndTransactionEventMessageHandler] --> B[ConfigCache refreshed on a cron]')
+    one = p.evaluate("""()=>{const g=[...document.querySelectorAll('#stage svg [data-fl-node]')].find(e=>e.dataset.flNode==='A');
+        const fo=g.querySelector('foreignObject');if(!fo)return null;
+        const w=document.createTreeWalker(fo,NodeFilter.SHOW_TEXT);let n,tops=new Set();
+        while((n=w.nextNode())){if(!n.textContent.trim())continue;const r=document.createRange();r.selectNodeContents(n);
+          [...r.getClientRects()].forEach(q=>tops.add(Math.round(q.top)));}
+        return tops.size;}""")
+    check(one == 1, 'a long name stays whole, on one line, as the Live Editor keeps it (%s lines)' % one)
+    draw(p, EXAMPLE)
+    style_menu(p)
+    check(p.locator('#curveSel').is_disabled() and p.locator('#curveNote').is_visible(), 'the arrow style is off under ELK, which says why')
+    p.keyboard.press('Escape')
+
+    p.locator('#stage [data-fl-node="Check"]').click()
+    da = p.evaluate("()=>getComputedStyle(document.querySelector('#stage svg path.flowchart-link.fl-lit')).strokeDasharray")
+    check(da == '10px, 6px', "a traced arrow moves with Flow Lens's dashes, over the dash Mermaid 12 writes on each arrow (%r)" % da)
+    p.keyboard.press('Escape')
+
+    draw(p, 'flowchart TD\n  A --> B\n  B --> B\n  B --> C')
+    got = sorted((b['from'], b['to'], b['num']) for b in badges(p))
+    check(got == [('A', 'B', 1), ('B', 'B', 2), ('B', 'C', 3)], 'a box with an arrow back to itself is numbered under ELK (%s)' % got)
+    loop = [b for b in badges(p) if b['from'] == 'B' and b['to'] == 'B'][0]
+    check(p.locator('#stage path.flowchart-link[data-fl-edge="%s"]' % loop['edge']).count() >= 1, 'and its badge is on its own path')
+
+    draw(p, EXAMPLE)
+    n = renders(p)
+    style_menu(p)
+    p.locator('#layoutSel').select_option('dagre')
+    p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+    check(mconf(p)['layout'] == 'dagre' and p.locator('#curveSel').is_enabled() and p.locator('#curveNote').is_hidden(),
+          'Dagre, the older layout, is one choice away, and then the arrow style works')
+    d0 = p.evaluate("()=>document.querySelector('#stage svg path.flowchart-link').getAttribute('d')")
+    n = renders(p)
+    p.locator('#curveSel').select_option('linear')
+    p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+    check(p.evaluate("()=>document.querySelector('#stage svg path.flowchart-link').getAttribute('d')") != d0, 'Straight arrows are drawn differently')
+    for sel, val in (('#lookSel', 'classic'), ('#themeSel', 'forest')):
+        n = renders(p)
+        p.locator(sel).select_option(val)
+        p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+    n = renders(p)
+    p.locator('#liveLookBtn').click()
+    p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+    c = mconf(p)
+    check(c == {'layout': 'elk', 'look': 'neo', 'theme': 'redux-color'} and p.locator('#themeSel').input_value() == 'auto'
+          and p.locator('#lookSel').input_value() == 'neo' and p.locator('#layoutSel').input_value() == 'elk',
+          'the Live Editor look button puts all three back (%s)' % c)
+    start, save = fills(p, 'Start'), fills(p, 'Save')
+    check(not p.locator('#rolesChk').is_checked() and start and save and all(f == save[0] for f in start),
+          'and turns role colours off, since the Live Editor has none (%s, %s)' % (start, save))
+    check(len(badges(p)) == 5, 'and the numbers are still there')
+
+    # a browser that kept the old defaults moves to the new look; a look chosen on purpose stays
+    for saved, look in (({'mtheme': 'auto', 'curve': 'basis', 'look': 'classic', 'nums': True}, 'neo'),
+                        ({'mtheme': 'auto', 'curve': 'basis', 'look': 'handDrawn', 'nums': True}, 'handDrawn')):
+        p.evaluate("v=>localStorage.setItem('flowlens.settings', JSON.stringify(v))", saved)
+        p.reload()
+        p.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
+        c = mconf(p)
+        check(c['look'] == look and c['layout'] == 'elk', 'settings saved before the change, look %s: now %s (%s)' % (saved['look'], look, c))
+    s.clean()
+
+
+def live_look_dark(s):
+    p = s.page
+    s.open()
+    draw(p, EXAMPLE)
+    c = mconf(p)
+    check(c['theme'] == 'redux-dark-color', 'on a dark page Auto picks the Live Editor\'s dark theme (%s)' % c)
+    rect = p.evaluate("()=>getComputedStyle(document.querySelector('#stage svg .fl-badge rect')).fill")
+    check(rect == 'rgb(203, 213, 225)', 'and the number badges use their dark colours (%s)' % rect)
+    s.clean()
+
+
+# ------------------------------------------------------------------ hiding and showing the two side panes
+def stage_w(p):
+    return p.evaluate("()=>Math.round(document.getElementById('stage').getBoundingClientRect().width)")
+
+
+def panes(s):
+    p = s.page
+    s.open()
+    draw(p, EXAMPLE)
+    check(p.locator('#edRail').is_hidden(), 'with the text shown there is no left strip')
+    w0 = stage_w(p)
+    p.locator('#editorHide').click()
+    check(p.locator('#editor').is_hidden() and p.locator('#edRail').is_visible(), 'the hide button on the text pane folds it into a strip')
+    check(p.evaluate("()=>document.activeElement.id") == 'edRail', 'and puts the focus on that strip')
+    check(stage_w(p) > w0 + 200, 'the drawing gets the room (%d px, was %d)' % (stage_w(p), w0))
+    p.reload()
+    p.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
+    check(p.locator('#editor').is_hidden() and p.locator('#edRail').is_visible(), 'it stays folded after a reload')
+    p.locator('#edRail').click()
+    check(p.locator('#editor').is_visible() and p.locator('#edRail').is_hidden(), 'clicking the strip brings the text back')
+    check(p.locator('#editorBtn').get_attribute('aria-pressed') == 'true', 'and the Text button agrees')
+
+    check(p.locator('#panel').is_hidden() and p.locator('#panelRail').is_visible(), 'nothing traced: the right side is a strip')
+    check(p.locator('#railCount').is_hidden(), 'with no count on it')
+    p.locator('#stage [data-fl-node="Check"]').click()
+    check(p.locator('#panel').is_visible() and p.locator('#panelRail').is_hidden(), 'a click on a box opens the pane, as before')
+    p.locator('#panelHide').click()
+    check(p.locator('#panel').is_hidden() and p.locator('#panelRail').is_visible(), 'its hide button folds it into the strip')
+    check(lit(p)['nodes'] == ['Check', 'Done', 'Retry', 'Save'], 'and the trace stays lit')
+    check(p.locator('#railCount').inner_text() == '2', 'the strip shows how many paths (%r)' % p.locator('#railCount').inner_text())
+    p.locator('#stage [data-fl-node="Save"]').click()
+    check(p.locator('#panel').is_hidden() and p.locator('#railCount').inner_text() == '1', 'a new click keeps it folded, and the count follows')
+    p.keyboard.press('Escape')
+    check(p.locator('#railCount').is_hidden(), 'Esc clears the trace and the count')
+    p.reload()
+    p.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
+    p.locator('#stage [data-fl-node="Check"]').click()
+    check(p.locator('#panel').is_hidden() and p.locator('#panelRail').is_visible(), 'folded stays folded after a reload')
+    p.locator('#panelRail').click()
+    check(p.locator('#panel').is_visible() and p.locator('#selTitle').inner_text() == 'Valid?', 'the strip opens it again, on the trace')
+    check(p.locator('#panelBtn').get_attribute('aria-pressed') == 'true', 'the Steps button shows it open')
+    p.locator('#panelBtn').click()
+    check(p.locator('#panel').is_hidden() and p.locator('#panelBtn').get_attribute('aria-pressed') == 'false', 'and the Steps button folds it too')
+    p.keyboard.press('Escape')
+    p.locator('#panelBtn').click()
+    check(p.locator('#panel').is_visible() and p.locator('#arrowList li').count() == 5, 'with nothing traced, it opens on the list of arrows')
+    p.locator('#panelClose').click()
+    check(p.locator('#panel').is_hidden() and p.locator('#panelRail').is_visible(), 'the close button closes it to the strip')
+    p.locator('#stage [data-fl-node="Check"]').click()
+    check(p.locator('#panel').is_visible(), 'and a click opens it again: closing is not folding')
+    p.keyboard.press('Escape')
+
+    draw(p, 'sequenceDiagram\n  A->>B: hi')
+    check(p.locator('#panelRail').is_hidden(), 'no strip for a diagram with nothing to trace')
+    p.set_viewport_size({'width': 390, 'height': 844})
+    draw(p, EXAMPLE)
+    check(p.locator('#edRail').is_hidden() and p.locator('#panelRail').is_hidden(), 'a phone has no strips: the Text and Steps buttons do it')
+    s.clean()
+
+
 # ------------------------------------------------------------------ a big diagram
 def big(s):
     p = s.page
@@ -1215,6 +1361,8 @@ def main():
                                  ('styling', styling, {}), ('export', exporting, {}), ('input', inputs, {}),
                                  ('folder', folder, {}), ('tracing backwards', upstream, {}),
                                  ('find', finding, {}), ('copy', copying, {}), ('live files', live, {'init': PICK_STUB}),
+                                 ('live editor look', live_look, {}), ('live editor look, dark', live_look_dark, {'scheme': 'dark'}),
+                                 ('panes', panes, {}),
                                  ('big diagram', big, {}), ('reduced motion', motion, {'motion': 'reduce'}),
                                  ('storage blocked', no_storage, {'init': BLOCK}), ('strip', strip, {})):
                 s = Session(browser, base, **kw)

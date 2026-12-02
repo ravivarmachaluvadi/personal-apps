@@ -458,11 +458,11 @@ wr('docs/steady-pace.html', sp)
 # the built page also works offline, opened straight from disk. Linked from Home's Career list, like Steady Pace.
 fl = rd('site/flow-lens.html')
 fl = with_nav(fl, '<body>\n<div id="app">')
-fl = rep(fl, '<script src="../docs/vendor/mermaid@11.15.0/mermaid.min.js"></script>', '<script src="vendor/mermaid@11.15.0/mermaid.min.js"></script>')
-assert os.path.isfile(os.path.join(DOCS, 'vendor', 'mermaid@11.15.0', 'mermaid.min.js')), 'docs/vendor/mermaid@11.15.0/mermaid.min.js is missing (see docs/vendor/README.txt)'
+fl = rep(fl, '<script src="../docs/vendor/mermaid@12.4.1/mermaid.min.js"></script>', '<script src="vendor/mermaid@12.4.1/mermaid.min.js"></script>')
+assert os.path.isfile(os.path.join(DOCS, 'vendor', 'mermaid@12.4.1', 'mermaid.min.js')), 'docs/vendor/mermaid@12.4.1/mermaid.min.js is missing (see docs/vendor/README.txt)'
 assert '<meta name="robots" content="noindex">' in fl, 'flow lens must ask search engines not to list it'
 assert 'drive-sync.js' not in fl, 'flow lens stores nothing in Drive, so it must not load the Drive code'
-assert sorted(re.findall(r'<script src="([^"]+)"', fl)) == ['app-nav.js', 'vendor/mermaid@11.15.0/mermaid.min.js'], 'flow lens must load only local scripts (no CDN), so it works offline'
+assert sorted(re.findall(r'<script src="([^"]+)"', fl)) == ['app-nav.js', 'vendor/mermaid@12.4.1/mermaid.min.js'], 'flow lens must load only local scripts (no CDN), so it works offline'
 for _api in ('innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write'):
     assert _api not in fl, 'flow lens must build DOM with h()/createElementNS, never ' + _api
 _decls = re.findall(r'^  function ([A-Za-z_$][\w$]*)\s*\(', fl, re.M)

@@ -14,7 +14,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'site', 'flow-lens.html')
-VENDOR = os.path.join(ROOT, 'docs', 'vendor', 'mermaid@11.15.0')
+VERSION = '12.4.1'
+VENDOR = os.path.join(ROOT, 'docs', 'vendor', 'mermaid@' + VERSION)
 
 
 def once(pattern, repl, text, what):
@@ -31,9 +32,10 @@ def main():
     out = os.path.abspath(sys.argv[1])
     page = open(SRC, encoding='utf-8').read()
     lib = open(os.path.join(VENDOR, 'mermaid.min.js'), encoding='utf-8').read()
-    lic = open(os.path.join(VENDOR, 'LICENSE.txt'), encoding='utf-8').read().strip()
+    lic = '\n\n'.join(open(os.path.join(VENDOR, f), encoding='utf-8').read().strip() for f in ('LICENSE.txt', 'THIRD_PARTY_NOTICES.txt'))
+    lic += '\n\nIt also contains elkjs (the Eclipse Layout Kernel), under EPL-2.0 OR GPL-3.0-or-later; source: https://github.com/kieler/elkjs'
 
-    # inside <script>, '<script' or '</script' in the code would end or confuse the element; Mermaid 11.15.0 has neither
+    # inside <script>, '<script' or '</script' in the code would end or confuse the element; Mermaid %s has neither' % VERSION if False else 'the vendored Mermaid has neither
     if re.search(r'</?script', lib, re.I):
         sys.exit('standalone-flow-lens: mermaid.min.js contains a <script sequence and cannot be written inline as is')
     if '*/' in lic:
@@ -41,8 +43,8 @@ def main():
 
     page = once(r'<link rel="preconnect" href="https://fonts\.googleapis\.com">\n', '', page, 'font preconnect')
     page = once(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com/[^"]*">\n', '', page, 'font stylesheet')
-    page = once(r'<script src="\.\./docs/vendor/mermaid@11\.15\.0/mermaid\.min\.js"></script>',
-                '<script id="mermaid-lib">/* Mermaid 11.15.0, https://github.com/mermaid-js/mermaid\n\n' + lic + '\n*/\n' + lib + '\n</script>',
+    page = once(r'<script src="\.\./docs/vendor/mermaid@' + re.escape(VERSION) + r'/mermaid\.min\.js"></script>',
+                '<script id="mermaid-lib">/* Mermaid ' + VERSION + ', https://github.com/mermaid-js/mermaid\n\n' + lic + '\n*/\n' + lib + '\n</script>',
                 page, 'Mermaid script')
 
     own = re.sub(r'<script id="mermaid-lib">[\s\S]*?</script>', '', page)   # Mermaid's code builds <img> text of its own

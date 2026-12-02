@@ -211,17 +211,21 @@ files or a whole folder, or drop them on the page, and it draws the diagram fitt
 | Live files | In Chrome, Open, Folder and a drop read files through file handles, and the file of the diagram shown is checked about once a second while the page is in view: a save redraws it, keeping the zoom and the selection, and a diagram added to the file joins the list. A **Live** mark above the text shows this. Edits typed here are never overwritten: a save on disk turns the mark into **Saved on disk**, and clicking it takes the file as saved. A moved or deleted file shows **File gone**, and the drawing stays. |
 | Reopen | The handles are kept in this browser (IndexedDB database `flowlens`), so after a reload a ↺ button names the last folder or file. One click reads it again as it is now (Chrome may ask to allow it), at the diagram shown last. Closing the list forgets it. |
 | Fit, zoom, full screen | Fit after every drawing (and again, above the zoom bar, if a box would sit under it). Wheel zooms, drag pans, double-click fits. Keys: F fit, + and − zoom, 0 actual size, / find, Esc clears. |
-| Style pop-up | Mermaid theme (Auto follows the page), curved/straight/stepped arrows, classic or hand-drawn look, and switches for the numbers, role colours (start green, decision amber, end red; a box with its own `style` or `classDef` keeps it) and the moving dashes on a traced flow (off under reduced motion). |
+| Drawn as the Live Editor draws | Mermaid 12's defaults, the same as the Mermaid Live Editor: the ELK layout (right-angled arrows, groups that never overlap), the `neo` look and the `redux-color` theme (`redux-dark-color` on a dark page), with HTML labels, so a long name stays whole and its box grows. Settings saved before this change move to the new look; a look picked on purpose (hand-drawn) stays. |
+| Style pop-up | **Live Editor look** (puts theme, layout and look back to the above and turns role colours off). Mermaid theme (Auto follows the page; the redux, neo and older themes), layout (ELK, or Dagre as older Mermaid drew), curved/straight/stepped arrows (Dagre only: ELK routes its own, and the menu says so), neo, classic or hand-drawn look, and switches for the numbers, role colours (start green, decision amber, end red; a box with its own `style` or `classDef` keeps it) and the moving dashes on a traced flow (off under reduced motion). A diagram's own front matter or `%%{init}%%` still wins, as in Mermaid. |
+| Hiding the side panes | Each pane has a hide button in its header (the text on the left, the paths on the right). A hidden pane leaves a thin strip at the edge: click it to bring the pane back. The right strip shows how many paths the current trace has. Hidden stays hidden, also when you trace something and after a reload, until you open it again; the Text and Steps buttons in the bar do the same. The close button (×) is different: it clears the trace, and the next click opens the pane again. On a phone there are no strips; the bar's buttons do it. |
 | SVG and PNG | The whole drawing as shown (numbers, colours, highlight), PNG at twice the size. |
 
 How it knows the boxes and arrows: Mermaid's own parser (`mermaid.mermaidAPI.getDiagramFromText`, then the flowchart
 db's vertices, edges and subgraphs), matched to the drawing by id: a box's `<g>` is `<svg id>-<domId>`, an arrow's
-path carries `data-id` = the edge id, and a self-loop is drawn as three paths named `<box>-cyclic-special-1/mid/2`.
-Labels are drawn as SVG text (`htmlLabels: false`), so the PNG export never meets a tainted canvas. Other diagram
+path carries `data-id` = the edge id; a self-loop is one such path under ELK and three paths named
+`<box>-cyclic-special-1/mid/2` under Dagre. Labels are HTML (`htmlLabels: true`), as in the Live Editor; Chrome still
+draws them into the PNG export without tainting the canvas (checked on Mermaid 12.4.1 in Dec 2026). Mermaid 12 writes
+an inline `stroke-dasharray` on every arrow under the neo look, so the traced-flow dashes are `!important`. Other diagram
 types (sequence, class and so on) are drawn as they are, without numbers or tracing.
 
 It stores no Drive file: the last diagram and the settings stay in this browser (`flowlens.src`,
-`flowlens.settings`, `flowlens.theme`). It has the strip, but it is not one of Home's cards. Mermaid 11.15.0 is
+`flowlens.settings`, `flowlens.theme`). It has the strip, but it is not one of Home's cards. Mermaid 12.4.1 is
 vendored in `docs/vendor` (see its README.txt), so the page loads nothing from a CDN and works offline, opened straight
 from disk: on the laptop, `docs/flow-lens.html` in this clone (the Desktop shortcut "Flow Lens" opens it).
 
@@ -232,7 +236,7 @@ use the Folder button. Browsers without Chrome's pickers (`showOpenFilePicker`, 
 file inputs: everything works there except Live and Reopen. Either way the files are only read in the browser.
 
 **A copy with nothing of this site in it:** `python -I tools/standalone-flow-lens.py <output.html>` writes Flow Lens
-as one file (about 3.4 MB) built from `site/`, so it has no strip and no link back here. Mermaid and its licence are
+as one file (about 5.8 MB, most of it Mermaid with its ELK layout) built from `site/`, so it has no strip and no link back here. Mermaid and its licence are
 written into it, its icon is a data URI, and the Google Fonts links are dropped, so it makes no network request at all
 and needs nothing beside it: copy it anywhere and double-click it. It is a snapshot, so run the command again after
 changing Flow Lens. `check-flow-lens.py --only=standalone` makes one in a temporary folder and checks it.
