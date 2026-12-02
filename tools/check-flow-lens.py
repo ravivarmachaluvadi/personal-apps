@@ -60,6 +60,73 @@ HARD = """graph LR
 HARD_EDGES = [('a_1', 'b-2'), ('b-2', 'c'), ('a_1', 'd'), ('c', 'd'), ('a_1', 'b-2'), ('d', 'd'), ('b-2', 'f'),
               ('f', 'g'), ('g', 'h'), ('g', 'i'), ('x', 'y'), ('G1', 'd')]
 
+# a branch, a second start, a group and a class: for showing only part of a drawing
+FOCUS_SRC = """flowchart TD
+  A[Start here] --> B{Choose}
+  B -->|left| C[Left work]
+  B -->|right| D[Right work]
+  C --> E((Done))
+  D --> E
+  X[Other start] --> Y[Other step]
+  Y --> E
+  subgraph G1 [Group one]
+    C
+    D
+  end
+  classDef hot fill:#ffdddd
+  class D hot"""
+
+# every box shape, every kind of arrow, labels with quotes, <br> and markdown, nested groups, classes, styles and a
+# linkStyle, under front matter: one chain, so tracing from A covers all of it
+RICH = """---
+config:
+  flowchart:
+    curve: linear
+---
+flowchart LR
+  %% a comment
+  A[Square] --> B(Round)
+  B --> C([Stadium])
+  C --> D[[Sub]]
+  D --> E[(Cyl)]
+  E --> F((Circle))
+  F --> G(((Double)))
+  G --> H>Odd]
+  H --> I{Diamond}
+  I --> J{{Hex}}
+  J --> K[/LeanR/]
+  K --> L[\\LeanL\\]
+  L --> M[/Trap\\]
+  M --> N[\\InvTrap/]
+  N --> O@{ shape: cyl, label: "New cyl" }
+  O --> P@{ shape: doc, label: "Doc shape" }
+  P -.-> Q["He said #quot;hi#quot;<br>line two"]
+  Q ==> R["`**bold** md`"]
+  R --o S
+  S --x T
+  T <--> U
+  U o--o V
+  V ---> W
+  W -->|"edge | label"| X
+  X -- text --> Y
+  Y --- Z
+  Z -.- AA
+  AA === AB
+  AB ~~~ AC
+  subgraph G1 [Group one]
+    direction TB
+    B
+    C
+    subgraph G2 [Inner]
+      D
+    end
+  end
+  classDef hot fill:#fdd,stroke:#900
+  class I,J hot
+  style K fill:#dfd
+  linkStyle 2 stroke:#f00,stroke-width:3px
+"""
+
 MD_TWO = """# Notes
 
 Some text.
@@ -847,8 +914,9 @@ def finding(s):
     check(p.locator('#find').is_hidden() and p.evaluate("()=>document.activeElement.id") == 'stage', 'Esc closes it and goes back to the drawing')
 
     draw(p, lattice())
-    s0 = view(p)[2]
     p.locator('#stage').click(position={'x': 5, 'y': 5})
+    p.keyboard.press('f')
+    s0 = view(p)[2]
     p.keyboard.press('/')
     p.locator('#findInput').fill('n12_7')
     p.keyboard.press('Enter')
@@ -1173,6 +1241,325 @@ def big(s):
     s.clean()
 
 
+# ------------------------------------------------------------------ show only part, walk a path, big drawings
+def drawn_boxes(p):
+    """The ids of the boxes in the drawing (not the group frames)."""
+    return sorted(p.evaluate("""()=>[...new Set([...document.querySelectorAll('#stage svg [data-fl-node]')]
+        .filter(e=>!e.classList.contains('cluster')).map(e=>e.dataset.flNode))]"""))
+
+
+def drawn_groups(p):
+    return sorted(p.evaluate("""()=>[...document.querySelectorAll('#stage svg g.cluster[data-fl-node]')].map(e=>e.dataset.flNode)"""))
+
+
+def node_click(p, node):
+    p.locator('#stage svg [data-fl-node="%s"]' % node).first.click()
+
+
+def redrawn(p, n, timeout=90000):
+    p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=timeout)
+
+
+def click_and_redraw(p, sel):
+    n = renders(p)
+    p.locator(sel).click()
+    redrawn(p, n)
+
+
+def text_px(p):
+    """How tall the label text is on screen: its font size times the zoom."""
+    return p.evaluate("""()=>{const svg=document.querySelector('#stage svg'),v=svg.getAttribute('viewBox').split(/[ ,]+/).map(Number);
+        const s=svg.getBoundingClientRect().width/v[2];
+        const l=svg.querySelector('[data-fl-node] .label foreignObject div, [data-fl-node] .label foreignObject span, [data-fl-node] text');
+        return +(parseFloat(getComputedStyle(l).fontSize)*s).toFixed(2);}""")
+
+
+def on_stage(p, node):
+    """Is the whole box inside the visible stage?"""
+    return p.evaluate("""n=>{const g=[...document.querySelectorAll('#stage svg [data-fl-node]')].find(e=>e.dataset.flNode===n).getBoundingClientRect(),
+        st=document.getElementById('stage').getBoundingClientRect();
+        return g.left>=st.left-1&&g.right<=st.right+1&&g.top>=st.top-1&&g.bottom<=st.bottom+1;}""", node)
+
+
+def settled(p):
+    p.wait_for_function("()=>!window.FlowLens.gliding", timeout=10000)
+
+
+def pair_offset(p, a, b):
+    """How far the middle of two boxes together is from the middle of the stage, in screen pixels."""
+    return p.evaluate("""([a,b])=>{const r=n=>[...document.querySelectorAll('#stage svg [data-fl-node]')].find(e=>e.dataset.flNode===n).getBoundingClientRect();
+        const A=r(a),B=r(b),st=document.getElementById('stage').getBoundingClientRect();
+        const x=(Math.min(A.left,B.left)+Math.max(A.right,B.right))/2,y=(Math.min(A.top,B.top)+Math.max(A.bottom,B.bottom))/2;
+        return [Math.round(x-(st.left+st.width/2)),Math.round(y-(st.top+st.height/2))];}""", [a, b])
+
+
+def press(p, key):
+    p.locator('#stage').focus()
+    p.keyboard.press(key)
+
+
+def badge_nums(p):
+    return {b['edge']: b['num'] for b in badges(p)}
+
+
+ROUND_TRIP = """async ([a,b])=>{
+  const pa=await mermaid.mermaidAPI.getDiagramFromText(a), pb=await mermaid.mermaidAPI.getDiagramFromText(b);
+  const un=t=>String(t??'').replace(/\\ufb02\\u00b0\\u00b0(\\d+)\\u00b6\\u00df/g,'#$1;').replace(/\\ufb02\\u00b0(\\w+)\\u00b6\\u00df/g,'#$1;');
+  const vs=db=>new Map([...db.getVertices().values()].map(v=>[v.id,v]));
+  const A=vs(pa.db), B=vs(pb.db), bad=[], J=JSON.stringify;
+  for (const [id,v] of B) { const o=A.get(id); if (!o) { bad.push('extra box '+id); continue; }
+    if ((o.type||'')!==(v.type||'')) bad.push(id+' shape '+o.type+' -> '+v.type);
+    if (un(o.text)!==un(v.text)) bad.push(id+' text '+o.text+' -> '+v.text);
+    if ((o.labelType==='markdown')!==(v.labelType==='markdown')) bad.push(id+' markdown');
+    if (J(o.styles)!==J(v.styles)) bad.push(id+' styles '+J(o.styles)+' -> '+J(v.styles));
+    if (J(o.classes)!==J(v.classes)) bad.push(id+' classes '+J(o.classes)+' -> '+J(v.classes)); }
+  const ea=new Map(pa.db.getEdges().map(e=>[e.id,e])), nf=x=>(x||[]).filter(y=>y!=='fill:none');
+  for (const e of pb.db.getEdges()) { const o=ea.get(e.id); if (!o) { bad.push('extra arrow '+e.id); continue; }
+    for (const k of ['start','end','type','stroke','length']) if (o[k]!==e[k]) bad.push(e.id+' '+k+' '+o[k]+' -> '+e[k]);
+    if (un(o.text)!==un(e.text)) bad.push(e.id+' text '+o.text+' -> '+e.text);
+    if (J(nf(o.style))!==J(nf(e.style))) bad.push(e.id+' style '+J(o.style)+' -> '+J(e.style));
+    if ((o.interpolate||null)!==(e.interpolate||null)) bad.push(e.id+' interpolate'); }
+  const ga=new Map(pa.db.getSubGraphs().map(g=>[g.id,g])), gb=pb.db.getSubGraphs();
+  for (const g of gb) { const o=ga.get(g.id); if (!o) { bad.push('extra group '+g.id); continue; }
+    if (un(o.title)!==un(g.title)||(o.dir||null)!==(g.dir||null)) bad.push(g.id+' title or direction');
+    const keep=o.nodes.filter(n=>B.has(n)||gb.some(x=>x.id===n)).sort();
+    if (J(keep)!==J([...g.nodes].sort())) bad.push(g.id+' members '+keep+' -> '+g.nodes); }
+  return {bad, boxes:B.size, arrows:pb.db.getEdges().length, groups:gb.length, dir:[pa.db.getDirection(), pb.db.getDirection()]};
+}"""
+
+
+def focusing(s):
+    p = s.page
+    s.open()
+    draw(p, FOCUS_SRC)
+    full = badge_nums(p)
+    check(drawn_boxes(p) == ['A', 'B', 'C', 'D', 'E', 'X', 'Y'], 'the whole drawing has 7 boxes (%s)' % drawn_boxes(p))
+    node_click(p, 'C')
+    check(p.locator('#focusBtn').is_visible() and '2 boxes' in p.locator('#focusBtn').inner_text(),
+          'tracing a box offers to show only those boxes (%r)' % p.locator('#focusBtn').inner_text())
+    click_and_redraw(p, '#focusBtn')
+    check(drawn_boxes(p) == ['C', 'E'], 'Show only draws just the traced boxes (%s)' % drawn_boxes(p))
+    check(drawn_groups(p) == ['G1'], 'with the group the box sits in (%s)' % drawn_groups(p))
+    nums = badge_nums(p)
+    check(nums == {k: v for k, v in full.items() if k in nums} and list(nums) == ['L_C_E_0'],
+          'the arrow keeps its number from the whole drawing (%s, was %s)' % (nums, full.get('L_C_E_0')))
+    bar = p.locator('#focusBar')
+    check(bar.is_visible() and '2 of 7 boxes' in bar.inner_text() and 'Left work' in bar.inner_text(),
+          'a bar says it is only part, and of what (%r)' % (bar.inner_text() if bar.is_visible() else 'hidden'))
+    check(p.locator('#src').input_value() == FOCUS_SRC, 'the text itself is not changed')
+    check('2 of 7' in p.locator('#status').inner_text(), 'nor is the status quiet about it (%r)' % p.locator('#status').inner_text())
+    check(lit(p)['nodes'] == ['C', 'E'], 'what was traced is still lit (%s)' % lit(p)['nodes'])
+    click_and_redraw(p, '#focusAll')
+    check(drawn_boxes(p) == ['A', 'B', 'C', 'D', 'E', 'X', 'Y'] and p.locator('#focusBar').is_hidden(), 'Show everything brings the whole drawing back')
+    check(lit(p)['nodes'] == ['C', 'E'], 'still traced from the same box (%s)' % lit(p)['nodes'])
+
+    # one path only, with the box's own class colour kept
+    node_click(p, 'B')
+    p.locator('#pathList .fl-path').nth(1).click()
+    check('path 2' in p.locator('#focusBtn').inner_text().lower(), 'with a path picked it offers that path (%r)' % p.locator('#focusBtn').inner_text())
+    click_and_redraw(p, '#focusBtn')
+    check(drawn_boxes(p) == ['B', 'D', 'E'], 'only path 2 is drawn (%s)' % drawn_boxes(p))
+    check(any(f == 'rgb(255, 221, 221)' for f in fills(p, 'D')), "the box keeps its class colour (%s)" % fills(p, 'D'))
+    nums = badge_nums(p)
+    check(all(full[k] == v for k, v in nums.items()) and len(nums) == 2, 'both arrows keep their numbers (%s)' % nums)
+    # a part of the part, then back one step with Esc
+    node_click(p, 'D')
+    click_and_redraw(p, '#focusBtn')
+    check(drawn_boxes(p) == ['D', 'E'] and p.locator('#focusBack').is_visible(), 'a part of a part can be shown too, with Back (%s)' % drawn_boxes(p))
+    p.keyboard.press('Escape')
+    n = renders(p)
+    p.keyboard.press('Escape')
+    redrawn(p, n)
+    check(drawn_boxes(p) == ['B', 'D', 'E'], 'Esc clears the trace, then goes back one step (%s)' % drawn_boxes(p))
+    click_and_redraw(p, '#focusAll')
+
+    # an edit keeps the part, and the part follows the text
+    node_click(p, 'C')
+    click_and_redraw(p, '#focusBtn')
+    draw(p, FOCUS_SRC.replace('C[Left work]', 'C[Left job]'))
+    check(drawn_boxes(p) == ['C', 'E'] and 'Left job' in p.locator('#stage > svg').text_content(), 'an edit redraws the same part with the new text')
+    draw(p, FOCUS_SRC.replace('C[Left work]', 'C[Left job]') + '\n  E --> F[After done]')
+    check(drawn_boxes(p) == ['C', 'E', 'F'], 'a box added after it joins the part (%s)' % drawn_boxes(p))
+    draw(p, FOCUS_SRC.replace('  B -->|left| C[Left work]\n', '').replace('  C --> E((Done))\n', '').replace('    C\n', ''))
+    check(p.locator('#focusBar').is_hidden() and len(drawn_boxes(p)) == 6, 'when the traced box is gone, the whole drawing comes back (%s)' % drawn_boxes(p))
+    check('whole drawing' in p.locator('#note').inner_text(), 'and a note says why (%r)' % p.locator('#note').inner_text())
+
+    # a sample is another diagram: the part goes
+    draw(p, FOCUS_SRC)
+    node_click(p, 'C')
+    click_and_redraw(p, '#focusBtn')
+    n = renders(p)
+    p.locator('#sampleSel').select_option(index=1)
+    redrawn(p, n)
+    check(p.locator('#focusBar').is_hidden(), 'opening another diagram shows all of it')
+
+    # every shape, arrow kind, label, group and style survives being redrawn on its own
+    draw(p, RICH)
+    press(p, 'f')
+    node_click(p, 'Q')
+    check(p.locator('#selTitle').inner_text() == 'He said "hi" line two', 'a #quot; in a label reads as a quote mark (%r)' % p.locator('#selTitle').inner_text())
+    node_click(p, 'A')
+    click_and_redraw(p, '#focusBtn')
+    src = p.evaluate("()=>window.FlowLens.focusSource")
+    check(bool(src) and 'curve: linear' in src, 'the part keeps the front matter (%r)' % (src or '')[:60])
+    r = p.evaluate(ROUND_TRIP, [RICH, src or 'flowchart TD'])
+    check(r['bad'] == [], 'shapes, labels, arrows, groups and styles all come through (%s)' % r['bad'][:6])
+    check(r['boxes'] == 28 and r['arrows'] == 27 and r['groups'] == 2 and r['dir'] == ['LR', 'LR'],
+          'all 28 boxes (not the one behind the invisible link), 27 arrows, 2 groups, left to right (%s)' % {k: r[k] for k in ('boxes', 'arrows', 'groups', 'dir')})
+    check(len(drawn_boxes(p)) == 28 and p.locator('#err').is_hidden(), 'and it draws (%d boxes)' % len(drawn_boxes(p)))
+    s.clean()
+
+
+def walking(s):
+    p = s.page
+    s.open()
+    draw(p, EXAMPLE)
+    node_click(p, 'Check')
+    check(p.locator('#pathList .fl-walk').count() == 2, 'each path has a walk button (%d)' % p.locator('#pathList .fl-walk').count())
+    p.locator('#pathList .fl-walk').first.click()
+    settled(p)
+    bar = p.locator('#walkBar')
+    check(bar.is_visible() and p.locator('#walkStep').inner_text() == 'Step 1 of 2', 'walking starts at step 1 (%r)' % (p.locator('#walkStep').inner_text() if bar.is_visible() else 'hidden'))
+    check('Arrow 2' in p.locator('#walkText').inner_text() and 'Save' in p.locator('#walkText').inner_text(), 'and names the arrow (%r)' % p.locator('#walkText').inner_text())
+    check(lit(p)['edges'] == ['L_Check_Save_0'] and lit(p)['nodes'] == ['Check', 'Save'], 'only the first step is lit (%s)' % lit(p))
+    cur = p.evaluate("()=>[...document.querySelectorAll('#stage svg .fl-sel')].map(e=>e.dataset.flEdge||e.dataset.flNode).sort()")
+    check(cur == ['L_Check_Save_0', 'Save'], 'the current arrow and where it lands are ringed (%s)' % cur)
+    nxt = p.evaluate("()=>[...document.querySelectorAll('#stage svg .fl-next')].map(e=>e.dataset.flEdge||e.dataset.flNode)")
+    check('L_Save_Done_0' in nxt and 'Done' in nxt, 'the steps still to come show faintly (%s)' % nxt)
+    off = pair_offset(p, 'Check', 'Save')
+    check(abs(off[0]) <= 30 and abs(off[1]) <= 30, 'the view moves to the step (%s px off the middle)' % off)
+    p.keyboard.press('ArrowRight')
+    settled(p)
+    check(p.locator('#walkStep').inner_text() == 'Step 2 of 2' and lit(p)['edges'] == ['L_Check_Save_0', 'L_Save_Done_0'], 'Right goes on a step (%s)' % lit(p)['edges'])
+    off = pair_offset(p, 'Save', 'Done')
+    check(abs(off[0]) <= 30 and abs(off[1]) <= 30, 'and the view follows (%s px off)' % off)
+    p.keyboard.press('ArrowRight')
+    check(p.locator('#walkStep').inner_text() == 'Step 2 of 2' and p.locator('#walkNext').is_disabled(), 'the last step stays the last')
+    p.locator('#walkPrev').click()
+    check(p.locator('#walkStep').inner_text() == 'Step 1 of 2', 'Back goes back a step')
+    p.locator('#src').click()
+    p.keyboard.press('ArrowRight')
+    check(p.locator('#walkStep').inner_text() == 'Step 1 of 2', 'arrow keys in the text move the caret, not the walk')
+    p.locator('#stage').focus()
+    p.keyboard.press('Escape')
+    check(bar.is_hidden() and lit(p)['edges'] == ['L_Check_Save_0', 'L_Save_Done_0'], 'Esc stops walking and keeps the path (%s)' % lit(p)['edges'])
+    p.keyboard.press('Escape')
+    check(not lit(p)['dim'], 'a second Esc clears it')
+
+    # Right starts a walk on what is traced; the loop path says where it loops
+    node_click(p, 'Check')
+    p.keyboard.press('ArrowRight')
+    check(bar.is_visible() and p.locator('#walkStep').inner_text() == 'Step 1 of 2', 'Right starts walking the first path')
+    p.locator('#pathList .fl-walk').nth(1).click()
+    p.keyboard.press('ArrowRight')
+    check('loops back' in p.locator('#walkText').inner_text(), 'the last step of a loop says so (%r)' % p.locator('#walkText').inner_text())
+    node_click(p, 'Start')
+    check(bar.is_hidden(), 'picking another box stops the walk')
+    # backwards: a path into a box walks in reading order, in blue
+    p.locator('#dirBefore').click()
+    node_click(p, 'Save')
+    p.locator('#pathList .fl-walk').first.click()
+    check(lit(p)['edges'] == ['L_Start_Check_0'], 'a path into a box walks from its start (%s)' % lit(p)['edges'])
+    up = p.evaluate("()=>document.querySelector('#stage svg path.flowchart-link.fl-lit').classList.contains('fl-up')")
+    check(up, 'in the colour of what leads here')
+    p.locator('#dirAfter').click()
+    check(p.locator('#walkBar').is_hidden(), 'changing the direction stops the walk')
+    p.keyboard.press('Escape')
+
+    # on a big drawing each step comes into view, readable: both boxes when they fit, else where the step lands
+    draw(p, lattice())
+    press(p, 'f')
+    node_click(p, 'n0_0')
+    p.locator('#pathList .fl-walk').first.click()
+    for _ in range(4):
+        p.keyboard.press('ArrowRight')
+    settled(p)
+    step = p.evaluate("()=>{const b=document.querySelector('#stage svg .fl-badge.fl-sel');return [b.dataset.flFrom,b.dataset.flTo]}")
+    check(on_stage(p, step[1]), 'the box step 5 lands on is on screen (%s)' % step)
+    check(text_px(p) >= 10, 'and readable (%s px; the grid is under 3 px whole)' % text_px(p))
+    both = on_stage(p, step[0])
+    check(both or text_px(p) < 14, 'both boxes when they fit at actual size, else a readable size (both: %s, %s px)' % (both, text_px(p)))
+    s.clean()
+
+
+def readable(s):
+    p = s.page
+    s.open()
+    draw(p, EXAMPLE)
+    check(text_px(p) > 12 and p.locator('#minimap').is_hidden(), 'a small diagram still opens whole, with no map (%s px)' % text_px(p))
+    check(p.locator('#mapBtn').get_attribute('aria-pressed') == 'true', 'the map is on by default')
+    ink = p.evaluate("()=>[getComputedStyle(document.getElementById('mapBtn')).color,getComputedStyle(document.querySelector('.zoombar')).backgroundColor]")
+    check(ink[0] != ink[1] and ink[0] != 'rgb(255, 255, 255)', 'and its button can be seen on the zoom bar (%s on %s)' % tuple(ink))
+    draw(p, lattice())
+    check(10 <= text_px(p) <= 12, 'a big one opens at a readable size (%s px; whole it is under 3)' % text_px(p))
+    check(on_stage(p, 'n0_0'), 'at the box the flow starts from')
+    check(p.locator('#minimap').is_visible(), 'with a map of the whole drawing')
+    press(p, 'f')
+    check(text_px(p) < 6 and p.locator('#minimap').is_hidden(), 'F still fits all of it, and the map goes (%s px)' % text_px(p))
+    press(p, '0')
+    check(p.locator('#minimap').is_visible(), 'zoomed in, the map is back')
+    # the map moves the view: the view's frame lands where you click, and dragging follows
+    mm = p.locator('#minimap').bounding_box()
+    vb = view(p)
+    p.mouse.click(mm['x'] + mm['width'] * 0.8, mm['y'] + mm['height'] * 0.85)
+    fr = p.locator('#mmView').bounding_box()
+    cx, cy = fr['x'] + fr['width'] / 2, fr['y'] + fr['height'] / 2
+    check(abs(cx - (mm['x'] + mm['width'] * 0.8)) <= 4 and abs(cy - (mm['y'] + mm['height'] * 0.85)) <= 4,
+          "a click centres the view's frame there (%d, %d)" % (cx - mm['x'], cy - mm['y']))
+    check(view(p)[:2] != vb[:2], 'and moves the drawing')
+    p.mouse.move(mm['x'] + mm['width'] * 0.3, mm['y'] + mm['height'] * 0.3)
+    p.mouse.down()
+    p.mouse.move(mm['x'] + mm['width'] * 0.5, mm['y'] + mm['height'] * 0.4, steps=4)
+    p.mouse.up()
+    fr = p.locator('#mmView').bounding_box()
+    check(abs(fr['x'] + fr['width'] / 2 - (mm['x'] + mm['width'] * 0.5)) <= 4, 'dragging on the map follows the pointer')
+    # it shows what is traced, and a click on it keeps the trace
+    press(p, 'f')
+    node_click(p, 'n0_0')
+    press(p, '0')
+    n_lit = p.locator('#mmSvg .mm-n.lit').count()
+    check(n_lit == len(lit(p)['nodes']) == 155, 'the map lights the same boxes (%d)' % n_lit)
+    p.mouse.click(mm['x'] + 10, mm['y'] + 10)
+    check(len(lit(p)['nodes']) == 155, 'a click on the map does not clear the trace')
+    # off, and it stays off
+    p.locator('#mapBtn').click()
+    check(p.locator('#minimap').is_hidden() and p.locator('#mapBtn').get_attribute('aria-pressed') == 'false', 'the map button hides it')
+    s.open()
+    draw(p, lattice())
+    check(p.locator('#minimap').is_hidden(), 'and it stays hidden after a reload')
+    p.locator('#stage').click(position={'x': 5, 'y': 5})
+    press(p, 'm')
+    check(p.locator('#minimap').is_visible(), 'M shows it again')
+    # the setting: big drawings can open whole instead
+    style_menu(p)
+    p.locator('#readableChk').uncheck()
+    p.keyboard.press('Escape')
+    draw(p, lattice())
+    check(text_px(p) < 6, 'with "readable size" off a big drawing opens whole (%s px)' % text_px(p))
+    style_menu(p)
+    p.locator('#readableChk').check()
+    p.keyboard.press('Escape')
+    s.clean()
+
+
+def readable_phone(browser, base):
+    s = Session(browser, base, viewport=(390, 844))
+    try:
+        p = s.page
+        s.open()
+        draw(p, lattice())
+        mm, zb, st = p.locator('#minimap').bounding_box(), p.locator('.zoombar').bounding_box(), p.locator('#stage').bounding_box()
+        check(mm is not None, 'on a phone the map shows too')
+        if mm:
+            apart = mm['y'] + mm['height'] <= zb['y'] or mm['x'] + mm['width'] <= zb['x']
+            inside = mm['x'] >= st['x'] and mm['y'] >= st['y'] and mm['x'] + mm['width'] <= st['x'] + st['width'] and mm['y'] + mm['height'] <= st['y'] + st['height']
+            check(apart and inside, 'clear of the zoom bar and inside the drawing (%s, %s)' % (mm, zb))
+            check(mm['width'] <= 130, 'and small (%d px wide)' % mm['width'])
+        s.clean()
+    finally:
+        s.close()
+
+
 # ------------------------------------------------------------------ reduced motion, storage blocked, strip, file://
 def motion(s):
     p = s.page
@@ -1363,6 +1750,7 @@ def main():
                                  ('find', finding, {}), ('copy', copying, {}), ('live files', live, {'init': PICK_STUB}),
                                  ('live editor look', live_look, {}), ('live editor look, dark', live_look_dark, {'scheme': 'dark'}),
                                  ('panes', panes, {}),
+                                 ('show only part', focusing, {}), ('walk a path', walking, {}), ('big drawings', readable, {}),
                                  ('big diagram', big, {}), ('reduced motion', motion, {'motion': 'reduce'}),
                                  ('storage blocked', no_storage, {'init': BLOCK}), ('strip', strip, {})):
                 s = Session(browser, base, **kw)
@@ -1371,6 +1759,7 @@ def main():
                 finally:
                     s.close()
             run_section('fit and zoom', fitting, browser, base)
+            run_section('big drawings on a phone', readable_phone, browser, base)
             run_section('from disk', from_disk, browser)
             run_section('standalone', standalone, browser)
             run_section('layouts', layouts, browser, base)

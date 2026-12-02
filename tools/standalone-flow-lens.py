@@ -35,7 +35,7 @@ def main():
     lic = '\n\n'.join(open(os.path.join(VENDOR, f), encoding='utf-8').read().strip() for f in ('LICENSE.txt', 'THIRD_PARTY_NOTICES.txt'))
     lic += '\n\nIt also contains elkjs (the Eclipse Layout Kernel), under EPL-2.0 OR GPL-3.0-or-later; source: https://github.com/kieler/elkjs'
 
-    # inside <script>, '<script' or '</script' in the code would end or confuse the element; Mermaid %s has neither' % VERSION if False else 'the vendored Mermaid has neither
+    # inside <script>, '<script' or '</script' in the code would end or confuse the element; the vendored Mermaid has neither
     if re.search(r'</?script', lib, re.I):
         sys.exit('standalone-flow-lens: mermaid.min.js contains a <script sequence and cannot be written inline as is')
     if '*/' in lic:

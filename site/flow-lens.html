@@ -116,8 +116,33 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 .zoombar{position:absolute;right:12px;bottom:12px;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.1)}
 .zoombar .btn{height:30px;border-color:transparent;background:transparent}
 .zoombar .btn:hover{border-color:var(--line)}
+.zoombar .btn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:transparent;color:var(--accent)}
 #zoomLbl{min-width:48px;text-align:center;font:12px "IBM Plex Mono",ui-monospace,monospace;color:var(--muted)}
 #viewer:fullscreen{background:var(--stage)}
+/* top middle of the drawing: showing only part of it, and walking a path */
+#stageTop{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 24px);pointer-events:none}
+#stageTop>*{pointer-events:auto}
+.sbar{display:flex;align-items:center;gap:8px;max-width:100%;padding:4px 5px 4px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.12);font-size:13px;cursor:default}
+.sbar .k{flex:none;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
+#focusText,#walkText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#focusBar .btn{flex:none}
+#walkBar{padding-left:5px}
+#walkStep{flex:none;font-weight:600}
+#walkBar .btn{flex:none;width:28px;height:28px;padding:0;justify-content:center;border-color:transparent;background:transparent}
+#walkBar .btn:hover:not(:disabled){border-color:var(--line)}
+#walkBar .btn:disabled{opacity:.35;cursor:default}
+#walkBar svg{width:15px;height:15px}
+/* a map of the whole drawing, bottom left, while part of it is off screen */
+#minimap{position:absolute;left:12px;bottom:12px;z-index:3;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.1);cursor:crosshair;touch-action:none;line-height:0}
+#mmSvg{display:block;overflow:hidden}
+#mmSvg .mm-g{fill:none;stroke:var(--muted);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.5}
+#mmSvg .mm-e{fill:none;stroke:var(--muted);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.55}
+#mmSvg .mm-n{fill:var(--muted);opacity:.6}
+#mmSvg.dim .mm-n:not(.lit),#mmSvg.dim .mm-e:not(.lit){opacity:.16}
+#mmSvg .mm-n.lit{fill:var(--accent);opacity:1}
+#mmSvg .mm-e.lit{stroke:var(--accent);stroke-width:1.5;opacity:1}
+#mmSvg .mm-e.lit.up{stroke:var(--up)}
+#mmView{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke}
 
 /* the strip a folded pane leaves at the edge: click it to bring the pane back */
 .rail{flex:0 0 30px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0;border:0;background:var(--surface);color:var(--muted);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
@@ -146,11 +171,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 .paths,.arrows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
 .paths>li:not(.ph){display:flex;gap:4px;align-items:stretch}
 .paths .fl-path{flex:1;min-width:0}
-.fl-copy{flex:none;width:30px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--muted);cursor:pointer;display:grid;place-items:center}
-.fl-copy:hover{border-color:var(--accent);color:var(--text)}
-.fl-copy svg{width:15px;height:15px}
+.fl-copy,.fl-walk{flex:none;width:30px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.fl-copy:hover:not(:disabled),.fl-walk:hover:not(:disabled){border-color:var(--accent);color:var(--text)}
+.fl-walk:disabled{opacity:.35;cursor:default}
+.fl-copy svg,.fl-walk svg{width:15px;height:15px}
 .fl-copy.done,#copyPaths.done{border-color:var(--start);color:var(--start)}
 .pbtns{display:flex;gap:6px}
+#focusBtn{width:100%;justify-content:center;margin:0 0 10px}
 .fl-path{width:100%;text-align:left;display:block;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);cursor:pointer;font-size:13px;line-height:1.75}
 .fl-path:hover{border-color:var(--accent)}
 .fl-path[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
@@ -203,6 +230,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   .rail,#editorHide{display:none}   /* a phone has the Text and Steps buttons for this */
 }
 @media (max-width:600px){
+  #minimap{left:8px;bottom:56px}   /* above the zoom bar, which takes the bottom row */
+}
+@media (max-width:600px){
   .brand{font-size:0;gap:0;margin-right:0}
   #oneBtn{display:none}
 }
@@ -240,6 +270,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         <label class="chk"><input type="checkbox" id="numsChk" checked>Numbers on the arrows</label>
         <label class="chk"><input type="checkbox" id="rolesChk" checked>Colour boxes by role</label>
         <label class="chk"><input type="checkbox" id="animChk" checked>Animate the traced flow</label>
+        <label class="chk"><input type="checkbox" id="readableChk" checked>Big drawings open at a readable size</label>
       </div>
     </details>
     <span class="grow"></span>
@@ -274,6 +305,16 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       <div id="stage" tabindex="0" aria-label="Diagram. Click a box or an arrow to trace where it leads. Drag to pan, wheel to zoom, F to fit.">
         <div id="empty"><div><b>Paste a Mermaid flowchart</b>in the text on the left, open a file or a folder, or pick a sample.</div></div>
         <div id="note" hidden></div>
+        <div id="stageTop">
+          <div class="sbar" id="focusBar" hidden><span class="k">Part</span><span id="focusText"></span><button class="btn small" id="focusBack" type="button" hidden title="Back to the part before (Esc)">Back</button><button class="btn small" id="focusAll" type="button" title="Draw the whole diagram again">Show everything</button></div>
+          <div class="sbar" id="walkBar" role="group" aria-label="Walk the path" hidden>
+            <button class="btn" id="walkPrev" type="button" aria-label="Step back" title="Step back (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <span id="walkStep"></span><span id="walkText" aria-live="polite"></span>
+            <button class="btn" id="walkNext" type="button" aria-label="Next step" title="Next step (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="btn" id="walkStop" type="button" aria-label="Stop walking" title="Stop walking (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+        <div id="minimap" hidden title="The whole drawing: click or drag to move the view (M hides it)"><svg id="mmSvg" aria-hidden="true"></svg></div>
         <div id="find" hidden>
           <input id="findInput" type="search" placeholder="Find a box, or an arrow by its number" aria-label="Find a box or an arrow" autocomplete="off" spellcheck="false" role="combobox" aria-controls="findList" aria-expanded="true">
           <ul id="findList" role="listbox" aria-label="Matches"></ul>
@@ -286,6 +327,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
           <button class="btn icon" id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
           <button class="btn" id="fitBtn" type="button" title="Fit the whole drawing (F)">Fit</button>
           <button class="btn" id="oneBtn" type="button" title="Actual size (0)">1:1</button>
+          <button class="btn icon" id="mapBtn" type="button" aria-pressed="true" aria-label="Map of the whole drawing" title="Map of the whole drawing, while part of it is off screen (M)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M9 4v13.5M15 6.5V20" stroke="currentColor" stroke-width="2"/></svg></button>
           <button class="btn icon" id="fsBtn" type="button" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
       </div>
@@ -304,6 +346,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
           </div>
           <p class="stats" id="selStats"></p>
           <div id="selBox">
+            <button class="btn small" id="focusBtn" type="button">Show only these</button>
             <div class="prow"><b id="pathsHead">Where it can go</b><span class="pbtns"><button class="btn small" id="copyPaths" type="button" title="Copy every path as text">Copy all</button><button class="btn small" id="allPaths" type="button" aria-pressed="true">All paths</button></span></div>
             <ol class="paths" id="pathList"></ol>
             <p id="pathMore" hidden></p>
@@ -333,7 +376,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   'use strict';
   var NS = 'http://www.w3.org/2000/svg';
   var CAP = 500;   /* paths listed at most; a lattice can have millions */
-  var FL = window.FlowLens = { lastTraceMs: null };
+  var FL = window.FlowLens = { lastTraceMs: null, focusSource: null, gliding: false };
+  /* a drawing whose text would show smaller than MIN_TEXT px at Fit opens at READ_TEXT px instead (labels are 14 px) */
+  var MIN_TEXT = 6, READ_TEXT = 11;
 
   var SAMPLES = [
     { name: 'Sign-in with retries', src: [
@@ -412,7 +457,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 
   /* the defaults draw as the Mermaid Live Editor does (Mermaid 12: ELK layout, neo look, redux-color theme) */
   var S = Object.assign({ mtheme: 'auto', layout: 'elk', curve: 'basis', look: 'neo', nums: true, roles: true, anim: true, pinned: false,
-    dir: 'after', panelOff: false, editor: window.innerWidth > 900 }, upgrade(load('settings', {})), { sv: 2 });
+    dir: 'after', panelOff: false, editor: window.innerWidth > 900, readable: true, map: true }, upgrade(load('settings', {})), { sv: 2 });
   /* settings saved before version 2 kept Mermaid 11's look as a default, not as a choice: let it become the new one.
      A look picked on purpose (hand-drawn) stays */
   function upgrade(v) {
@@ -456,6 +501,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       I + ' .fl-x{transition:opacity .16s ease}',
       I + '.fl-dim .fl-x:not(.fl-lit){opacity:.15}',
       I + '.fl-dim g.cluster.fl-x:not(.fl-lit){opacity:.5}',
+      I + '.fl-dim .fl-x.fl-next:not(.fl-lit){opacity:.45}',
       I + ' path.flowchart-link.fl-lit{stroke:' + acc + '!important;stroke-width:2.75px!important;opacity:1}',
       I + ' .fl-badge.fl-lit rect{fill:' + acc + '}',
       I + ' .fl-badge.fl-lit text{fill:#FFFFFF}',
@@ -471,11 +517,16 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   }
 
   /* ---------------------------------------------------------------- the graph */
+  /* Mermaid keeps #quot; and #35; in its text as private placeholder characters until it draws: put them back */
+  function unplace(t) {
+    return String(t == null ? '' : t).replace(/\ufb02\u00b0\u00b0(\d+)\u00b6\u00df/g, '#$1;').replace(/\ufb02\u00b0(\w+)\u00b6\u00df/g, '#$1;');
+  }
   function cleanLabel(t) {
     var ent = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-    return String(t == null ? '' : t)
+    return unplace(t)
       .replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\*\*|`/g, '')
       .replace(/#(\d+);/g, function (m, n) { return String.fromCharCode(+n); })
+      .replace(/#([a-z]+);/gi, function (m, n) { return ent[n.toLowerCase()] || m; })
       .replace(/&(#\d+|[a-z]+);/gi, function (m, n) { return n.charAt(0) === '#' ? String.fromCharCode(+n.slice(1)) : (ent[n.toLowerCase()] || m); })
       .replace(/\s+/g, ' ').trim();
   }
@@ -681,6 +732,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 
   /* ---------------------------------------------------------------- drawing */
   var SEQ = 0, RENDERS = 0, CUR = null, SEL = null, TR = null, HOVER = -1;
+  var FOCUS = null, WALK = null;   /* what part is drawn on its own (a list: a part of a part), and the step being walked */
 
   function done() {
     RENDERS++;
@@ -708,7 +760,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     save('src', src);
     if (!src.trim()) {
       if (CUR) CUR.svg.remove();
-      CUR = null; SEL = null; TR = null;
+      CUR = null; SEL = null; TR = null; FOCUS = null; WALK = null;
+      FL.focusSource = null;
+      walkBar(); syncFocusBar(); mapSync();
       $('#empty').hidden = false;
       showErr(''); note('');
       statusEl.textContent = 'Nothing drawn yet';
@@ -722,10 +776,31 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       var diag = await mermaid.mermaidAPI.getDiagramFromText(src);
       if (my !== SEQ) return;
       var flow = /^flowchart/.test(diag.type || '');
-      var G = flow ? buildGraph(diag.db, src) : null;
+      var G = flow ? buildGraph(diag.db, src) : null, whole = G, part = null, drawn = src, lost = '';
+      FL.focusSource = null;
+      if (G && FOCUS) {
+        /* only part: new text for just those boxes and arrows, laid out on its own; numbers and roles stay the whole's */
+        try {
+          part = focusPart(G);
+          if (!part) lost = 'What you were showing on its own is no longer in the text, so the whole drawing is back.';
+          else {
+            drawn = partSource(diag.db, src, part);
+            var d2 = await mermaid.mermaidAPI.getDiagramFromText(drawn);
+            if (my !== SEQ) return;
+            G = buildGraph(d2.db, drawn);
+            G.edges.forEach(function (e) { var o = whole.byId.get(e.id); if (o) e.num = o.num; });
+            G.nodes.forEach(function (n) { var o = whole.nodes.get(n.id); if (o) n.role = o.role; });
+            FL.focusSource = drawn;
+          }
+        } catch (err) {
+          lost = 'Could not draw that part on its own (' + errText(err) + '), so the whole drawing is shown.';
+          part = null; G = whole; drawn = src;
+        }
+        if (!part) { FOCUS = null; WALK = null; }
+      }
       holder = h('div', { 'class': 'fl-staging', 'aria-hidden': 'true' });
       var pre = h('pre', { 'class': 'mermaid' });
-      pre.textContent = src;
+      pre.textContent = drawn;
       holder.appendChild(pre);
       stage.appendChild(holder);
       await mermaid.run({ nodes: [pre], suppressErrors: false });
@@ -745,12 +820,14 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       if (CUR) CUR.svg.remove();
       stage.insertBefore(svg, stage.firstChild);
       holder.remove();
-      CUR = { svg: svg, G: G, CB: CB, type: (diag.type || '').replace(/-v2$/, ''), style: st, root: root };
+      CUR = { svg: svg, G: G, CB: CB, type: (diag.type || '').replace(/-v2$/, ''), style: st, root: root, whole: whole, part: part,
+        fontPx: flow ? labelPx(svg) : 0, mm: null };
+      buildMap();
       $('#findBtn').disabled = !flow;
       if (!flow) closeFind(false);
       $('#empty').hidden = true;
       showErr('');
-      note(flow ? '' : 'Numbers and tracing work on flowchart diagrams. This ' + CUR.type + ' diagram is shown as drawn.');
+      note(lost || (flow ? '' : 'Numbers and tracing work on flowchart diagrams. This ' + CUR.type + ' diagram is shown as drawn.'));
       svg.classList.toggle('fl-nonums', !S.nums);
       svg.classList.toggle('fl-anim', !!S.anim);
       paintRoles();
@@ -758,7 +835,10 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         var boxes = 0;
         G.nodes.forEach(function (n) { if (!n.group) boxes++; });
         var arrows = G.edges.filter(function (e) { return !e.hidden; }).length;
-        statusEl.textContent = CUR.type + ' · ' + plural(boxes, 'box', 'boxes') + ' · ' + plural(arrows, 'arrow', 'arrows');
+        if (part) {
+          var wb = boxCount(whole), wa = whole.edges.filter(function (e) { return !e.hidden; }).length;
+          statusEl.textContent = CUR.type + ' · showing ' + boxes + ' of ' + plural(wb, 'box', 'boxes') + ' · ' + arrows + ' of ' + plural(wa, 'arrow', 'arrows');
+        } else statusEl.textContent = CUR.type + ' · ' + plural(boxes, 'box', 'boxes') + ' · ' + plural(arrows, 'arrow', 'arrows');
       } else {
         statusEl.textContent = CUR.type + ' diagram';
       }
@@ -767,8 +847,12 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         TR = trace(G, SEL);
         SEL.path = path < TR.paths.length ? path : -1;
       } else { SEL = null; TR = null; }
+      if (WALK && !(SEL && TR && SEL.path === WALK.i && TR.paths[WALK.i] && TR.paths[WALK.i].edges.length)) WALK = null;
+      if (WALK) WALK.k = Math.min(WALK.k, TR.paths[WALK.i].edges.length);
+      walkBar();
+      syncFocusBar();
       renderPanel();
-      if (keepView && VS && !FIT) apply(); else fit();   /* a file saved while you look keeps your zoom */
+      if (keepView && VS && !FIT) apply(); else startView();   /* a file saved while you look keeps your zoom */
       light();
       done();
     } catch (err) {
@@ -865,8 +949,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 
   /* After: everything the pick leads to. Before: everything that leads to it, drawn blue. Both: the two together;
      an arrow that is on both sides (a loop through the pick) counts as the way on. */
-  function trace(G, sel) {
-    var t0 = performance.now(), dir = S.dir === 'before' || S.dir === 'both' ? S.dir : 'after';
+  function trace(G, sel, way) {
+    var t0 = performance.now(), want = way || S.dir, dir = want === 'before' || want === 'both' ? want : 'after';
     var first = sel.kind === 'edge' ? G.byId.get(sel.id) : null, fwd = dir !== 'before', bwd = dir !== 'after';
     var nodes = new Set(), on = new Set(), up = new Set(), ends = 0, starts = 0, list = [], more = false, nBack = 0;
     if (first) { nodes.add(first.from); nodes.add(first.to); (fwd ? on : up).add(first.id); }
@@ -896,6 +980,313 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     return { dir: dir, nodes: nodes, edges: edges, up: upOnly, paths: list, nBack: nBack, more: more, ends: ends, starts: starts, first: first };
   }
 
+  /* ---------------------------------------------------------------- only part of the drawing */
+  function boxCount(G) { var n = 0; G.nodes.forEach(function (x) { if (!x.group) n++; }); return n; }
+  /* the graph cut down to some boxes and arrows, arrows kept in the order they were written */
+  function restrict(G, set) {
+    var nodes = new Map(), byId = new Map(), edges = [];
+    set.nodes.forEach(function (id) { var n = G.nodes.get(id); if (n) nodes.set(id, Object.assign({}, n, { out: [], inn: [] })); });
+    G.edges.forEach(function (e) {
+      if (!set.edges.has(e.id) || !nodes.has(e.from) || !nodes.has(e.to)) return;
+      edges.push(e); byId.set(e.id, e);
+      nodes.get(e.from).out.push(e); nodes.get(e.to).inn.push(e);
+    });
+    return { nodes: nodes, edges: edges, byId: byId };
+  }
+  /* each step of FOCUS again, on the text as it is now (so an edit or a saved file moves the part with it);
+     null when what it was traced from has gone */
+  function focusPart(G0) {
+    var G = G0, set = null;
+    for (var i = 0; i < FOCUS.length; i++) {
+      var f = FOCUS[i];
+      if (f.path) {
+        if (!G.nodes.has(f.start) || !f.path.every(function (id) { return G.byId.has(id); })) return null;
+        set = { nodes: new Set([f.start]), edges: new Set(f.path) };
+        f.path.forEach(function (id) { set.nodes.add(G.byId.get(id).to); });
+      } else {
+        if (!(f.kind === 'node' ? G.nodes.has(f.id) : G.byId.has(f.id))) return null;
+        var T = trace(G, { kind: f.kind, id: f.id }, f.dir);
+        set = { nodes: T.nodes, edges: T.edges };
+      }
+      G = restrict(G0, set);
+    }
+    return set;
+  }
+  /* Mermaid text for just these boxes and arrows, from what its parser read: same shapes, labels, groups, classes and
+     styles, and each arrow under its own id (A L_A_B_0@--> B) so its number carries over */
+  var SHAPES = { square: ['[', ']'], round: ['(', ')'], stadium: ['([', '])'], subroutine: ['[[', ']]'], cylinder: ['[(', ')]'],
+    circle: ['((', '))'], doublecircle: ['(((', ')))'], odd: ['>', ']'], diamond: ['{', '}'], hexagon: ['{{', '}}'],
+    lean_right: ['[/', '/]'], lean_left: ['[\\', '\\]'], trapezoid: ['[/', '\\]'], inv_trapezoid: ['[\\', '/]'], ellipse: ['(-', '-)'] };
+  function quoted(t, type) {
+    t = unplace(t).replace(/"/g, '#quot;');
+    return type === 'markdown' ? '"`' + t + '`"' : '"' + t + '"';
+  }
+  function linkText(e) {
+    var t = e.type || 'arrow_point', dbl = t.indexOf('double_') === 0, kind = dbl ? t.slice(7) : t;
+    var head = { arrow_point: '>', arrow_cross: 'x', arrow_circle: 'o' }[kind] || '', n = Math.max(1, +e.length || 1), mid;
+    if (e.stroke === 'invisible') return new Array(n + 3).join('~');
+    if (e.stroke === 'dotted') mid = '-' + new Array(n + 1).join('.') + '-';
+    else mid = new Array(n + (head ? 2 : 3)).join(e.stroke === 'thick' ? '=' : '-');
+    return (dbl ? ({ '>': '<', x: 'x', o: 'o' }[head] || '') : '') + mid + head;
+  }
+  function partSource(db, src, set) {
+    var V = db.getVertices(), verts = V instanceof Map ? V : new Map(Object.entries(V));
+    var data = db.getData(), parent = new Map(), isGroup = new Set(), subs = new Map(), keepGroup = new Set();
+    data.nodes.forEach(function (n) { if (n.parentId) parent.set(n.id, n.parentId); if (n.isGroup) isGroup.add(n.id); });
+    db.getSubGraphs().forEach(function (g) { subs.set(g.id, g); });
+    function up(id) { for (var p = parent.get(id); p; p = parent.get(p)) keepGroup.add(p); }
+    set.nodes.forEach(function (id) { if (isGroup.has(id)) keepGroup.add(id); up(id); });
+    var kids = new Map(), seen = new Set();
+    data.nodes.forEach(function (n) {
+      if (seen.has(n.id)) return;
+      if (isGroup.has(n.id) ? !keepGroup.has(n.id) : !set.nodes.has(n.id)) return;
+      seen.add(n.id);
+      var k = parent.get(n.id) || '';
+      if (!kids.has(k)) kids.set(k, []);
+      kids.get(k).push(n.id);
+    });
+    var lines = [], after = [];
+    function nodeDef(id) {
+      var v = verts.get(id);
+      if (!v) return id;
+      if (!v.type) return unplace(v.text) === id ? id : id + '[' + quoted(v.text, v.labelType) + ']';
+      var b = SHAPES[v.type];
+      if (b) return id + b[0] + quoted(v.text, v.labelType) + b[1];
+      return id + '@{ shape: ' + v.type + ', label: ' + quoted(v.text, 'string') + ' }';
+    }
+    function emit(id, ind) {
+      if (isGroup.has(id)) {
+        var g = subs.get(id) || { title: id };
+        lines.push(ind + 'subgraph ' + id + ' [' + quoted(g.title, g.labelType) + ']');
+        if (g.dir) lines.push(ind + '  direction ' + g.dir);
+        (kids.get(id) || []).forEach(function (k) { emit(k, ind + '  '); });
+        lines.push(ind + 'end');
+        (g.classes || []).forEach(function (c) { after.push('  class ' + id + ' ' + c); });
+      } else lines.push(ind + nodeDef(id));
+      var v = verts.get(id);
+      if (v) {
+        (v.classes || []).forEach(function (c) { if (c !== 'default') after.push('  class ' + id + ' ' + c); });
+        if (v.styles && v.styles.length) after.push('  style ' + id + ' ' + v.styles.join(','));
+      }
+    }
+    (kids.get('') || []).forEach(function (k) { emit(k, '  '); });
+    var i = 0, edges = db.getEdges();
+    edges.forEach(function (e) {
+      if (!set.edges.has(e.id)) return;
+      lines.push('  ' + e.start + ' ' + e.id + '@' + linkText(e) + (e.text ? '|' + quoted(e.text, e.labelType) + '|' : '') + ' ' + e.end);
+      var st = (e.style || []).filter(function (x) { return x.trim() !== 'fill:none'; });
+      if (e.interpolate) after.push('  linkStyle ' + i + ' interpolate ' + e.interpolate + (st.length ? ' ' + st.join(',') : ''));
+      else if (st.length) after.push('  linkStyle ' + i + ' ' + st.join(','));
+      i++;
+    });
+    if (edges.defaultStyle && edges.defaultStyle.length) after.push('  linkStyle default ' + edges.defaultStyle.join(','));
+    var C = db.getClasses ? db.getClasses() : null;
+    (C instanceof Map ? Array.from(C.entries()) : Object.entries(C || {})).forEach(function (kv) {
+      if (kv[1] && kv[1].styles && kv[1].styles.length) lines.push('  classDef ' + kv[0] + ' ' + kv[1].styles.join(','));
+    });
+    /* front matter and %%{init}%% lines first, so a diagram's own settings carry over */
+    var fm = /^\s*---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/.exec(src), head = fm ? fm[0] : '';
+    src.split('\n').forEach(function (l) { if (/^\s*%%\{.*\}%%\s*$/.test(l)) head += l.trim() + '\n'; });
+    var seenAfter = new Set();
+    return head + 'flowchart ' + (db.getDirection ? db.getDirection() || 'TB' : 'TB') + '\n' + lines.concat(after.filter(function (l) {
+      if (seenAfter.has(l)) return false; seenAfter.add(l); return true;
+    })).join('\n') + '\n';
+  }
+  function focusOn() {
+    if (!SEL || !TR || !CUR || !CUR.G) return;
+    var name = SEL.kind === 'node' ? nodeName(SEL.id) : 'arrow ' + TR.first.num, way = { after: 'from ', before: 'into ', both: 'through ' }[TR.dir];
+    var f = { kind: SEL.kind, id: SEL.id, dir: TR.dir, path: null, start: null };
+    if (SEL.path >= 0) {
+      var p = TR.paths[SEL.path];
+      f.path = p.edges.map(function (e) { return e.id; });
+      f.start = p.start;
+      f.desc = 'Path ' + pathNo(SEL.path) + ' ' + way + name;
+    } else f.desc = way.charAt(0).toUpperCase() + way.slice(1) + name;
+    FOCUS = (FOCUS || []).concat([f]);
+    SEL.path = -1; WALK = null; HOVER = -1;
+    draw(srcEl.value);
+  }
+  function focusAll() { FOCUS = null; WALK = null; draw(srcEl.value); }
+  function focusBack() {
+    if (!FOCUS) return;
+    FOCUS = FOCUS.length > 1 ? FOCUS.slice(0, -1) : null;
+    WALK = null;
+    draw(srcEl.value);
+  }
+  function syncFocusBar() {
+    var on = !!(CUR && CUR.part && FOCUS);
+    $('#focusBar').hidden = !on;
+    if (!on) return;
+    $('#focusText').textContent = FOCUS[FOCUS.length - 1].desc + ' · ' + boxCount(CUR.G) + ' of ' + plural(boxCount(CUR.whole), 'box', 'boxes');
+    $('#focusBack').hidden = FOCUS.length < 2;
+  }
+  function syncFocusBtn() {
+    var b = $('#focusBtn');
+    if (!SEL || !TR || !CUR || !CUR.G) { b.hidden = true; return; }
+    var G = CUR.G, nodes, nE;
+    if (SEL.path >= 0) {
+      var p = TR.paths[SEL.path];
+      nodes = new Set([p.start]);
+      p.edges.forEach(function (e) { nodes.add(e.to); });
+      nE = p.edges.length;
+      b.textContent = 'Show only path ' + pathNo(SEL.path);
+    } else { nodes = TR.nodes; nE = TR.edges.size; }
+    var n = 0;
+    nodes.forEach(function (id) { var x = G.nodes.get(id); if (x && !x.group) n++; });
+    if (SEL.path < 0) b.textContent = 'Show only these ' + plural(n, 'box', 'boxes');
+    b.hidden = false;
+    b.disabled = n >= boxCount(G) && nE >= G.edges.filter(function (e) { return !e.hidden; }).length;
+    b.title = b.disabled ? 'This is already the whole drawing' : 'Draw only this part, laid out on its own, so it can be read (Esc goes back)';
+  }
+  function pathNo(i) { return i < TR.nBack ? i + 1 : i - TR.nBack + 1; }
+
+  /* ---------------------------------------------------------------- walking a path, one arrow at a time */
+  function walkSet() {
+    var p = TR.paths[WALK.i], nodes = new Set([p.start]), edges = new Set(), nextN = new Set(), nextE = new Set();
+    p.edges.forEach(function (e, j) {
+      if (j < WALK.k) { edges.add(e.id); nodes.add(e.to); } else { nextE.add(e.id); nextN.add(e.to); }
+    });
+    return { nodes: nodes, edges: edges, up: p.back ? edges : new Set(), nextN: nextN, nextE: nextE, cur: p.edges[WALK.k - 1] };
+  }
+  function walkStart(i) {
+    if (!SEL || !TR || !TR.paths[i] || !TR.paths[i].edges.length) return;
+    choosePath(i);
+    WALK = { i: i, k: 1 };
+    walkShow();
+  }
+  function walkStep(d) {
+    if (!WALK) return;
+    var k = Math.max(1, Math.min(TR.paths[WALK.i].edges.length, WALK.k + d));
+    if (k === WALK.k) return;
+    WALK.k = k;
+    walkShow();
+  }
+  function walkStop() { if (!WALK) return; WALK = null; walkBar(); light(); }
+  function walkShow() { walkBar(); light(); walkView(); }
+  function walkBar() {
+    $('#walkBar').hidden = !WALK;
+    if (!WALK) return;
+    var p = TR.paths[WALK.i], n = p.edges.length, e = p.edges[WALK.k - 1], loop = WALK.k === n && !p.back && p.loop;
+    $('#walkStep').textContent = 'Step ' + WALK.k + ' of ' + n;
+    $('#walkText').textContent = 'Arrow ' + e.num + ': ' + nodeName(e.from) + ' → ' + (loop ? '↻ loops back to ' + nodeName(p.loop) : nodeName(e.to)) +
+      (e.label ? ' (' + e.label + ')' : '');
+    $('#walkPrev').disabled = WALK.k <= 1;
+    $('#walkNext').disabled = WALK.k >= n;
+  }
+  /* the step's two boxes in the middle, at actual size at least, unless that would not show both. When even a readable
+     size cannot show both (boxes far apart), the box the step lands on, readable: the map shows where it came from */
+  function walkView() {
+    var e = TR.paths[WALK.i].edges[WALK.k - 1], a = CUR.G.nodes.get(e.from), b = CUR.G.nodes.get(e.to);
+    if (!a || !b || !a.el || !b.el || !VS) return;
+    var A = box(a.el, CUR.root), B = box(b.el, CUR.root);
+    var x0 = Math.min(A.x, B.x), y0 = Math.min(A.y, B.y), x1 = Math.max(A.x + A.w, B.x + B.w), y1 = Math.max(A.y + A.h, B.y + B.h);
+    var X0 = x0, Y0 = y0, X1 = x1, Y1 = y1;
+    if (e.main) { var P = box(e.main, CUR.root); X0 = Math.min(X0, P.x); Y0 = Math.min(Y0, P.y); X1 = Math.max(X1, P.x + P.w); Y1 = Math.max(Y1, P.y + P.h); }
+    var z = size(), pad = 80;
+    var sc = Math.min(Math.max(VS.s, 1), (z.W - pad) / Math.max(X1 - X0, 1), (z.H - pad) / Math.max(Y1 - Y0, 1));
+    var rs = READ_TEXT / (CUR.fontPx || 16);
+    if (sc >= rs) glide({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s: Math.max(0.02, Math.min(8, sc)) });
+    else glide({ cx: B.x + B.w / 2, cy: B.y + B.h / 2, s: Math.max(rs, Math.min(VS.s, 1)) });
+  }
+  function walkIcon() {
+    var g = sv('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    g.appendChild(sv('path', { d: 'M8 5.5v13l10-6.5z', stroke: 'currentColor', 'stroke-width': 2, fill: 'none', 'stroke-linejoin': 'round' }));
+    return g;
+  }
+
+  /* ---------------------------------------------------------------- the map of the whole drawing */
+  function labelPx(svg) {
+    var l = svg.querySelector('[data-fl-node] .label foreignObject div, [data-fl-node] .label foreignObject span, [data-fl-node] text');
+    var f = l ? parseFloat(getComputedStyle(l).fontSize) : 0;
+    return f > 0 ? f : 16;
+  }
+  function buildMap() {
+    var svg = $('#mmSvg');
+    svg.textContent = '';
+    svg.classList.remove('dim');
+    if (!CUR.G) return;
+    var B = CUR.CB, pad = Math.max(B.w, B.h) * 0.02, W = B.w + 2 * pad, H = B.h + 2 * pad, nodes = new Map(), edges = new Map();
+    var narrow = window.innerWidth <= 600, k = Math.min((narrow ? 112 : 180) / W, (narrow ? 84 : 130) / H);
+    svg.setAttribute('viewBox', [B.x - pad, B.y - pad, W, H].map(r2).join(' '));
+    svg.setAttribute('width', String(Math.max(36, Math.round(W * k))));
+    svg.setAttribute('height', String(Math.max(36, Math.round(H * k))));
+    var gG = sv('g'), gE = sv('g'), gN = sv('g');
+    CUR.G.nodes.forEach(function (n) {
+      if (!n.el) return;
+      var b = box(n.el, CUR.root), r = sv('rect', { x: r2(b.x), y: r2(b.y), width: r2(b.w), height: r2(b.h), 'class': n.group ? 'mm-g' : 'mm-n' });
+      (n.group ? gG : gN).appendChild(r);
+      nodes.set(n.id, r);
+    });
+    CUR.G.edges.forEach(function (e) {
+      edges.set(e.id, e.els.map(function (p) {
+        return gE.appendChild(sv('path', { d: p.getAttribute('d'), transform: mtx(rel(p, CUR.root)), 'class': 'mm-e' }));
+      }));
+    });
+    [gG, gE, gN].forEach(function (g) { svg.appendChild(g); });
+    CUR.mm = { nodes: nodes, edges: edges, view: svg.appendChild(sv('rect', { id: 'mmView' })) };
+  }
+  /* shown while part of the drawing is off screen; the frame is what the screen shows now */
+  function mapSync() {
+    var m = $('#minimap'), mm = CUR && CUR.mm, btn = $('#mapBtn');
+    btn.setAttribute('aria-pressed', String(!!S.map));
+    btn.disabled = !mm;
+    if (!mm || !VS || !S.map) { m.hidden = true; return; }
+    var z = size(), w = z.W / VS.s, hh = z.H / VS.s, x = VS.cx - w / 2, y = VS.cy - hh / 2, B = CUR.CB, t = 2 / VS.s;
+    m.hidden = x <= B.x + t && y <= B.y + t && x + w >= B.x + B.w - t && y + hh >= B.y + B.h - t;
+    [['x', x], ['y', y], ['width', w], ['height', hh]].forEach(function (a) { mm.view.setAttribute(a[0], r2(a[1])); });
+  }
+  function mapLight(set) {
+    var mm = CUR && CUR.mm;
+    if (!mm) return;
+    $('#mmSvg').classList.toggle('dim', !!set);
+    mm.nodes.forEach(function (r, id) { r.classList.toggle('lit', !!set && set.nodes.has(id)); });
+    mm.edges.forEach(function (list, id) {
+      var on = !!set && set.edges.has(id), u = on && set.up.has(id);
+      list.forEach(function (q) { q.classList.toggle('lit', on); q.classList.toggle('up', u); });
+    });
+  }
+  function toggleMap() { S.map = !S.map; keep(); mapSync(); }
+  /* the first box the flow leaves from (arrow 1, or the lowest number shown) */
+  function firstBox() {
+    var best = null, n = null;
+    CUR.G.edges.forEach(function (e) { if (e.num && e.badge && (!best || e.num < best.num)) best = e; });
+    if (best) n = CUR.G.nodes.get(best.from);
+    if (!n || !n.el) { n = null; CUR.G.nodes.forEach(function (x) { if (!n && x.el && !x.group) n = x; }); }
+    return n;
+  }
+  /* a fresh drawing: Fit, unless that makes its text too small to read; then a readable size at where the flow starts,
+     kept inside the drawing's edges, with the map to show the rest */
+  function startView() {
+    fit();
+    if (!S.readable || !CUR || !CUR.G || !VS || CUR.fontPx * VS.s >= MIN_TEXT) return;
+    var z = size(), B = CUR.CB, sc = READ_TEXT / CUR.fontPx, m = 24 / sc, n = firstBox();
+    var b = n ? box(n.el, CUR.root) : { x: B.x, y: B.y, w: 0, h: 0 };
+    function clamp(c, lo, len, half) { return len + 2 * m <= 2 * half ? lo + len / 2 : Math.min(Math.max(c, lo - m + half), lo + len + m - half); }
+    stopGlide();
+    VS = { cx: clamp(b.x + b.w / 2, B.x, B.w, z.W / (2 * sc)), cy: clamp(b.y + b.h / 2, B.y, B.h, z.H / (2 * sc)), s: sc };
+    FIT = false;
+    apply();
+  }
+
+  /* ---------------------------------------------------------------- moving the view smoothly */
+  var GL = 0;
+  function reduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function stopGlide() { GL++; FL.gliding = false; }
+  function glide(to) {
+    stopGlide();
+    var my = GL, from = VS, t0 = performance.now(), dur = 260;
+    FIT = false;
+    if (!from || reduced() || document.hidden) { VS = to; apply(); return; }
+    FL.gliding = true;
+    requestAnimationFrame(function step(now) {
+      if (my !== GL) return;
+      var t = Math.min(1, Math.max(0, (now - t0) / dur)), k = 1 - Math.pow(1 - t, 3);
+      VS = { cx: from.cx + (to.cx - from.cx) * k, cy: from.cy + (to.cy - from.cy) * k, s: from.s * Math.pow(to.s / from.s, k) };
+      apply();
+      if (t < 1) requestAnimationFrame(step); else FL.gliding = false;
+    });
+  }
+
   function pathSet(i) {
     var p = TR.paths[i], nodes = new Set([p.start]), edges = new Set();
     p.edges.forEach(function (e) { edges.add(e.id); nodes.add(e.to); });
@@ -904,6 +1295,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   function currentSet() {
     if (!TR) return null;
     if (HOVER >= 0) return pathSet(HOVER);
+    if (WALK) return walkSet();
     if (SEL && SEL.path >= 0) return pathSet(SEL.path);
     return { nodes: TR.nodes, edges: TR.edges, up: TR.up };
   }
@@ -938,9 +1330,10 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (!CUR || !CUR.G) return;
     var svg = CUR.svg, G = CUR.G, set = currentSet();
     svg.querySelectorAll('.fl-lit,.fl-up').forEach(function (e) { e.classList.remove('fl-lit', 'fl-up'); });
-    svg.querySelectorAll('.fl-sel').forEach(function (e) { e.classList.remove('fl-sel'); });
+    svg.querySelectorAll('.fl-sel,.fl-next').forEach(function (e) { e.classList.remove('fl-sel', 'fl-next'); });
     svg.querySelectorAll('[data-fl-marker-end],[data-fl-marker-start]').forEach(function (p) { swapMarker(p, false); });
     svg.classList.toggle('fl-dim', !!set);
+    mapLight(set);
     if (!set) return;
     set.nodes.forEach(function (id) { var n = G.nodes.get(id); if (n && n.el) n.el.classList.add('fl-lit'); });
     set.edges.forEach(function (id) {
@@ -951,7 +1344,16 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       e.labels.forEach(function (l) { l.classList.add('fl-lit'); });
       if (e.badge) { e.badge.classList.add('fl-lit'); if (u) e.badge.classList.add('fl-up'); }
     });
-    if (SEL.kind === 'node') {
+    if (set.nextE) {   /* walking: the steps still to come show faintly; the current arrow and where it lands are ringed */
+      set.nextE.forEach(function (id) {
+        var x = G.byId.get(id);
+        if (x) x.els.concat(x.labels, x.badge ? [x.badge] : []).forEach(function (el) { el.classList.add('fl-next'); });
+      });
+      set.nextN.forEach(function (id) { var x = G.nodes.get(id); if (x && x.el) x.el.classList.add('fl-next'); });
+      if (set.cur.badge) set.cur.badge.classList.add('fl-sel');
+      var to = G.nodes.get(set.cur.to);
+      if (to && to.el) to.el.classList.add('fl-sel');
+    } else if (SEL.kind === 'node') {
       var n = G.nodes.get(SEL.id);
       if (n && n.el) n.el.classList.add('fl-sel');
     } else {
@@ -964,6 +1366,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (!CUR || !CUR.G) return;
     SEL = sel ? { kind: sel.kind, id: sel.id, path: -1 } : null;
     HOVER = -1;
+    WALK = null;
+    walkBar();
     TR = SEL ? trace(CUR.G, SEL) : null;
     renderPanel();
     light();
@@ -972,6 +1376,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (!SEL) return;
     SEL.path = i;
     HOVER = -1;
+    WALK = null;
+    walkBar();
+    syncFocusBtn();
     $('#pathList').querySelectorAll('.fl-path').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.i === i)); });
     $('#allPaths').setAttribute('aria-pressed', String(i < 0));
     light();
@@ -1000,9 +1407,12 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     b.addEventListener('mouseleave', function () { HOVER = -1; light(); });
     b.addEventListener('focus', function () { HOVER = i; light(); });
     b.addEventListener('blur', function () { HOVER = -1; light(); });
+    var w = h('button', { 'class': 'fl-walk', type: 'button', 'aria-label': 'Walk path ' + k + ' one step at a time', title: 'Walk this path one step at a time (→ and ←, Esc stops)' }, [walkIcon()]);
+    if (!p.edges.length) w.disabled = true;
+    w.addEventListener('click', function () { walkStart(i); });
     var c = h('button', { 'class': 'fl-copy', type: 'button', 'aria-label': 'Copy path ' + k + ' as text', title: 'Copy this path as text' }, [copyIcon()]);
     c.addEventListener('click', function () { copyText(pathText(p), c); });
-    return h('li', {}, [b, c]);
+    return h('li', {}, [b, w, c]);
   }
 
   /* the right-hand strip: there whenever the pane is not, with the number of paths of what is traced */
@@ -1060,6 +1470,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         });
         list.appendChild(frag);
         $('#allPaths').setAttribute('aria-pressed', String(SEL.path < 0));
+        syncFocusBtn();
         $('#pathMore').hidden = !TR.more;
         $('#pathMore').textContent = TR.more ? 'Showing the first ' + CAP + ' paths' + (TR.dir === 'both' ? ' each way' : '') + '. The lit area above still covers every one.' : '';
       } else {
@@ -1201,6 +1612,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   /* bring a box or an arrow to the middle; zoom in to at least actual size, but keep all of it on screen */
   function zoomTo(el) {
     if (!CUR || !el || !VS) return;
+    stopGlide();
     var b = box(el, CUR.root), z = size(), pad = 80;
     var s = Math.min(Math.max(VS.s, 1), (z.W - pad) / Math.max(b.w, 1), (z.H - pad) / Math.max(b.h, 1));
     VS = { cx: b.x + b.w / 2, cy: b.y + b.h / 2, s: Math.max(0.02, Math.min(8, s)) };
@@ -1228,11 +1640,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     lastW = z.W; lastH = z.H;
     CUR.svg.setAttribute('viewBox', [VS.cx - z.W / (2 * VS.s), VS.cy - z.H / (2 * VS.s), z.W / VS.s, z.H / VS.s].map(r2).join(' '));
     zoomLbl.textContent = Math.round(VS.s * 100) + '%';
+    mapSync();
   }
   function fit() {
     if (!CUR) return;
     var z = size(), B = CUR.CB;
     if (!z.W || !z.H) return;
+    stopGlide();
     var m = Math.min(24, Math.min(z.W, z.H) * 0.04);
     function place(reserve) {   /* reserve: px kept free at the bottom, for the zoom bar */
       var s = Math.max(0.02, Math.min((z.W - 2 * m) / B.w, (z.H - reserve - 2 * m) / B.h, 2.5));
@@ -1256,6 +1670,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   }
   function zoomAt(f, px, py) {
     if (!CUR || !VS) return;
+    stopGlide();
     var z = size(), ns = Math.min(8, Math.max(0.02, VS.s * f));
     var x = VS.cx + (px - z.W / 2) / VS.s, y = VS.cy + (py - z.H / 2) / VS.s;
     VS = { cx: x - (px - z.W / 2) / ns, cy: y - (py - z.H / 2) / ns, s: ns };
@@ -1263,8 +1678,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     apply();
   }
   function zoomCenter(f) { var z = size(); zoomAt(f, z.W / 2, z.H / 2); }
-  function actual() { if (!VS) return; VS.s = 1; FIT = false; apply(); }
-  function pan(dx, dy) { if (!VS) return; VS.cx -= dx / VS.s; VS.cy -= dy / VS.s; FIT = false; apply(); }
+  function actual() { if (!VS) return; stopGlide(); VS.s = 1; FIT = false; apply(); }
+  function pan(dx, dy) { if (!VS) return; stopGlide(); VS.cx -= dx / VS.s; VS.cy -= dy / VS.s; FIT = false; apply(); }
   function onResize() {
     var z = size();
     if (!CUR || (z.W === lastW && z.H === lastH)) return;
@@ -1276,7 +1691,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   var ptrs = new Map(), drag = null, pinch = null;
   function pdist() { var a = Array.from(ptrs.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
   stage.addEventListener('pointerdown', function (e) {
-    if (e.target.closest('.zoombar,#find')) return;
+    if (e.target.closest('.zoombar,#find,#minimap,#stageTop')) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptrs.size === 1) drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, target: e.target };
@@ -1312,14 +1727,38 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   stage.addEventListener('pointerup', pointerEnd);
   stage.addEventListener('pointercancel', pointerEnd);
   stage.addEventListener('wheel', function (e) {
-    if (!CUR || e.target.closest('#find')) return;
+    if (!CUR || e.target.closest('#find,#stageTop')) return;
     e.preventDefault();
+    if (e.target.closest('#minimap')) { zoomCenter(Math.exp(-e.deltaY * (e.deltaMode ? 33 : 1) * 0.0015)); return; }
     var r = stage.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
     zoomAt(Math.exp(-e.deltaY * k * 0.0015), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
   stage.addEventListener('dblclick', function (e) {
-    if (e.target.closest('[data-fl-node],[data-fl-edge],.zoombar,#find')) return;
+    if (e.target.closest('[data-fl-node],[data-fl-edge],.zoombar,#find,#minimap,#stageTop')) return;
     fit();
+  });
+
+  /* the map: a click or a drag puts the middle of the view there */
+  var mmEl = $('#minimap'), mmDown = -1;
+  function mmGo(e) {
+    var m = $('#mmSvg').getScreenCTM();
+    if (!m || !VS) return;
+    var pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    stopGlide();
+    VS = { cx: pt.x, cy: pt.y, s: VS.s };
+    FIT = false;
+    apply();
+  }
+  mmEl.addEventListener('pointerdown', function (e) {
+    e.stopPropagation();
+    e.preventDefault();
+    mmDown = e.pointerId;
+    try { mmEl.setPointerCapture(e.pointerId); } catch (err) { /* already gone */ }
+    mmGo(e);
+  });
+  mmEl.addEventListener('pointermove', function (e) { if (e.pointerId === mmDown) mmGo(e); });
+  ['pointerup', 'pointercancel'].forEach(function (t) {
+    mmEl.addEventListener(t, function (e) { e.stopPropagation(); if (e.pointerId === mmDown) mmDown = -1; });
   });
 
   function clickOn(target) {
@@ -1384,7 +1823,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   var SKIP_DIRS = /^(\..*|node_modules|bower_components|__pycache__)$/;   /* folders a docs search never needs */
   var MAX_FILES = 5000, MAX_BYTES = 2e6;
   var KINDS = /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|journey|gantt|pie|mindmap|timeline|gitGraph|quadrantChart|requirementDiagram|C4\w+|block|sankey|xychart|kanban|architecture|packet|radar)\b/;
-  function setSrc(text, keepView) { srcEl.value = text; clearTimeout(timer); return draw(text, keepView); }
+  function setSrc(text, keepView) { srcEl.value = text; clearTimeout(timer); if (!keepView) FOCUS = null; return draw(text, keepView); }
 
   /* every ```mermaid block in a Markdown text, each with the heading above it (headings inside other code are not headings) */
   function mdDiagrams(text) {
@@ -1844,6 +2283,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   bindChk('#numsChk', 'nums', function () { if (CUR) CUR.svg.classList.toggle('fl-nonums', !S.nums); });
   bindChk('#rolesChk', 'roles', function () { paintRoles(); renderPanel(); });
   bindChk('#animChk', 'anim', function () { if (CUR) CUR.svg.classList.toggle('fl-anim', !!S.anim); });
+  bindChk('#readableChk', 'readable', function () { if (CUR) startView(); });
 
   function setEditor(on) {
     S.editor = !!on;
@@ -1877,6 +2317,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   $('#panelClose').addEventListener('click', function () { S.pinned = false; keep(); if (SEL) select(null); else renderPanel(); });
   $('#allPaths').addEventListener('click', function () { choosePath(-1); });
   $('#copyPaths').addEventListener('click', copyAll);
+  $('#focusBtn').addEventListener('click', focusOn);
+  $('#focusAll').addEventListener('click', focusAll);
+  $('#focusBack').addEventListener('click', focusBack);
+  $('#walkPrev').addEventListener('click', function () { walkStep(-1); });
+  $('#walkNext').addEventListener('click', function () { walkStep(1); });
+  $('#walkStop').addEventListener('click', walkStop);
+  $('#mapBtn').addEventListener('click', toggleMap);
   ['before', 'after', 'both'].forEach(function (d) {
     $('#dir' + d.charAt(0).toUpperCase() + d.slice(1)).addEventListener('click', function () {
       S.dir = d;
@@ -1921,10 +2368,16 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     var t = e.target, typing = t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.tagName === 'SELECT');
     if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'F') && !typing && CUR && CUR.G) { e.preventDefault(); openFind(); return; }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'Escape') {
-      if (SEL) { select(null); e.preventDefault(); }
+    if (e.key === 'Escape') {   /* one layer at a time: the walk, the trace, then a part drawn on its own */
+      if (WALK) { walkStop(); e.preventDefault(); }
+      else if (SEL) { select(null); e.preventDefault(); }
+      else if (FOCUS) { focusBack(); e.preventDefault(); }
       else if (S.pinned) { S.pinned = false; keep(); renderPanel(); }
-    } else if (e.key === 'f' || e.key === 'F') fit();
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      if (WALK) { e.preventDefault(); walkStep(e.key === 'ArrowRight' ? 1 : -1); }
+      else if (e.key === 'ArrowRight' && SEL && TR && TR.paths.length) { e.preventDefault(); walkStart(SEL.path >= 0 ? SEL.path : 0); }
+    } else if (e.key === 'm' || e.key === 'M') toggleMap();
+    else if (e.key === 'f' || e.key === 'F') fit();
     else if (e.key === '+' || e.key === '=') zoomCenter(1.25);
     else if (e.key === '-' || e.key === '_') zoomCenter(1 / 1.25);
     else if (e.key === '0') actual();

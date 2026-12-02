@@ -210,7 +210,11 @@ files or a whole folder, or drop them on the page, and it draws the diagram fitt
 | Copy a path | The button beside each path copies it as one line of text, e.g. `Valid? → [2: yes] → Save it → [4] → Done`. Copy all copies the whole list, numbered, under a first line saying what was traced (and both halves under Both). |
 | Live files | In Chrome, Open, Folder and a drop read files through file handles, and the file of the diagram shown is checked about once a second while the page is in view: a save redraws it, keeping the zoom and the selection, and a diagram added to the file joins the list. A **Live** mark above the text shows this. Edits typed here are never overwritten: a save on disk turns the mark into **Saved on disk**, and clicking it takes the file as saved. A moved or deleted file shows **File gone**, and the drawing stays. |
 | Reopen | The handles are kept in this browser (IndexedDB database `flowlens`), so after a reload a ↺ button names the last folder or file. One click reads it again as it is now (Chrome may ask to allow it), at the diagram shown last. Closing the list forgets it. |
-| Fit, zoom, full screen | Fit after every drawing (and again, above the zoom bar, if a box would sit under it). Wheel zooms, drag pans, double-click fits. Keys: F fit, + and − zoom, 0 actual size, / find, Esc clears. |
+| Fit, zoom, full screen | Fit after every drawing (and again, above the zoom bar, if a box would sit under it). Wheel zooms, drag pans, double-click fits. Keys: F fit, + and − zoom, 0 actual size, / find, M map, → and ← walk a path, Esc clears one layer at a time (the walk, then the trace, then a part shown on its own). |
+| Big drawings | A drawing whose labels would be under 6 px at Fit opens at a readable size instead (labels about 11 px), at the box the flow starts from, kept inside the drawing's edges. F still fits all of it. The Style pop-up can turn this off ("Big drawings open at a readable size"). |
+| The map | Bottom left, while part of the drawing is off screen: every box, group and arrow in miniature, what is traced lit, and a frame for what the screen shows. Click or drag on it to move the view. The map button in the zoom bar (or M) hides it, and that is remembered. On a phone it sits above the zoom bar. |
+| Show only this | With something traced, **Show only these N boxes** (or **Show only path k** with a path picked) redraws just that part, laid out on its own, so a big diagram's branch can be read. The arrows keep their numbers and the boxes their roles, groups, classes and styles. A bar at the top says what is shown ("From Orders · 12 of 48 boxes") with **Show everything**; inside a part you can trace and show a part again, and **Back** (or Esc) goes up one level. The text is never changed: the part is worked out again from it on every edit or saved file, and if the traced box is gone the whole drawing comes back with a note. Opening another diagram shows all of it. |
+| Walk a path | The ▶ beside each path, or → once something is traced (the picked path, else path 1). Each step lights one more arrow, rings the arrow and the box it lands on, and shows the steps still to come faintly. The view glides to the step: both boxes in the middle at actual size at least, or, when they are too far apart to show both readably, the box it lands on. A bar at the top says "Step 3 of 41 · Arrow 16: A → B", with ◀ ▶ and ×. ← steps back, Esc stops (the path stays picked). Picking another box, path or direction stops it. |
 | Drawn as the Live Editor draws | Mermaid 12's defaults, the same as the Mermaid Live Editor: the ELK layout (right-angled arrows, groups that never overlap), the `neo` look and the `redux-color` theme (`redux-dark-color` on a dark page), with HTML labels, so a long name stays whole and its box grows. Settings saved before this change move to the new look; a look picked on purpose (hand-drawn) stays. |
 | Style pop-up | **Live Editor look** (puts theme, layout and look back to the above and turns role colours off). Mermaid theme (Auto follows the page; the redux, neo and older themes), layout (ELK, or Dagre as older Mermaid drew), curved/straight/stepped arrows (Dagre only: ELK routes its own, and the menu says so), neo, classic or hand-drawn look, and switches for the numbers, role colours (start green, decision amber, end red; a box with its own `style` or `classDef` keeps it) and the moving dashes on a traced flow (off under reduced motion). A diagram's own front matter or `%%{init}%%` still wins, as in Mermaid. |
 | Hiding the side panes | Each pane has a hide button in its header (the text on the left, the paths on the right). A hidden pane leaves a thin strip at the edge: click it to bring the pane back. The right strip shows how many paths the current trace has. Hidden stays hidden, also when you trace something and after a reload, until you open it again; the Text and Steps buttons in the bar do the same. The close button (×) is different: it clears the trace, and the next click opens the pane again. On a phone there are no strips; the bar's buttons do it. |
@@ -224,6 +228,14 @@ draws them into the PNG export without tainting the canvas (checked on Mermaid 1
 an inline `stroke-dasharray` on every arrow under the neo look, so the traced-flow dashes are `!important`. Other diagram
 types (sequence, class and so on) are drawn as they are, without numbers or tracing.
 
+How a part is drawn on its own: Flow Lens writes new Mermaid text from what Mermaid's parser read (`getVertices`,
+`getEdges`, `getSubGraphs`, `getClasses`, and `getData()` for which group each box sits in). Classic shapes go back in
+brackets, newer ones as `@{ shape: ... }`; every label is quoted; each arrow keeps its id (`A L_A_B_0@--> B`), which is
+how its number carries over; front matter and `%%{init}%%` lines are copied first. Mermaid stores `#quot;` and `#35;`
+in its text as placeholder characters (`ﬂ°quot¶ß`), which are put back (the side pane and Find used to show them raw).
+The checker parses a diagram with every shape, arrow kind, label form, nested groups, classes, a style and a
+`linkStyle` both ways and compares them (`window.FlowLens.focusSource` is the last text drawn this way).
+
 It stores no Drive file: the last diagram and the settings stay in this browser (`flowlens.src`,
 `flowlens.settings`, `flowlens.theme`). It has the strip, but it is not one of Home's cards. Mermaid 12.4.1 is
 vendored in `docs/vendor` (see its README.txt), so the page loads nothing from a CDN and works offline, opened straight
@@ -236,16 +248,17 @@ use the Folder button. Browsers without Chrome's pickers (`showOpenFilePicker`, 
 file inputs: everything works there except Live and Reopen. Either way the files are only read in the browser.
 
 **A copy with nothing of this site in it:** `python -I tools/standalone-flow-lens.py <output.html>` writes Flow Lens
-as one file (about 5.8 MB, most of it Mermaid with its ELK layout) built from `site/`, so it has no strip and no link back here. Mermaid and its licence are
+as one file (about 5.9 MB, most of it Mermaid with its ELK layout) built from `site/`, so it has no strip and no link back here. Mermaid and its licence are
 written into it, its icon is a data URI, and the Google Fonts links are dropped, so it makes no network request at all
 and needs nothing beside it: copy it anywhere and double-click it. It is a snapshot, so run the command again after
 changing Flow Lens. `check-flow-lens.py --only=standalone` makes one in a temporary folder and checks it.
 
-To check it: `python -I tools/check-flow-lens.py` (about 3 minutes, headless Chrome, every outside request blocked;
+To check it: `python -I tools/check-flow-lens.py` (several minutes, headless Chrome, every outside request blocked;
 one section opens the file from disk, and real drops go through Chrome's own drag input over CDP). Chrome's pickers
 are its own dialogs, which a test cannot click, so the live-files section drops a real folder or file, keeps its
 handle back from the page and makes the pickers return it: reading, watching and storing the handle are the page's own
-code. Not covered: the pickers themselves, and the permission prompt Reopen can raise after Chrome restarts.
+code. Not covered: the pickers themselves, the permission prompt Reopen can raise after Chrome restarts, and touch
+drags on the map (mouse drags are checked).
 `FLOW_SHOTS=<folder>` saves a screenshot of each layout.
 
 ## Light and dark
