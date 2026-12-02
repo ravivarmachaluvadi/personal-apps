@@ -452,6 +452,24 @@ _dupes = sorted({n for n in _decls if _decls.count(n) > 1})
 assert not _dupes, 'duplicate function declarations in steady pace (the later one silently wins): ' + ', '.join(_dupes)
 wr('docs/steady-pace.html', sp)
 
+# ---------------------------------------------------------------- Flow Lens
+# A tool, not an app: it draws Mermaid flowcharts, numbers the arrows and traces paths, keeping only its settings and
+# the last diagram in this browser, so no Drive code. Mermaid itself is vendored (docs/vendor, see its README.txt), so
+# the built page also works offline, opened straight from disk. Linked from Home's Career list, like Steady Pace.
+fl = rd('site/flow-lens.html')
+fl = with_nav(fl, '<body>\n<div id="app">')
+fl = rep(fl, '<script src="../docs/vendor/mermaid@11.15.0/mermaid.min.js"></script>', '<script src="vendor/mermaid@11.15.0/mermaid.min.js"></script>')
+assert os.path.isfile(os.path.join(DOCS, 'vendor', 'mermaid@11.15.0', 'mermaid.min.js')), 'docs/vendor/mermaid@11.15.0/mermaid.min.js is missing (see docs/vendor/README.txt)'
+assert '<meta name="robots" content="noindex">' in fl, 'flow lens must ask search engines not to list it'
+assert 'drive-sync.js' not in fl, 'flow lens stores nothing in Drive, so it must not load the Drive code'
+assert sorted(re.findall(r'<script src="([^"]+)"', fl)) == ['app-nav.js', 'vendor/mermaid@11.15.0/mermaid.min.js'], 'flow lens must load only local scripts (no CDN), so it works offline'
+for _api in ('innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write'):
+    assert _api not in fl, 'flow lens must build DOM with h()/createElementNS, never ' + _api
+_decls = re.findall(r'^  function ([A-Za-z_$][\w$]*)\s*\(', fl, re.M)
+_dupes = sorted({n for n in _decls if _decls.count(n) > 1})
+assert not _dupes, 'duplicate function declarations in flow lens (the later one silently wins): ' + ', '.join(_dupes)
+wr('docs/flow-lens.html', fl)
+
 # ---------------------------------------------------------------- launcher
 # docs/index.html is written by hand; in a browser tab every app and game it links to opens in a new tab, so the
 # launcher stays open (in the installed app, app-nav.js opens them in the same window instead, so Back works)

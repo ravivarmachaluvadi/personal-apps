@@ -1,0 +1,1188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flow Lens</title>
+<meta name="description" content="Paste a Mermaid flowchart: every arrow numbered, fitted to the screen, and a click on any box traces every path it can take.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#E9ECF1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14171C" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<script>/* the light/dark choice for this page on this device, applied before first paint */try{var pageTheme=JSON.parse(localStorage.getItem('flowlens.theme'));if(pageTheme==='light'||pageTheme==='dark')document.documentElement.setAttribute('data-theme',pageTheme);}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#E9ECF1;--surface:#FFFFFF;--surface-2:#F2F4F7;--line:#D4D9E1;--text:#1C2129;--muted:#5D6875;--accent:#E0562B;--stage:#F6F7F9;--dot:#D5DAE2;--danger:#B4352A;--start:#1E9E5A;--decision:#D18A00;--end:#D14343;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171C;--surface:#1C2027;--surface-2:#242932;--line:#323945;--text:#E8EAEE;--muted:#9AA4B1;--accent:#FF7A4D;--stage:#16191F;--dot:#2A303A;--danger:#FF7B6E;--start:#3CC07A;--decision:#F0A800;--end:#F06A6A;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171C;--surface:#1C2027;--surface-2:#242932;--line:#323945;--text:#E8EAEE;--muted:#9AA4B1;--accent:#FF7A4D;--stage:#16191F;--dot:#2A303A;--danger:#FF7B6E;--start:#3CC07A;--decision:#F0A800;--end:#F06A6A;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{height:100%}
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button,select,input,textarea{font:inherit;color:inherit}
+#app{flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* top bar */
+.bar{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;margin-right:4px;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:19px;letter-spacing:-.02em;white-space:nowrap}
+.brand svg{width:24px;height:24px;flex:none}
+.btn,.sel{height:32px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:13px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
+.sel{padding:0 6px}
+.btn:hover,.sel:hover{border-color:var(--accent)}
+.btn svg{width:16px;height:16px;flex:none}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.icon{width:32px;padding:0;justify-content:center}
+#sampleSel{max-width:150px}
+.grow{flex:1}
+.menu{flex:none}
+.menu>summary{list-style:none}
+.menu>summary::-webkit-details-marker{display:none}
+.menu>summary .caret{width:14px;height:14px;margin-left:-2px;transition:transform .15s}
+.menu[open]>summary{border-color:var(--accent)}
+.menu[open]>summary .caret{transform:rotate(180deg)}
+.pop{position:fixed;z-index:30;display:flex;flex-direction:column;gap:9px;width:270px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.16)}
+.pop .row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
+.pop .row .sel{width:170px}
+.pop hr{width:100%;border:0;border-top:1px solid var(--line);margin:2px 0}
+.chk{display:flex;align-items:center;gap:9px;font-size:13px;cursor:pointer;user-select:none}
+.chk input{width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}
+
+/* body: text on the left, the drawing in the middle, the paths on the right */
+.main{flex:1;min-height:0;display:flex;position:relative}
+#editor{flex:0 0 clamp(260px,30vw,480px);display:flex;flex-direction:column;min-height:0;background:var(--surface);border-right:1px solid var(--line)}
+.main[data-editor="off"] #editor{display:none}
+.edhead{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);min-height:38px}
+.edhead b{color:var(--text);font-weight:600}
+.edhead .sel{height:28px;max-width:100%;min-width:0;flex:1}
+#src{flex:1;min-height:0;width:100%;resize:none;border:0;outline:0;padding:12px 14px;background:transparent;font:13px/1.6 "IBM Plex Mono",ui-monospace,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}
+#src:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
+#err{margin:0;padding:10px 14px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--danger) 9%,var(--surface));color:var(--danger);font:12px/1.5 "IBM Plex Mono",ui-monospace,monospace;white-space:pre-wrap;max-height:32%;overflow:auto}
+.edfoot{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;padding:7px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--surface-2)}
+
+#viewer{flex:1;min-width:0;display:flex;position:relative;background:var(--stage)}
+#stage{flex:1;min-width:0;position:relative;overflow:hidden;touch-action:none;cursor:grab;outline-offset:-3px;background-color:var(--stage);background-image:radial-gradient(var(--dot) 1.1px,transparent 1.3px);background-size:22px 22px}
+#stage.panning{cursor:grabbing}
+#stage>svg{position:absolute;inset:0;display:block;width:100%;height:100%}
+.fl-staging{position:absolute;inset:0;visibility:hidden;pointer-events:none;overflow:hidden}
+#empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted);pointer-events:none}
+#empty b{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
+#note{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.08);pointer-events:none}
+#note.bad{border-color:var(--danger);color:var(--danger)}
+.zoombar{position:absolute;right:12px;bottom:12px;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.1)}
+.zoombar .btn{height:30px;border-color:transparent;background:transparent}
+.zoombar .btn:hover{border-color:var(--line)}
+#zoomLbl{min-width:48px;text-align:center;font:12px "IBM Plex Mono",ui-monospace,monospace;color:var(--muted)}
+#viewer:fullscreen{background:var(--stage)}
+
+/* the side panel */
+#panel{flex:0 0 340px;display:flex;flex-direction:column;min-height:0;background:var(--surface);border-left:1px solid var(--line)}
+.phead{display:flex;align-items:flex-start;gap:8px;padding:12px 14px 8px;border-bottom:1px solid var(--line)}
+.phead>div{flex:1;min-width:0}
+.kicker{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#selTitle{margin:2px 0 0;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere}
+#selSub{margin:2px 0 0;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.pbody{flex:1;min-height:0;overflow:auto;padding:10px 14px 16px}
+.stats{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 6px}
+.prow b{font-size:13px}
+.btn.small{height:26px;font-size:12px;padding:0 9px;border-radius:7px}
+.paths,.arrows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.fl-path{width:100%;text-align:left;display:block;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);cursor:pointer;font-size:13px;line-height:1.75}
+.fl-path:hover{border-color:var(--accent)}
+.fl-path[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.pn{display:block;font-size:11px;font-weight:600;color:var(--muted);line-height:1.4}
+.st{font-weight:600}
+.an{display:inline-block;min-width:20px;height:18px;margin:0 4px;padding:0 5px;border-radius:9px;background:var(--text);color:var(--surface);font-size:11px;font-weight:700;line-height:18px;text-align:center;vertical-align:1px}
+.an::before{content:"→ "}
+.lp{color:var(--accent);font-weight:600;white-space:nowrap}
+#pathMore{margin:8px 0 0;font-size:12px;color:var(--muted)}
+.arrows button{width:100%;display:flex;align-items:baseline;gap:8px;text-align:left;padding:5px 8px;border:1px solid transparent;border-radius:8px;background:transparent;cursor:pointer;font-size:13px}
+.arrows button:hover{border-color:var(--line);background:var(--surface-2)}
+.arrows .num{flex:none;min-width:24px;height:18px;padding:0 5px;border-radius:9px;background:var(--text);color:var(--surface);font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.arrows em{color:var(--muted);font-style:normal}
+.hint{margin:0 0 12px;font-size:13px;color:var(--muted)}
+.legend{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:4px;border:2px solid;display:inline-block}
+.legend .k-start{border-color:var(--start);background:color-mix(in srgb,var(--start) 22%,transparent)}
+.legend .k-decision{border-color:var(--decision);background:color-mix(in srgb,var(--decision) 22%,transparent);transform:rotate(45deg) scale(.8)}
+.legend .k-end{border-color:var(--end);background:color-mix(in srgb,var(--end) 22%,transparent);border-radius:50%}
+.legend .k-lit{border:0;height:3px;border-radius:2px;background:var(--accent)}
+
+#drop{position:fixed;inset:10px;z-index:50;display:grid;place-items:center;border:3px dashed var(--accent);border-radius:18px;background:color-mix(in srgb,var(--surface) 88%,transparent);font-size:18px;font-weight:600;pointer-events:none}
+
+@media (max-width:900px){
+  .bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  .bar .lbl{display:none}
+  .bar .btn:has(.lbl){width:32px;padding:0;justify-content:center}
+  .menu>summary.btn{width:auto;padding:0 8px}
+  #sampleSel{max-width:118px}
+  #editor{position:absolute;left:0;right:0;top:0;height:55%;z-index:6;border-right:0;border-bottom:1px solid var(--line);box-shadow:0 12px 28px rgba(0,0,0,.2)}
+  #viewer{flex-direction:column}
+  #panel{flex:0 0 auto;max-height:44%;border-left:0;border-top:1px solid var(--line)}
+  .zoombar{right:8px;bottom:8px}
+}
+@media (max-width:600px){
+  .brand{font-size:0;gap:0;margin-right:0}
+  #oneBtn{display:none}
+}
+</style>
+<script src="../docs/vendor/mermaid@11.15.0/mermaid.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="8" height="6" rx="2" fill="#1E9E5A"/><path d="M14 9l4 4-4 4-4-4z" fill="#D18A00"/><circle cx="18" cy="20" r="2.6" fill="#D14343"/><path d="M6 8v5h4M14 17l3 1.5" stroke="#E0562B" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>Flow Lens</div>
+    <button class="btn" id="editorBtn" type="button" aria-pressed="true" aria-controls="editor" title="Show or hide the Mermaid text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Text</button>
+    <select class="sel" id="sampleSel" aria-label="Load a sample diagram"><option value="">Samples…</option></select>
+    <button class="btn" id="openBtn" type="button" aria-label="Open a file" title="Open a .md, .mmd or .txt file (or drop one on the page)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="2" fill="none"/></svg><span class="lbl">Open</span></button>
+    <input type="file" id="fileInput" accept=".md,.markdown,.mmd,.mermaid,.txt,text/markdown,text/plain" hidden>
+    <details class="menu" id="styleMenu">
+      <summary class="btn" aria-label="Style" title="Theme, arrows, look, numbers, colours, animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-2 0-.6-.3-1-.6-1.4-.3-.4-.6-.8-.6-1.4 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-4-4-7.2-9-7.2z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="7.5" cy="11" r="1.4" fill="currentColor"/><circle cx="10" cy="7" r="1.4" fill="currentColor"/><circle cx="15" cy="7.5" r="1.4" fill="currentColor"/></svg><span class="lbl">Style</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <div class="pop" id="stylePop">
+        <label class="row">Theme <select class="sel" id="themeSel">
+          <option value="auto">Auto (follows the page)</option><option value="default">Default</option><option value="neutral">Neutral</option>
+          <option value="forest">Forest</option><option value="dark">Dark</option><option value="base">Base</option></select></label>
+        <label class="row">Arrows <select class="sel" id="curveSel">
+          <option value="basis">Curved</option><option value="linear">Straight</option><option value="stepBefore">Stepped</option></select></label>
+        <label class="row">Look <select class="sel" id="lookSel">
+          <option value="classic">Classic</option><option value="handDrawn">Hand-drawn</option></select></label>
+        <hr>
+        <label class="chk"><input type="checkbox" id="numsChk" checked>Numbers on the arrows</label>
+        <label class="chk"><input type="checkbox" id="rolesChk" checked>Colour boxes by role</label>
+        <label class="chk"><input type="checkbox" id="animChk" checked>Animate the traced flow</label>
+      </div>
+    </details>
+    <span class="grow"></span>
+    <button class="btn" id="panelBtn" type="button" aria-pressed="false" aria-controls="panel" aria-label="Steps" title="Show every arrow by number"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.6" fill="currentColor"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor"/><circle cx="4.5" cy="18" r="1.6" fill="currentColor"/></svg><span class="lbl">Steps</span></button>
+    <button class="btn" id="svgBtn" type="button" aria-label="Download SVG" title="Download the drawing as SVG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">SVG</span></button>
+    <button class="btn" id="pngBtn" type="button" aria-label="Download PNG" title="Download the drawing as PNG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">PNG</span></button>
+    <button class="btn icon" id="pageThemeBtn" type="button" aria-label="Switch light or dark" title="Light or dark page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+  </header>
+
+  <div class="main" id="main">
+    <aside id="editor" aria-label="Mermaid text">
+      <div class="edhead"><b>Mermaid</b><span id="mdBar" hidden style="display:flex;flex:1;min-width:0"><select class="sel" id="mdPick" aria-label="Which diagram in the file"></select></span></div>
+      <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Mermaid flowchart text"></textarea>
+      <pre id="err" role="alert" hidden></pre>
+      <div class="edfoot"><span id="status">Nothing drawn yet</span><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> draws now · drop a file here</span></div>
+    </aside>
+
+    <section id="viewer" aria-label="Diagram">
+      <div id="stage" tabindex="0" aria-label="Diagram. Click a box or an arrow to trace where it leads. Drag to pan, wheel to zoom, F to fit.">
+        <div id="empty"><div><b>Paste a Mermaid flowchart</b>in the text on the left, open a file, or pick a sample.</div></div>
+        <div id="note" hidden></div>
+        <div class="zoombar">
+          <button class="btn icon" id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+          <span id="zoomLbl" aria-live="polite">100%</span>
+          <button class="btn icon" id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+          <button class="btn" id="fitBtn" type="button" title="Fit the whole drawing (F)">Fit</button>
+          <button class="btn" id="oneBtn" type="button" title="Actual size (0)">1:1</button>
+          <button class="btn icon" id="fsBtn" type="button" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+
+      <aside id="panel" hidden aria-label="Paths">
+        <div class="phead">
+          <div><div class="kicker" id="selKind">This diagram</div><h2 id="selTitle">Steps</h2><p id="selSub" hidden></p></div>
+          <button class="btn icon" id="panelClose" type="button" aria-label="Close the panel" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="pbody">
+          <p class="stats" id="selStats"></p>
+          <div id="selBox">
+            <div class="prow"><b>Where it can go</b><button class="btn small" id="allPaths" type="button" aria-pressed="true">All paths</button></div>
+            <ol class="paths" id="pathList"></ol>
+            <p id="pathMore" hidden></p>
+          </div>
+          <div id="overBox">
+            <p class="hint">Click a box or an arrow to light up everything after it and list each path it can take.</p>
+            <div class="prow"><b>Arrows in walk order</b></div>
+            <ol class="arrows" id="arrowList"></ol>
+          </div>
+          <div class="legend" id="legend">
+            <span class="k-role"><i class="k-start"></i>Start</span>
+            <span class="k-role"><i class="k-decision"></i>Decision</span>
+            <span class="k-role"><i class="k-end"></i>End</span>
+            <span><i class="k-lit"></i>Traced path</span>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </div>
+</div>
+<div id="drop" hidden>Drop a .md, .mmd or .txt file to draw it</div>
+
+<script>
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  var CAP = 500;   /* paths listed at most; a lattice can have millions */
+  var FL = window.FlowLens = { lastTraceMs: null };
+
+  var SAMPLES = [
+    { name: 'Sign-in with retries', src: [
+      'flowchart TD',
+      '  Open([Open the app]) --> Signed{Signed in?}',
+      '  Signed -->|yes| Home[Show home]',
+      '  Signed -->|no| Form[Sign-in form]',
+      '  Form --> Ok{Password right?}',
+      '  Ok -->|yes| Home',
+      '  Ok -->|no| Tries{Three tries used?}',
+      '  Tries -->|no| Form',
+      '  Tries -->|yes| Locked([Locked for 15 min])',
+      '  Home --> Done([Done])'].join('\n') },
+    { name: 'Order pipeline (groups)', src: [
+      'flowchart LR',
+      '  subgraph Shop [Web shop]',
+      '    Cart[Cart] --> Pay{Payment OK?}',
+      '  end',
+      '  subgraph Ware [Warehouse]',
+      '    Pick[Pick items] --> Pack[Pack] --> Ship[Ship]',
+      '  end',
+      '  Pay -->|yes| Pick',
+      '  Pay -->|no| Cart',
+      '  Ship --> Track{Delivered?}',
+      '  Track -->|yes| Closed([Order closed])',
+      '  Track -->|no, try again| Ship',
+      '  Track -->|lost| Refund([Refund])'].join('\n') },
+    { name: 'Incident triage (many branches)', src: [
+      'flowchart TD',
+      '  A([Alert fires]) --> B{Customers affected?}',
+      '  B -->|yes| C[Page the on-call]',
+      '  B -->|no| D[Ticket for tomorrow]',
+      '  C --> E{Known issue?}',
+      '  E -->|yes| F[Follow the runbook]',
+      '  E -->|no| G[Open an incident channel]',
+      '  F --> H{Fixed?}',
+      '  G --> I[Look at recent deploys]',
+      '  I --> J{Deploy related?}',
+      '  J -->|yes| K[Roll back]',
+      '  J -->|no| L[Check dependencies]',
+      '  L --> M{Dependency down?}',
+      '  M -->|yes| N[Fail over]',
+      '  M -->|no| O[Escalate to the owners]',
+      '  K --> H',
+      '  N --> H',
+      '  O --> H',
+      '  H -->|yes| P[Write the postmortem]',
+      '  H -->|no| G',
+      '  D --> Q([Closed])',
+      '  P --> Q'].join('\n') }
+  ];
+
+  function $(s) { return document.querySelector(s); }
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else e.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function sv(tag, attrs) {
+    var e = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  function load(k, d) { try { var v = localStorage.getItem('flowlens.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem('flowlens.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked: still works, just forgets */ } }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+  var main = $('#main'), stage = $('#stage'), viewer = $('#viewer'), srcEl = $('#src'), errEl = $('#err'), noteEl = $('#note');
+  var panel = $('#panel'), statusEl = $('#status'), zoomLbl = $('#zoomLbl'), mdBar = $('#mdBar'), mdPick = $('#mdPick');
+  var zoombar = $('.zoombar'), styleMenu = $('#styleMenu'), stylePop = $('#stylePop');
+
+  var S = Object.assign({ mtheme: 'auto', curve: 'basis', look: 'classic', nums: true, roles: true, anim: true, pinned: false,
+    editor: window.innerWidth > 900 }, load('settings', {}));
+  function keep() { save('settings', S); }
+
+  /* ---------------------------------------------------------------- theme */
+  function pageDark() {
+    var t = document.documentElement.getAttribute('data-theme');
+    if (t === 'dark' || t === 'light') return t === 'dark';
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function mtheme() { return S.mtheme === 'auto' ? (pageDark() ? 'dark' : 'default') : S.mtheme; }
+  function accent() { return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#E0562B'; }
+  function mcfg() {
+    return { startOnLoad: false, securityLevel: 'strict', theme: mtheme(), look: S.look, handDrawnSeed: 7, htmlLabels: false,
+      flowchart: { htmlLabels: false, curve: S.curve, useMaxWidth: false } };
+  }
+  var ROLE = {
+    light: { start: ['#DCF5E7', '#1E9E5A'], decision: ['#FFF1D6', '#D18A00'], end: ['#FCE1E1', '#D14343'] },
+    dark: { start: ['#123A26', '#3CC07A'], decision: ['#3B2C0C', '#F0A800'], end: ['#3E1A1A', '#F06A6A'] }
+  };
+
+  /* the drawing's own stylesheet, inside the SVG so a download looks the same */
+  function sheet(id, dark, acc) {
+    var I = '#' + id, b = dark ? ['#CBD5E1', '#111827', '#1F2937'] : ['#334155', '#FFFFFF', '#FFFFFF'];
+    return [
+      I + ' .fl-badge{cursor:pointer}',
+      I + ' .fl-badge rect{fill:' + b[0] + ';stroke:' + b[2] + ';stroke-width:2px}',
+      I + ' .fl-badge text{fill:' + b[1] + ';font:700 11px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}',
+      I + '.fl-nonums .fl-badge{display:none}',
+      I + ' .fl-hit{fill:none;stroke:transparent;stroke-width:14px;pointer-events:stroke;cursor:pointer}',
+      I + ' [data-fl-node]{cursor:pointer}',
+      I + ' .fl-x{transition:opacity .16s ease}',
+      I + '.fl-dim .fl-x:not(.fl-lit){opacity:.15}',
+      I + '.fl-dim g.cluster.fl-x:not(.fl-lit){opacity:.5}',
+      I + ' path.flowchart-link.fl-lit{stroke:' + acc + '!important;stroke-width:2.75px!important;opacity:1}',
+      I + ' .fl-badge.fl-lit rect{fill:' + acc + '}',
+      I + ' .fl-badge.fl-lit text{fill:#FFFFFF}',
+      I + ' .fl-sel{filter:drop-shadow(0 0 2px ' + acc + ') drop-shadow(0 0 5px ' + acc + ')}',
+      I + ' g.cluster.fl-lit>rect,' + I + ' g.cluster.fl-lit>g>path{stroke:' + acc + '!important;stroke-width:2px!important}',
+      I + '.fl-anim path.flowchart-link.fl-lit{stroke-dasharray:10 6!important;animation:fl-flow .9s linear infinite}',
+      '@keyframes fl-flow{to{stroke-dashoffset:-16}}',
+      '@media (prefers-reduced-motion:reduce){' + I + '.fl-anim path.flowchart-link.fl-lit{animation:none;stroke-dasharray:none!important}}',
+      I + '.fl-export *{transition:none!important;animation:none!important}'
+    ].join('\n');
+  }
+
+  /* ---------------------------------------------------------------- the graph */
+  function cleanLabel(t) {
+    var ent = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+    return String(t == null ? '' : t)
+      .replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\*\*|`/g, '')
+      .replace(/#(\d+);/g, function (m, n) { return String.fromCharCode(+n); })
+      .replace(/&(#\d+|[a-z]+);/gi, function (m, n) { return n.charAt(0) === '#' ? String.fromCharCode(+n.slice(1)) : (ent[n.toLowerCase()] || m); })
+      .replace(/\s+/g, ' ').trim();
+  }
+
+  function buildGraph(db, src) {
+    var V = db.getVertices(), list = V instanceof Map ? Array.from(V.values()) : Object.keys(V).map(function (k) { return V[k]; });
+    var subs = (db.getSubGraphs && db.getSubGraphs()) || [];
+    var nodes = new Map(), order = 0;
+    list.forEach(function (v) {
+      nodes.set(v.id, { id: v.id, label: cleanLabel(v.text) || v.id, shape: v.type || '', domId: v.domId, group: false, order: order++,
+        styled: !!((v.styles && v.styles.length) || (v.classes && v.classes.some(function (c) { return c !== 'default'; }))),
+        out: [], inn: [], el: null, shapes: [], role: '' });
+    });
+    subs.forEach(function (g) {
+      /* an arrow to or from a group also lists the group as a box; it is drawn as the group's frame, so it is a group */
+      var n = nodes.get(g.id);
+      if (n) { n.group = true; n.styled = true; n.label = cleanLabel(g.title) || g.id; n.shape = ''; }
+      else nodes.set(g.id, { id: g.id, label: cleanLabel(g.title) || g.id, shape: '', group: true, order: order++,
+        styled: true, out: [], inn: [], el: null, shapes: [], role: '' });
+    });
+    var edges = [], byId = new Map();
+    db.getEdges().forEach(function (e, i) {
+      var a = nodes.get(e.start), b = nodes.get(e.end);
+      if (!a || !b) return;
+      var ed = { id: e.id || ('L_' + e.start + '_' + e.end + '_' + i), from: e.start, to: e.end, label: cleanLabel(e.text),
+        hidden: e.stroke === 'invisible', num: 0, els: [], labels: [], badge: null, main: null };
+      edges.push(ed); byId.set(ed.id, ed);
+      if (!ed.hidden) { a.out.push(ed); b.inn.push(ed); }
+    });
+    var G = { nodes: nodes, edges: edges, byId: byId, userDefault: /^\s*classDef\s+default\b/m.test(src) };
+    number(G);
+    roles(G);
+    return G;
+  }
+
+  /* walk order: breadth-first from the start boxes, each box's arrows in the order they are written */
+  function number(G) {
+    var list = Array.from(G.nodes.values()), comp = new Map(), count = 0, k = 0;
+    list.forEach(function (n) {
+      if (comp.has(n.id)) return;
+      var q = [n.id];
+      comp.set(n.id, count);
+      while (q.length) {
+        var x = G.nodes.get(q.shift());
+        x.out.concat(x.inn).forEach(function (e) {
+          [e.from, e.to].forEach(function (y) { if (!comp.has(y)) { comp.set(y, count); q.push(y); } });
+        });
+      }
+      count++;
+    });
+    for (var c = 0; c < count; c++) {
+      var members = list.filter(function (n) { return comp.get(n.id) === c; });
+      var seen = new Set(), q = [];
+      members.forEach(function (n) {
+        if (n.out.length && !n.inn.some(function (e) { return e.from !== n.id; })) { seen.add(n.id); q.push(n.id); }
+      });
+      for (;;) {
+        while (q.length) {
+          G.nodes.get(q.shift()).out.forEach(function (e) {
+            if (!e.num) e.num = ++k;
+            if (!seen.has(e.to)) { seen.add(e.to); q.push(e.to); }
+          });
+        }
+        var rest = members.find(function (n) { return !seen.has(n.id) && n.out.some(function (e) { return !e.num; }); });
+        if (!rest) break;
+        seen.add(rest.id); q.push(rest.id);
+      }
+    }
+  }
+
+  function roles(G) {
+    G.nodes.forEach(function (n) {
+      var outs = n.out.filter(function (e) { return e.to !== n.id; }).length;
+      var ins = n.inn.filter(function (e) { return e.from !== n.id; }).length;
+      n.role = n.group ? '' : (!ins && outs) ? 'start' : (!outs && ins) ? 'end' : (n.shape === 'diamond' || outs >= 2) ? 'decision' : '';
+    });
+  }
+
+  /* ---------------------------------------------------------------- tying the graph to the drawing */
+  function rel(el, to) { return to.getCTM().inverse().multiply(el.getCTM()); }
+  function mtx(m) { return 'matrix(' + [m.a, m.b, m.c, m.d, m.e, m.f].map(r2).join(' ') + ')'; }
+  function r2(x) { return Math.round(x * 100) / 100; }
+  function box(el, to) {
+    var b = el.getBBox(), m = rel(el, to), xs = [], ys = [];
+    [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].forEach(function (c) {
+      var p = new DOMPoint(c[0], c[1]).matrixTransform(m);
+      xs.push(p.x); ys.push(p.y);
+    });
+    var x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
+    return { x: x, y: y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y };
+  }
+  /* how much of rectangle a lies over rectangle b (0 when they do not touch) */
+  function covered(a, b) {
+    var w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), hh = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return w > 0 && hh > 0 ? w * hh : 0;
+  }
+
+  function decorate(svg, G) {
+    var pre = svg.id + '-', ids = new Map(), data = new Map();
+    svg.querySelectorAll('[id]').forEach(function (el) { ids.set(el.id, el); });
+    svg.querySelectorAll('[data-id]').forEach(function (el) {
+      var k = el.getAttribute('data-id');
+      if (!data.has(k)) data.set(k, []);
+      data.get(k).push(el);
+    });
+    G.nodes.forEach(function (n) {
+      var el = ids.get(pre + (n.group ? n.id : n.domId));
+      if (!el) return;
+      n.el = el;
+      el.setAttribute('data-fl-node', n.id);
+      el.classList.add('fl-x');
+      if (n.group) return;
+      Array.prototype.forEach.call(el.children, function (c) {
+        if (c.classList.contains('label')) return;
+        [c].concat(Array.from(c.querySelectorAll('*'))).forEach(function (s) {
+          if (!/^(path|rect|polygon|circle|ellipse)$/.test(s.tagName)) return;
+          var cs = getComputedStyle(s);
+          /* Mermaid writes a box's own `style` inline, so keep that to put back when role colours go off */
+          n.shapes.push({ el: s, fill: cs.fill !== 'none', stroke: cs.stroke !== 'none',
+            orig: ['fill', 'stroke'].map(function (k) { return [k, s.style.getPropertyValue(k), s.style.getPropertyPriority(k)]; }) });
+        });
+      });
+    });
+    var claimed = new Set();
+    G.edges.forEach(function (e) {
+      if (e.hidden) return;
+      var items = (data.get(e.id) || []).slice();
+      if (!items.length && e.from === e.to) {   /* Mermaid draws a self-loop as three pieces named after the box */
+        ['-cyclic-special-1', '-cyclic-special-mid', '-cyclic-special-2'].forEach(function (s) {
+          var k = e.from + s;
+          if (!claimed.has(k)) (data.get(k) || []).forEach(function (x) { items.push(x); });
+          claimed.add(k);
+        });
+      }
+      items.forEach(function (x) {
+        if (x.tagName === 'path') {
+          e.els.push(x);
+          x.setAttribute('data-fl-edge', e.id);
+          x.classList.add('fl-x');
+        } else {
+          var lab = x.closest('g.edgeLabel') || x;
+          if (e.labels.indexOf(lab) < 0) { e.labels.push(lab); lab.setAttribute('data-fl-edge', e.id); lab.classList.add('fl-x'); }
+        }
+      });
+      e.main = e.els.filter(function (x) { return /cyclic-special-mid$/.test(x.getAttribute('data-id') || ''); })[0] || e.els[0] || null;
+    });
+
+    var root = svg.querySelector('g.root') || svg.querySelector('g');
+    var hits = sv('g', { 'class': 'fl-hits' }), over = sv('g', { 'class': 'fl-badges' });
+    root.insertBefore(hits, root.querySelector(':scope > g.edgeLabels'));
+    root.appendChild(over);
+    G.edges.forEach(function (e) {
+      e.els.forEach(function (p) {
+        hits.appendChild(sv('path', { d: p.getAttribute('d'), 'class': 'fl-hit', transform: mtx(rel(p, hits)), 'data-fl-edge': e.id }));
+      });
+    });
+
+    /* one badge per arrow, about a third of the way along, kept off boxes, labels and other badges */
+    var taken = [];
+    G.nodes.forEach(function (n) { if (n.el && !n.group) taken.push(box(n.el, over)); });
+    G.edges.filter(function (e) { return e.main; }).sort(function (a, b) { return a.num - b.num; }).forEach(function (e) {
+      var p = e.main, L = p.getTotalLength(), m = rel(p, over), txt = String(e.num), w = 10 + 7 * txt.length, bh = 18;
+      var avoid = e.labels.map(function (l) { return box(l, over); }).filter(function (b) { return b.w > 1 && b.h > 1; }).concat(taken);
+      var fr = /cyclic-special-mid$/.test(p.getAttribute('data-id') || '') ? [0.5] : [0.3, 0.22, 0.38, 0.15, 0.62, 0.75, 0.85];
+      var best = null, least = Infinity;
+      for (var i = 0; i < fr.length; i++) {
+        var d = Math.min(Math.max(L * fr[i], Math.min(12, L / 2)), Math.max(L - 12, L / 2));
+        var pt = p.getPointAtLength(d).matrixTransform(m);
+        var r = { x: pt.x - w / 2 - 2, y: pt.y - bh / 2 - 2, w: w + 4, h: bh + 4 };
+        var hit = avoid.reduce(function (sum, b) { return sum + covered(r, b); }, 0);
+        if (hit < least - 0.5) { least = hit; best = pt; }   /* the earliest spot wins a tie */
+        if (!hit) break;
+      }
+      taken.push({ x: best.x - w / 2, y: best.y - bh / 2, w: w, h: bh });
+      var g = sv('g', { 'class': 'fl-badge fl-x', transform: 'translate(' + r2(best.x) + ' ' + r2(best.y) + ')', 'data-fl-edge': e.id, 'data-fl-from': e.from, 'data-fl-to': e.to });
+      var t = sv('title');
+      t.textContent = 'Arrow ' + e.num + ': ' + G.nodes.get(e.from).label + ' → ' + G.nodes.get(e.to).label + (e.label ? ' (' + e.label + ')' : '');
+      var tx = sv('text', { x: 0, y: 0.5 });
+      tx.textContent = txt;
+      g.appendChild(t);
+      g.appendChild(sv('rect', { x: -w / 2, y: -bh / 2, width: w, height: bh, rx: bh / 2 }));
+      g.appendChild(tx);
+      over.appendChild(g);
+      e.badge = g;
+    });
+    return root;
+  }
+
+  function paintRoles() {
+    if (!CUR || !CUR.G) return;
+    var pal = ROLE[mtheme() === 'dark' ? 'dark' : 'light'], on = S.roles && !CUR.G.userDefault;
+    CUR.G.nodes.forEach(function (n) {
+      var c = on && n.role && !n.styled ? pal[n.role] : null;
+      n.shapes.forEach(function (s) {
+        s.orig.forEach(function (o) {
+          if (o[1]) s.el.style.setProperty(o[0], o[1], o[2]); else s.el.style.removeProperty(o[0]);
+        });
+        if (c && s.fill) s.el.style.setProperty('fill', c[0], 'important');
+        if (c && s.stroke) s.el.style.setProperty('stroke', c[1], 'important');
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- drawing */
+  var SEQ = 0, RENDERS = 0, CUR = null, SEL = null, TR = null, HOVER = -1;
+
+  function done() {
+    RENDERS++;
+    document.documentElement.dataset.flRenders = String(RENDERS);
+  }
+  function showErr(msg) {
+    errEl.textContent = msg || '';
+    errEl.hidden = !msg;
+    note(msg && S.editor === false ? 'The text has an error: open Text to see it. The last good drawing is shown.' : '', true);
+  }
+  function note(msg, bad) {
+    noteEl.textContent = msg || '';
+    noteEl.hidden = !msg;
+    noteEl.classList.toggle('bad', !!bad);
+  }
+  function errText(err) {
+    var m = (err && (err.message || err.str)) || String(err);
+    if (/No diagram type detected/i.test(m)) return 'Not a Mermaid diagram: the first line names its type, for example "flowchart TD".';
+    return m.replace(/^Error:\s*/, '');
+  }
+
+  async function draw(src) {
+    var my = ++SEQ, holder = null;
+    src = String(src == null ? '' : src).replace(/\r\n?/g, '\n');
+    save('src', src);
+    if (!src.trim()) {
+      if (CUR) CUR.svg.remove();
+      CUR = null; SEL = null; TR = null;
+      $('#empty').hidden = false;
+      showErr(''); note('');
+      statusEl.textContent = 'Nothing drawn yet';
+      renderPanel(); done();
+      return;
+    }
+    try {
+      mermaid.initialize(mcfg());
+      var diag = await mermaid.mermaidAPI.getDiagramFromText(src);
+      if (my !== SEQ) return;
+      var flow = /^flowchart/.test(diag.type || '');
+      var G = flow ? buildGraph(diag.db, src) : null;
+      holder = h('div', { 'class': 'fl-staging', 'aria-hidden': 'true' });
+      var pre = h('pre', { 'class': 'mermaid' });
+      pre.textContent = src;
+      holder.appendChild(pre);
+      stage.appendChild(holder);
+      await mermaid.run({ nodes: [pre], suppressErrors: false });
+      if (my !== SEQ) { holder.remove(); return; }
+      var svg = pre.querySelector('svg');
+      if (!svg) throw new Error('Mermaid drew nothing for this text.');
+      var root = flow ? decorate(svg, G) : (svg.querySelector('g.root') || svg.querySelector('g'));
+      var st = sv('style');
+      st.textContent = sheet(svg.id, mtheme() === 'dark', accent());
+      svg.insertBefore(st, (svg.querySelector(':scope > style') || svg.firstChild).nextSibling);
+      var bb = root ? root.getBBox() : null, vb = svg.viewBox.baseVal;
+      var CB = bb && bb.width > 0 ? { x: bb.x, y: bb.y, w: bb.width, h: bb.height } : { x: vb.x, y: vb.y, w: vb.width || 100, h: vb.height || 100 };
+      ['style', 'width', 'height'].forEach(function (a) { svg.removeAttribute(a); });
+      svg.setAttribute('width', '100%');
+      svg.setAttribute('height', '100%');
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      if (CUR) CUR.svg.remove();
+      stage.insertBefore(svg, stage.firstChild);
+      holder.remove();
+      CUR = { svg: svg, G: G, CB: CB, type: (diag.type || '').replace(/-v2$/, ''), style: st };
+      $('#empty').hidden = true;
+      showErr('');
+      note(flow ? '' : 'Numbers and tracing work on flowchart diagrams. This ' + CUR.type + ' diagram is shown as drawn.');
+      svg.classList.toggle('fl-nonums', !S.nums);
+      svg.classList.toggle('fl-anim', !!S.anim);
+      paintRoles();
+      if (flow) {
+        var boxes = 0;
+        G.nodes.forEach(function (n) { if (!n.group) boxes++; });
+        var arrows = G.edges.filter(function (e) { return !e.hidden; }).length;
+        statusEl.textContent = CUR.type + ' · ' + plural(boxes, 'box', 'boxes') + ' · ' + plural(arrows, 'arrow', 'arrows');
+      } else {
+        statusEl.textContent = CUR.type + ' diagram';
+      }
+      if (SEL && G && ((SEL.kind === 'node' && G.nodes.has(SEL.id)) || (SEL.kind === 'edge' && G.byId.has(SEL.id)))) {
+        var path = SEL.path;
+        TR = trace(G, SEL);
+        SEL.path = path < TR.paths.length ? path : -1;
+      } else { SEL = null; TR = null; }
+      renderPanel();
+      fit();
+      light();
+      done();
+    } catch (err) {
+      if (holder) holder.remove();
+      if (my === SEQ) { showErr(errText(err)); done(); }
+    }
+  }
+
+  /* ---------------------------------------------------------------- tracing */
+  function reach(G, ids) {
+    var seen = new Set(ids), q = ids.slice();
+    while (q.length) {
+      G.nodes.get(q.shift()).out.forEach(function (e) { if (!seen.has(e.to)) { seen.add(e.to); q.push(e.to); } });
+    }
+    return seen;
+  }
+
+  /* every separate route, depth-first; a route ends at an end box or where it meets a box it already passed */
+  function paths(G, startId, first) {
+    var list = [], more = false, seq = [], on = new Set();
+    function walk(id) {
+      var outs = G.nodes.get(id).out;
+      if (!outs.length) {
+        if (list.length >= CAP) { more = true; return; }
+        list.push({ edges: seq.slice(), loop: null });
+        return;
+      }
+      for (var i = 0; i < outs.length; i++) {
+        if (list.length >= CAP) { more = true; return; }
+        var e = outs[i];
+        if (on.has(e.to)) { seq.push(e); list.push({ edges: seq.slice(), loop: e.to }); seq.pop(); continue; }
+        on.add(e.to); seq.push(e);
+        walk(e.to);
+        seq.pop(); on.delete(e.to);
+        if (more) return;
+      }
+    }
+    if (first) {
+      on.add(first.from);
+      seq.push(first);
+      if (on.has(first.to)) list.push({ edges: [first], loop: first.to });
+      else { on.add(first.to); walk(first.to); }
+    } else {
+      on.add(startId);
+      walk(startId);
+    }
+    return { list: list, more: more };
+  }
+
+  function trace(G, sel) {
+    var t0 = performance.now(), nodes, after, edges = new Set(), first = null, from;
+    if (sel.kind === 'node') {
+      from = sel.id;
+      nodes = after = reach(G, [sel.id]);
+    } else {
+      first = G.byId.get(sel.id);
+      from = first.from;
+      after = reach(G, [first.to]);
+      nodes = new Set([first.from]);
+      after.forEach(function (x) { nodes.add(x); });
+      edges.add(first.id);
+    }
+    after.forEach(function (id) { G.nodes.get(id).out.forEach(function (e) { edges.add(e.id); }); });
+    var P = paths(G, sel.kind === 'node' ? sel.id : null, first);
+    var ends = 0;
+    nodes.forEach(function (id) { if (!G.nodes.get(id).out.length) ends++; });
+    FL.lastTraceMs = Math.round(performance.now() - t0);
+    return { nodes: nodes, edges: edges, paths: P.list, more: P.more, ends: ends, from: from, first: first };
+  }
+
+  function pathSet(i) {
+    var p = TR.paths[i], nodes = new Set([TR.from]), edges = new Set();
+    p.edges.forEach(function (e) { edges.add(e.id); nodes.add(e.to); });
+    return { nodes: nodes, edges: edges };
+  }
+  function currentSet() {
+    if (!TR) return null;
+    if (HOVER >= 0) return pathSet(HOVER);
+    if (SEL && SEL.path >= 0) return pathSet(SEL.path);
+    return { nodes: TR.nodes, edges: TR.edges };
+  }
+
+  function swapMarker(p, on) {
+    ['marker-end', 'marker-start'].forEach(function (a) {
+      var keepA = 'data-fl-' + a;
+      if (!on) {
+        if (p.hasAttribute(keepA)) { p.setAttribute(a, p.getAttribute(keepA)); p.removeAttribute(keepA); }
+        return;
+      }
+      var url = p.getAttribute(a), m = /url\(["']?#([^)"']+)["']?\)/.exec(url || '');
+      if (!m) return;
+      var svg = CUR.svg, id = m[1] + '-fl', acc = accent();
+      if (!svg.querySelector('#' + CSS.escape(id))) {
+        var src = svg.querySelector('#' + CSS.escape(m[1]));
+        if (!src) return;
+        var c = src.cloneNode(true);
+        c.id = id;
+        c.querySelectorAll('*').forEach(function (x) {
+          if (getComputedStyle(x).fill !== 'none') x.style.setProperty('fill', acc, 'important');
+          x.style.setProperty('stroke', acc, 'important');
+        });
+        src.parentNode.appendChild(c);
+      }
+      p.setAttribute(keepA, url);
+      p.setAttribute(a, 'url(#' + id + ')');
+    });
+  }
+
+  function light() {
+    if (!CUR || !CUR.G) return;
+    var svg = CUR.svg, G = CUR.G, set = currentSet();
+    svg.querySelectorAll('.fl-lit').forEach(function (e) { e.classList.remove('fl-lit'); });
+    svg.querySelectorAll('.fl-sel').forEach(function (e) { e.classList.remove('fl-sel'); });
+    svg.querySelectorAll('[data-fl-marker-end],[data-fl-marker-start]').forEach(function (p) { swapMarker(p, false); });
+    svg.classList.toggle('fl-dim', !!set);
+    if (!set) return;
+    set.nodes.forEach(function (id) { var n = G.nodes.get(id); if (n && n.el) n.el.classList.add('fl-lit'); });
+    set.edges.forEach(function (id) {
+      var e = G.byId.get(id);
+      if (!e) return;
+      e.els.forEach(function (p) { p.classList.add('fl-lit'); swapMarker(p, true); });
+      e.labels.forEach(function (l) { l.classList.add('fl-lit'); });
+      if (e.badge) e.badge.classList.add('fl-lit');
+    });
+    if (SEL.kind === 'node') {
+      var n = G.nodes.get(SEL.id);
+      if (n && n.el) n.el.classList.add('fl-sel');
+    } else {
+      var e = G.byId.get(SEL.id);
+      if (e && e.badge) e.badge.classList.add('fl-sel');
+    }
+  }
+
+  function select(sel) {
+    if (!CUR || !CUR.G) return;
+    SEL = sel ? { kind: sel.kind, id: sel.id, path: -1 } : null;
+    HOVER = -1;
+    TR = SEL ? trace(CUR.G, SEL) : null;
+    renderPanel();
+    light();
+  }
+  function choosePath(i) {
+    if (!SEL) return;
+    SEL.path = i;
+    HOVER = -1;
+    Array.prototype.forEach.call($('#pathList').children, function (li, j) { li.firstChild.setAttribute('aria-pressed', String(j === i)); });
+    $('#allPaths').setAttribute('aria-pressed', String(i < 0));
+    light();
+  }
+
+  /* ---------------------------------------------------------------- the panel */
+  function nodeName(id) { var n = CUR.G.nodes.get(id); return n ? n.label : id; }
+
+  function pathRow(p, i) {
+    var seq = h('span', { 'class': 'seq' }, [h('span', { 'class': 'st', text: nodeName(TR.from) })]);
+    p.edges.forEach(function (e, j) {
+      seq.appendChild(h('span', { 'class': 'an', text: String(e.num), title: 'Arrow ' + e.num + (e.label ? ': ' + e.label : '') }));
+      if (p.loop && j === p.edges.length - 1) seq.appendChild(h('span', { 'class': 'lp', text: '↻ loops back to ' + nodeName(p.loop) }));
+      else seq.appendChild(h('span', { 'class': 'st', text: nodeName(e.to) }));
+      seq.appendChild(document.createTextNode(' '));
+    });
+    if (!p.edges.length) seq.appendChild(h('span', { 'class': 'lp', text: ' (an end box: nothing comes after it)' }));
+    var b = h('button', { 'class': 'fl-path', type: 'button', 'aria-pressed': String(SEL.path === i) },
+      [h('span', { 'class': 'pn', text: 'Path ' + (i + 1) + ' · ' + plural(p.edges.length, 'step', 'steps') }), seq]);
+    b.addEventListener('click', function () { choosePath(SEL.path === i ? -1 : i); });
+    b.addEventListener('mouseenter', function () { HOVER = i; light(); });
+    b.addEventListener('mouseleave', function () { HOVER = -1; light(); });
+    b.addEventListener('focus', function () { HOVER = i; light(); });
+    b.addEventListener('blur', function () { HOVER = -1; light(); });
+    return h('li', {}, [b]);
+  }
+
+  function renderPanel() {
+    var G = CUR && CUR.G, open = !!G && (S.pinned || !!SEL);
+    $('#panelBtn').setAttribute('aria-pressed', String(!!S.pinned));
+    panel.hidden = !open;
+    $('#legend').querySelectorAll('.k-role').forEach(function (e) { e.hidden = !S.roles; });
+    if (open) {
+      var sub = $('#selSub'), list = $('#pathList');
+      list.textContent = '';
+      $('#selBox').hidden = !SEL;
+      $('#overBox').hidden = !!SEL;
+      if (SEL) {
+        if (SEL.kind === 'node') {
+          var n = G.nodes.get(SEL.id);
+          $('#selKind').textContent = n.group ? 'From group' : 'From box';
+          $('#selTitle').textContent = n.label;
+          sub.hidden = n.label === n.id;
+          sub.textContent = 'id ' + n.id;
+        } else {
+          var e = TR.first;
+          $('#selKind').textContent = 'From arrow';
+          $('#selTitle').textContent = 'Arrow ' + e.num + ' · ' + nodeName(e.from) + ' → ' + nodeName(e.to);
+          sub.hidden = !e.label;
+          sub.textContent = e.label ? '“' + e.label + '”' : '';
+        }
+        $('#selStats').textContent = [plural(TR.nodes.size, 'box', 'boxes'), plural(TR.edges.size, 'arrow', 'arrows'),
+          plural(TR.ends, 'end box', 'end boxes'), (TR.more ? 'more than ' + TR.paths.length + ' paths' : plural(TR.paths.length, 'path', 'paths'))].join(' · ');
+        var frag = document.createDocumentFragment();
+        TR.paths.forEach(function (p, i) { frag.appendChild(pathRow(p, i)); });
+        list.appendChild(frag);
+        $('#allPaths').setAttribute('aria-pressed', String(SEL.path < 0));
+        $('#pathMore').hidden = !TR.more;
+        $('#pathMore').textContent = TR.more ? 'Showing the first ' + CAP + ' paths. The lit area above still covers every one.' : '';
+      } else {
+        $('#selKind').textContent = 'This diagram';
+        $('#selTitle').textContent = 'Steps';
+        sub.hidden = true;
+        var vis = G.edges.filter(function (x) { return !x.hidden; }).sort(function (a, b) { return a.num - b.num; });
+        var counts = { start: 0, decision: 0, end: 0 }, boxes = 0;
+        G.nodes.forEach(function (x) { if (!x.group) boxes++; if (x.role) counts[x.role]++; });
+        $('#selStats').textContent = [plural(boxes, 'box', 'boxes'), plural(vis.length, 'arrow', 'arrows'), plural(counts.start, 'start', 'starts'),
+          plural(counts.decision, 'decision', 'decisions'), plural(counts.end, 'end', 'ends')].join(' · ');
+        var al = $('#arrowList');
+        al.textContent = '';
+        vis.forEach(function (x) {
+          al.appendChild(h('li', {}, [h('button', { type: 'button', onclick: function () { select({ kind: 'edge', id: x.id }); } }, [
+            h('span', { 'class': 'num', text: String(x.num) }),
+            h('span', { text: nodeName(x.from) + ' → ' + nodeName(x.to) }),
+            x.label ? h('em', { text: x.label }) : null])]));
+        });
+      }
+    }
+    onResize();
+  }
+
+  /* ---------------------------------------------------------------- fit, zoom, pan */
+  var VS = null, FIT = true, lastW = 0, lastH = 0;
+  function size() { var r = stage.getBoundingClientRect(); return { W: r.width, H: r.height }; }
+  function apply() {
+    if (!CUR || !VS) return;
+    var z = size();
+    if (!z.W || !z.H) return;
+    lastW = z.W; lastH = z.H;
+    CUR.svg.setAttribute('viewBox', [VS.cx - z.W / (2 * VS.s), VS.cy - z.H / (2 * VS.s), z.W / VS.s, z.H / VS.s].map(r2).join(' '));
+    zoomLbl.textContent = Math.round(VS.s * 100) + '%';
+  }
+  function fit() {
+    if (!CUR) return;
+    var z = size(), B = CUR.CB;
+    if (!z.W || !z.H) return;
+    var m = Math.min(24, Math.min(z.W, z.H) * 0.04);
+    function place(reserve) {   /* reserve: px kept free at the bottom, for the zoom bar */
+      var s = Math.max(0.02, Math.min((z.W - 2 * m) / B.w, (z.H - reserve - 2 * m) / B.h, 2.5));
+      VS = { cx: B.x + B.w / 2, cy: B.y + B.h / 2 + reserve / (2 * s), s: s };
+      apply();
+    }
+    FIT = true;
+    place(0);
+    if (underZoombar()) place(zoombar.getBoundingClientRect().height + 12);
+  }
+  /* would a box, label or number sit under the zoom bar? then fit into the space above it instead */
+  function underZoombar() {
+    var zr = zoombar.getBoundingClientRect();
+    if (!CUR || !zr.width) return false;
+    var parts = CUR.svg.querySelectorAll('g.node, g.rough-node, g.edgeLabel, .fl-badge, g.cluster-label');
+    for (var i = 0; i < parts.length; i++) {
+      var r = parts[i].getBoundingClientRect();
+      if (r.width > 1 && r.left < zr.right && zr.left < r.right && r.top < zr.bottom && zr.top < r.bottom) return true;
+    }
+    return false;
+  }
+  function zoomAt(f, px, py) {
+    if (!CUR || !VS) return;
+    var z = size(), ns = Math.min(8, Math.max(0.02, VS.s * f));
+    var x = VS.cx + (px - z.W / 2) / VS.s, y = VS.cy + (py - z.H / 2) / VS.s;
+    VS = { cx: x - (px - z.W / 2) / ns, cy: y - (py - z.H / 2) / ns, s: ns };
+    FIT = false;
+    apply();
+  }
+  function zoomCenter(f) { var z = size(); zoomAt(f, z.W / 2, z.H / 2); }
+  function actual() { if (!VS) return; VS.s = 1; FIT = false; apply(); }
+  function pan(dx, dy) { if (!VS) return; VS.cx -= dx / VS.s; VS.cy -= dy / VS.s; FIT = false; apply(); }
+  function onResize() {
+    var z = size();
+    if (!CUR || (z.W === lastW && z.H === lastH)) return;
+    if (FIT) fit(); else apply();
+  }
+  if (window.ResizeObserver) new ResizeObserver(onResize).observe(stage);
+  window.addEventListener('resize', onResize);
+
+  var ptrs = new Map(), drag = null, pinch = null;
+  function pdist() { var a = Array.from(ptrs.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+  stage.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('.zoombar')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, target: e.target };
+    else if (ptrs.size === 2) { pinch = { d: pdist(), s: VS ? VS.s : 1 }; if (drag) drag.moved = true; }
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && ptrs.size === 2 && VS) {
+      var a = Array.from(ptrs.values()), r = stage.getBoundingClientRect();
+      zoomAt(pinch.s * pdist() / pinch.d / VS.s, (a[0].x + a[1].x) / 2 - r.left, (a[0].y + a[1].y) / 2 - r.top);
+      return;
+    }
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) {
+      drag.moved = true;
+      try { stage.setPointerCapture(e.pointerId); } catch (err) { /* already released */ }
+      stage.classList.add('panning');
+    }
+    if (drag.moved) pan(e.clientX - drag.x, e.clientY - drag.y);
+    drag.x = e.clientX; drag.y = e.clientY;
+  });
+  function pointerEnd(e) {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId);
+    if (drag && e.pointerId === drag.id) {
+      if (!drag.moved && e.type === 'pointerup') clickOn(drag.target);
+      drag = null;
+      stage.classList.remove('panning');
+    }
+    if (ptrs.size < 2) pinch = null;
+  }
+  stage.addEventListener('pointerup', pointerEnd);
+  stage.addEventListener('pointercancel', pointerEnd);
+  stage.addEventListener('wheel', function (e) {
+    if (!CUR) return;
+    e.preventDefault();
+    var r = stage.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+    zoomAt(Math.exp(-e.deltaY * k * 0.0015), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  stage.addEventListener('dblclick', function (e) {
+    if (e.target.closest('[data-fl-node],[data-fl-edge],.zoombar')) return;
+    fit();
+  });
+
+  function clickOn(target) {
+    if (!CUR || !CUR.G || !target || !target.closest) return;
+    var eEl = target.closest('[data-fl-edge]'), nEl = target.closest('[data-fl-node]');
+    if (eEl && CUR.G.byId.has(eEl.getAttribute('data-fl-edge'))) { select({ kind: 'edge', id: eEl.getAttribute('data-fl-edge') }); return; }
+    if (nEl) {
+      var n = CUR.G.nodes.get(nEl.getAttribute('data-fl-node'));
+      if (n && !(n.group && !n.out.length && !n.inn.length)) { select({ kind: 'node', id: n.id }); return; }
+    }
+    if (SEL) select(null);
+  }
+
+  /* ---------------------------------------------------------------- export */
+  function exportSvg() {
+    if (!CUR) return null;
+    var B = CUR.CB, pad = 16, svg = CUR.svg.cloneNode(true);
+    svg.querySelectorAll('.fl-hits').forEach(function (e) { e.remove(); });
+    svg.classList.remove('fl-anim');
+    svg.classList.add('fl-export');
+    var vb = [B.x - pad, B.y - pad, B.w + 2 * pad, B.h + 2 * pad];
+    svg.setAttribute('viewBox', vb.map(r2).join(' '));
+    svg.setAttribute('width', String(Math.ceil(vb[2])));
+    svg.setAttribute('height', String(Math.ceil(vb[3])));
+    svg.setAttribute('xmlns', NS);
+    var bg = sv('rect', { x: vb[0], y: vb[1], width: vb[2], height: vb[3], fill: getComputedStyle(stage).backgroundColor });
+    svg.insertBefore(bg, svg.firstChild);
+    return { text: new XMLSerializer().serializeToString(svg), w: vb[2], h: vb[3] };
+  }
+  function download(blob, name) {
+    var url = URL.createObjectURL(blob), a = h('a', { href: url, download: name });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  }
+  $('#svgBtn').addEventListener('click', function () {
+    var x = exportSvg();
+    if (x) download(new Blob([x.text], { type: 'image/svg+xml' }), 'flow-lens.svg');
+  });
+  $('#pngBtn').addEventListener('click', function () {
+    var x = exportSvg();
+    if (!x) return;
+    var url = URL.createObjectURL(new Blob([x.text], { type: 'image/svg+xml' })), img = new Image();
+    img.onload = function () {
+      try {
+        var k = Math.min(2, 16000 / Math.max(x.w, x.h)), c = document.createElement('canvas');
+        c.width = Math.ceil(x.w * k); c.height = Math.ceil(x.h * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (b) { if (b) download(b, 'flow-lens.png'); else note('Could not make the PNG: the drawing is too large.', true); }, 'image/png');
+      } catch (err) { note('Could not make the PNG: ' + errText(err), true); }
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = function () { note('Could not make the PNG from this drawing.', true); URL.revokeObjectURL(url); };
+    img.src = url;
+  });
+
+  /* ---------------------------------------------------------------- input */
+  var MD = null, timer = 0;
+  function setSrc(text) { srcEl.value = text; clearTimeout(timer); return draw(text); }
+  function mdBlocks(text) {
+    var out = [], re = /^[ \t]*(`{3,}|~{3,})[ \t]*mermaid\b[^\n]*\n([\s\S]*?)\n?[ \t]*\1[ \t]*$/gm, m;
+    while ((m = re.exec(String(text).replace(/\r\n?/g, '\n')))) out.push(m[2]);
+    return out;
+  }
+  function firstLine(src) {
+    var lines = src.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^%%/.test(l); });
+    var i = lines.length > 1 && /^(flowchart|graph)\b/i.test(lines[0]) ? 1 : 0;
+    return (lines[i] || '').slice(0, 60);
+  }
+  async function openFile(file) {
+    if (!file) return;
+    var text = await file.text(), name = file.name || 'the file';
+    var blocks = mdBlocks(text), md = /\.(md|markdown)$/i.test(name);
+    if (md && !blocks.length) { showErr('No mermaid diagram in ' + name + ': it needs a ```mermaid block.'); return; }
+    if (blocks.length) {
+      MD = { name: name, blocks: blocks };
+      mdPick.textContent = '';
+      blocks.forEach(function (b, i) { mdPick.appendChild(h('option', { value: String(i), text: (i + 1) + ' of ' + blocks.length + ' · ' + firstLine(b) })); });
+      mdBar.hidden = blocks.length < 2;
+      return setSrc(blocks[0]);
+    }
+    MD = null;
+    mdBar.hidden = true;
+    return setSrc(text);
+  }
+  mdPick.addEventListener('change', function () { if (MD) setSrc(MD.blocks[+mdPick.value] || ''); });
+  $('#openBtn').addEventListener('click', function () { $('#fileInput').click(); });
+  $('#fileInput').addEventListener('change', function (e) { openFile(e.target.files[0]); e.target.value = ''; });
+  var dragDepth = 0;
+  function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
+  window.addEventListener('dragenter', function (e) { if (hasFiles(e)) { dragDepth++; $('#drop').hidden = false; } });
+  window.addEventListener('dragleave', function (e) { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
+  window.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    $('#drop').hidden = true;
+    openFile(e.dataTransfer.files[0]);
+  });
+
+  SAMPLES.forEach(function (s, i) { $('#sampleSel').appendChild(h('option', { value: String(i), text: s.name })); });
+  $('#sampleSel').addEventListener('change', function (e) {
+    var v = e.target.value, s = v === '' ? null : SAMPLES[+v];
+    e.target.value = '';
+    if (!s) return;
+    MD = null; mdBar.hidden = true;
+    setSrc(s.src);
+  });
+
+  srcEl.addEventListener('input', function () {
+    clearTimeout(timer);
+    save('src', srcEl.value);
+    timer = setTimeout(function () { draw(srcEl.value); }, 600);
+  });
+  srcEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); clearTimeout(timer); draw(srcEl.value); }
+    else if (e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey) { e.preventDefault(); srcEl.setRangeText('  ', srcEl.selectionStart, srcEl.selectionEnd, 'end'); }
+    else if (e.key === 'Escape') srcEl.blur();
+  });
+
+  /* ---------------------------------------------------------------- controls */
+  function redraw() { if (CUR || srcEl.value.trim()) draw(srcEl.value); }
+  function bindSel(id, key) {
+    var el = $(id);
+    el.value = S[key];
+    if (el.value !== S[key]) { el.selectedIndex = 0; S[key] = el.value; }   /* a stored value this page no longer offers */
+    el.addEventListener('change', function () { S[key] = el.value; keep(); redraw(); });
+  }
+  bindSel('#themeSel', 'mtheme');
+  bindSel('#curveSel', 'curve');
+  bindSel('#lookSel', 'look');
+  function bindChk(id, key, then) {
+    var el = $(id);
+    el.checked = !!S[key];
+    el.addEventListener('change', function () { S[key] = el.checked; keep(); then(); });
+  }
+  bindChk('#numsChk', 'nums', function () { if (CUR) CUR.svg.classList.toggle('fl-nonums', !S.nums); });
+  bindChk('#rolesChk', 'roles', function () { paintRoles(); renderPanel(); });
+  bindChk('#animChk', 'anim', function () { if (CUR) CUR.svg.classList.toggle('fl-anim', !!S.anim); });
+
+  function setEditor(on) {
+    S.editor = !!on;
+    keep();
+    main.setAttribute('data-editor', on ? 'on' : 'off');
+    $('#editorBtn').setAttribute('aria-pressed', String(!!on));
+    onResize();
+  }
+  /* the Style pop-up is fixed to the screen, so the bar's sideways scroll on a phone cannot clip it */
+  function placeMenu() {
+    if (!styleMenu.open) return;
+    var r = styleMenu.firstElementChild.getBoundingClientRect(), w = stylePop.offsetWidth;
+    stylePop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    stylePop.style.top = (r.bottom + 6) + 'px';
+  }
+  styleMenu.addEventListener('toggle', placeMenu);
+  window.addEventListener('resize', placeMenu);
+  $('.bar').addEventListener('scroll', placeMenu, { passive: true });
+  document.addEventListener('pointerdown', function (e) { if (styleMenu.open && !styleMenu.contains(e.target)) styleMenu.open = false; });
+
+  $('#editorBtn').addEventListener('click', function () { setEditor(!S.editor); if (S.editor) srcEl.focus(); });
+  $('#panelBtn').addEventListener('click', function () { S.pinned = !S.pinned; keep(); renderPanel(); });
+  $('#panelClose').addEventListener('click', function () { S.pinned = false; keep(); if (SEL) select(null); else renderPanel(); });
+  $('#allPaths').addEventListener('click', function () { choosePath(-1); });
+  $('#zoomIn').addEventListener('click', function () { zoomCenter(1.25); });
+  $('#zoomOut').addEventListener('click', function () { zoomCenter(1 / 1.25); });
+  $('#fitBtn').addEventListener('click', fit);
+  $('#oneBtn').addEventListener('click', actual);
+  $('#fsBtn').addEventListener('click', function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (viewer.requestFullscreen) viewer.requestFullscreen().catch(function () { note('Full screen is not allowed here.', true); });
+  });
+  document.addEventListener('fullscreenchange', function () {
+    $('#fsBtn').setAttribute('aria-label', document.fullscreenElement ? 'Leave full screen' : 'Full screen');
+    onResize();
+  });
+
+  function themeChanged() {
+    if (S.mtheme === 'auto') redraw();
+    else if (CUR) { CUR.style.textContent = sheet(CUR.svg.id, mtheme() === 'dark', accent()); light(); }
+  }
+  $('#pageThemeBtn').addEventListener('click', function () {
+    var t = pageDark() ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    save('theme', t);
+    themeChanged();
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', function () { if (!document.documentElement.getAttribute('data-theme')) themeChanged(); });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && styleMenu.open) { styleMenu.open = false; styleMenu.firstElementChild.focus(); return; }
+    var t = e.target, typing = t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.tagName === 'SELECT');
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') {
+      if (SEL) { select(null); e.preventDefault(); }
+      else if (S.pinned) { S.pinned = false; keep(); renderPanel(); }
+    } else if (e.key === 'f' || e.key === 'F') fit();
+    else if (e.key === '+' || e.key === '=') zoomCenter(1.25);
+    else if (e.key === '-' || e.key === '_') zoomCenter(1 / 1.25);
+    else if (e.key === '0') actual();
+  });
+
+  /* ---------------------------------------------------------------- start */
+  setEditor(S.editor);
+  if (typeof mermaid === 'undefined') {
+    showErr('Mermaid did not load (vendor/mermaid@11.15.0/mermaid.min.js is missing).');
+    done();
+    return;
+  }
+  var first = load('src', null);
+  srcEl.value = typeof first === 'string' && first.trim() ? first : SAMPLES[0].src;
+  draw(srcEl.value);
+})();
+</script>
+</body>
+</html>
