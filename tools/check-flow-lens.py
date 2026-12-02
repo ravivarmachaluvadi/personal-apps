@@ -3,6 +3,7 @@
   python -I tools/check-flow-lens.py            # docs/flow-lens.html
   python -I tools/check-flow-lens.py --headed   # watch it
   FLOW_SHOTS=<folder> python -I tools/check-flow-lens.py   # also save screenshots of each layout
+  python -I tools/check-flow-lens.py --only=standalone      # one section (repeat --only for more)
 
 The page draws Mermaid flowcharts with the vendored Mermaid (docs/vendor), numbers every arrow in walk order, and
 lights up everything downstream of a clicked box or arrow, with the separate paths listed. It signs in to nothing and
@@ -12,7 +13,7 @@ opens the built file straight from disk (file://), the way it is used offline on
 
 Exit code 0 means every check passed; each failure is printed with the section it came from.
 """
-import functools, http.server, os, re, shutil, socket, sys, tempfile, threading, time, urllib.parse
+import functools, http.server, os, pathlib, re, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.parse
 import xml.etree.ElementTree as ET
 from playwright.sync_api import sync_playwright
 
@@ -22,6 +23,7 @@ DOCS = os.path.join(ROOT, 'docs')
 PAGE = 'flow-lens.html'
 MERMAID = 'vendor/mermaid@11.15.0/mermaid.min.js'
 HEADED = '--headed' in sys.argv
+ONLY = [a.split('=', 1)[1] for a in sys.argv if a.startswith('--only=')]
 SHOTS = os.environ.get('FLOW_SHOTS', '')
 FAILS, PASSES = [], [0]
 SECTION = ['']
@@ -99,6 +101,8 @@ def check(cond, msg):
 
 
 def run_section(name, fn, *a):
+    if ONLY and name not in ONLY:
+        return
     SECTION[0] = name
     print('-', name)
     try:
@@ -853,6 +857,71 @@ def from_disk(browser):
         s.close()
 
 
+# ------------------------------------------------------------------ the standalone file
+def standalone(browser):
+    """tools/standalone-flow-lens.py writes Flow Lens as one file with nothing of this site in it, to keep and open
+    anywhere. Opened from a folder of its own, it must work with every request refused, fonts included."""
+    tmp = tempfile.mkdtemp()
+    out = os.path.join(tmp, 'only this', 'Flow Lens.html')   # spaces in the path, as on a real disk
+    try:
+        r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'standalone-flow-lens.py'), out],
+                           capture_output=True, text=True)
+        check(r.returncode == 0 and os.path.isfile(out), 'the maker writes one file (%s)' % (r.stdout + r.stderr).strip()[-200:])
+        if not os.path.isfile(out):
+            return
+        check(os.listdir(os.path.dirname(out)) == ['Flow Lens.html'], 'and nothing beside it')
+        html = open(out, encoding='utf-8').read()
+        page = re.sub(r'<script id="mermaid-lib">[\s\S]*?</script>', '', html)
+        check(len(html) - len(page) > 3000000, 'Mermaid is written into the file (%d characters)' % (len(html) - len(page)))
+        check('MIT License' in html, 'with its licence')
+        trace = re.findall(r'personal[- _]?apps|app-?nav|drive-?sync|github\.io|icons/', page, re.I)
+        check(not trace, 'nothing of Personal Apps in it: no strip, no Drive code, no site link or icon (%s)' % trace[:3])
+        links = re.findall(r'<(?:script|link|img|iframe)\b[^>]*\b(?:src|href)="(?!data:)[^"]*"', page)
+        check(not links, 'it loads no script, stylesheet, font or icon from outside itself (%s)' % links[:3])
+        check('rel="icon" href="data:image/svg+xml,' in page, 'its icon is written into it')
+        check('data-rcv-mounted="true"' in page, 'it still opts out of the code-view extension')
+
+        url = pathlib.Path(out).as_uri()
+        outside, errors = [], []
+        ctx = browser.new_context(viewport={'width': 1280, 'height': 800}, accept_downloads=True)
+
+        def route(rt, req):
+            if req.url.startswith(('file:', 'data:', 'blob:')):
+                return rt.continue_()
+            outside.append(req.url)
+            return rt.abort()
+        ctx.route('**/*', route)
+        p = ctx.new_page()
+        p.on('pageerror', lambda e: errors.append(str(e)[:200]))
+        p.on('console', lambda m: errors.append(m.text[:200]) if m.type == 'error' else None)
+        p.goto(url)
+        p.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
+        check(len(badges(p)) > 0, 'opened from its own folder it draws the sample (%d arrows)' % len(badges(p)))
+        bare = p.evaluate("""()=>({links:document.querySelectorAll('a[href]').length,
+            strip:!!document.querySelector('[id^="appnav"],[class*="appnav"]'), first:document.body.firstElementChild.id})""")
+        check(bare == {'links': 0, 'strip': False, 'first': 'app'}, 'no strip and no links on the page (%s)' % bare)
+        draw(p, EXAMPLE)
+        p.locator('#stage [data-fl-node="Check"]').click()
+        p.locator('#dirBoth').click()
+        check(len(lit(p)['nodes']) == 5, 'tracing works, both ways')
+        root = make_folder()
+        try:
+            n = renders(p)
+            p.locator('#folderInput').set_input_files(root)
+            p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+            check('3 diagrams' in p.locator('#libTitle').inner_text(), 'the Folder button works (%r)' % p.locator('#libTitle').inner_text())
+        finally:
+            shutil.rmtree(os.path.dirname(root), ignore_errors=True)
+        with p.expect_download() as dl:
+            p.locator('#pngBtn').click()
+        check(os.path.getsize(dl.value.path()) > 1000, 'PNG export works')
+        check(outside == [], 'it asked for nothing outside the file, not even fonts (%s)' % outside[:3])
+        check(errors == [], 'no page errors (%s)' % errors[:3])
+        ctx.close()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def layouts(browser, base):
     for scheme in ('light', 'dark'):
         for w, h in ((390, 844), (768, 1000), (1280, 800)):
@@ -903,6 +972,7 @@ def main():
                     s.close()
             run_section('fit and zoom', fitting, browser, base)
             run_section('from disk', from_disk, browser)
+            run_section('standalone', standalone, browser)
             run_section('layouts', layouts, browser, base)
             browser.close()
     finally:

@@ -226,6 +226,12 @@ dropped folder (`readEntries` fails with an EncodingError), so the page says to 
 both places. Chrome's folder picker asks "Upload N files to this site?": that is its standard wording, and the files
 are only read in the browser.
 
+**A copy with nothing of this site in it:** `python -I tools/standalone-flow-lens.py <output.html>` writes Flow Lens
+as one file (about 3.4 MB) built from `site/`, so it has no strip and no link back here. Mermaid and its licence are
+written into it, its icon is a data URI, and the Google Fonts links are dropped, so it makes no network request at all
+and needs nothing beside it: copy it anywhere and double-click it. It is a snapshot, so run the command again after
+changing Flow Lens. `check-flow-lens.py --only=standalone` makes one in a temporary folder and checks it.
+
 To check it: `python -I tools/check-flow-lens.py` (about 3 minutes, headless Chrome, every outside request blocked;
 one section opens the file from disk, and real drops go through Chrome's own drag input over CDP).
 `FLOW_SHOTS=<folder>` saves a screenshot of each layout.
