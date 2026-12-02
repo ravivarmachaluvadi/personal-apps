@@ -205,8 +205,12 @@ files or a whole folder, or drop them on the page, and it draws the diagram fitt
 |---|---|
 | Numbers on every arrow | Walk order: breadth-first from the start boxes (no arrow in), each box's arrows in the order written. Loops with no start box continue from the first box written. |
 | Click a box or an arrow | **After** (the default) lights everything reachable after it, down to every end box, and fades the rest. **Before** lights, in blue, everything that leads into it, back to the start boxes. **Both** shows the two at once; an arrow on both sides (a loop through the pick) is drawn as the way on. The side panel lists each separate path, in reading order; a path stops at an end or start box, or where it meets a box it already passed ("loops back to X", "round a loop from X"). Click a path to show only it. At most 500 paths are listed each way. The choice of way is kept. |
-| A folder, several files, or a `.md` with several diagrams | Opens a list beside the text: one entry per ```` ```mermaid ```` block, named after the heading above it (a `.mmd` is named after its file), grouped by file path. The first is drawn at once; ‹ › or the `[` `]` keys step through, and the filter matches heading, file name or diagram text. A folder is searched for `.md`, `.markdown`, `.mmd` and `.mermaid` files, skipping `node_modules` and folders starting with a dot; files over 2 MB are skipped. Edits stay with their diagram while the list is open; the list itself is not kept after a reload. |
-| Fit, zoom, full screen | Fit after every drawing (and again, above the zoom bar, if a box would sit under it). Wheel zooms, drag pans, double-click fits. Keys: F fit, + and − zoom, 0 actual size, Esc clears. |
+| A folder, several files, or a `.md` with several diagrams | Opens a list beside the text: one entry per ```` ```mermaid ```` block, named after the heading above it (a `.mmd` is named after its file), grouped by file path. The first is drawn at once; ‹ › or the `[` `]` keys step through, and the filter matches heading, file name or diagram text. A folder is searched for `.md`, `.markdown`, `.mmd` and `.mermaid` files, skipping `node_modules` and folders starting with a dot; files over 2 MB are skipped. Edits stay with their diagram while the list is open; after a reload, Reopen (below) brings the list back. |
+| Find a box | The magnifier in the zoom bar, or `/` (Ctrl+F while the drawing has focus): type part of a box's text or id, an arrow's number, or part of an arrow's label. ↑ ↓ and Enter, or a click, selects it, traces it and zooms it to the middle of the view (at least actual size, but never cropped). |
+| Copy a path | The button beside each path copies it as one line of text, e.g. `Valid? → [2: yes] → Save it → [4] → Done`. Copy all copies the whole list, numbered, under a first line saying what was traced (and both halves under Both). |
+| Live files | In Chrome, Open, Folder and a drop read files through file handles, and the file of the diagram shown is checked about once a second while the page is in view: a save redraws it, keeping the zoom and the selection, and a diagram added to the file joins the list. A **Live** mark above the text shows this. Edits typed here are never overwritten: a save on disk turns the mark into **Saved on disk**, and clicking it takes the file as saved. A moved or deleted file shows **File gone**, and the drawing stays. |
+| Reopen | The handles are kept in this browser (IndexedDB database `flowlens`), so after a reload a ↺ button names the last folder or file. One click reads it again as it is now (Chrome may ask to allow it), at the diagram shown last. Closing the list forgets it. |
+| Fit, zoom, full screen | Fit after every drawing (and again, above the zoom bar, if a box would sit under it). Wheel zooms, drag pans, double-click fits. Keys: F fit, + and − zoom, 0 actual size, / find, Esc clears. |
 | Style pop-up | Mermaid theme (Auto follows the page), curved/straight/stepped arrows, classic or hand-drawn look, and switches for the numbers, role colours (start green, decision amber, end red; a box with its own `style` or `classDef` keeps it) and the moving dashes on a traced flow (off under reduced motion). |
 | SVG and PNG | The whole drawing as shown (numbers, colours, highlight), PNG at twice the size. |
 
@@ -221,10 +225,11 @@ It stores no Drive file: the last diagram and the settings stay in this browser 
 vendored in `docs/vendor` (see its README.txt), so the page loads nothing from a CDN and works offline, opened straight
 from disk: on the laptop, `docs/flow-lens.html` in this clone (the Desktop shortcut "Flow Lens" opens it).
 
-Dropping a folder works on the website. On a copy opened from disk, Chrome refuses to let the page look inside a
-dropped folder (`readEntries` fails with an EncodingError), so the page says to use the Folder button, which works in
-both places. Chrome's folder picker asks "Upload N files to this site?": that is its standard wording, and the files
-are only read in the browser.
+Dropping a folder works on the website and on a copy opened from disk: the page asks Chrome for a handle to what was
+dropped (`getAsFileSystemHandle`), and a handle reads a folder even on a disk page. Without handles the page falls back
+to folder entries, which Chrome refuses on a disk page (`readEntries` fails with an EncodingError), and then it says to
+use the Folder button. Browsers without Chrome's pickers (`showOpenFilePicker`, `showDirectoryPicker`) get the plain
+file inputs: everything works there except Live and Reopen. Either way the files are only read in the browser.
 
 **A copy with nothing of this site in it:** `python -I tools/standalone-flow-lens.py <output.html>` writes Flow Lens
 as one file (about 3.4 MB) built from `site/`, so it has no strip and no link back here. Mermaid and its licence are
@@ -233,7 +238,10 @@ and needs nothing beside it: copy it anywhere and double-click it. It is a snaps
 changing Flow Lens. `check-flow-lens.py --only=standalone` makes one in a temporary folder and checks it.
 
 To check it: `python -I tools/check-flow-lens.py` (about 3 minutes, headless Chrome, every outside request blocked;
-one section opens the file from disk, and real drops go through Chrome's own drag input over CDP).
+one section opens the file from disk, and real drops go through Chrome's own drag input over CDP). Chrome's pickers
+are its own dialogs, which a test cannot click, so the live-files section drops a real folder or file, keeps its
+handle back from the page and makes the pickers return it: reading, watching and storing the handle are the page's own
+code. Not covered: the pickers themselves, and the permission prompt Reopen can raise after Chrome restarts.
 `FLOW_SHOTS=<folder>` saves a screenshot of each layout.
 
 ## Light and dark

@@ -75,6 +75,27 @@ button,select,input,textarea{font:inherit;color:inherit}
 .ld .lx{display:block;font:11px/1.5 "IBM Plex Mono",ui-monospace,monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #libNone{margin:2px 14px 10px;font-size:12px;color:var(--muted)}
 #libAt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Live: the diagram shown comes from a file that is being watched */
+#live{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);font-size:11px;font-weight:600;color:var(--muted);cursor:default}
+#live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--start)}
+#live[data-state="on"]::before{animation:fl-beat 2s ease-in-out infinite}
+#live[data-state="held"]{border-color:var(--decision);color:var(--text);cursor:pointer}
+#live[data-state="held"]::before{background:var(--decision)}
+#live[data-state="gone"]::before{background:var(--end)}
+@keyframes fl-beat{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){#live[data-state="on"]::before{animation:none}}
+#reopenName{display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+/* Find: a box by its text, or an arrow by its number */
+#find{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:5;width:min(380px,calc(100% - 24px));padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.18);cursor:default}
+#findInput{width:100%;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:14px}
+#findList{list-style:none;margin:6px 0 0;padding:0;max-height:min(320px,50vh);overflow:auto}
+#findList:empty{display:none}
+.fo{display:flex;align-items:baseline;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:13px}
+.fo[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.fo .fk{flex:none;min-width:48px;font-size:11px;font-weight:600;color:var(--muted)}
+.fo .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fo .fi{flex:none;max-width:35%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px "IBM Plex Mono",ui-monospace,monospace;color:var(--muted)}
+#findNone{margin:8px 4px 2px;font-size:13px;color:var(--muted)}
 #src{flex:1;min-height:0;width:100%;resize:none;border:0;outline:0;padding:12px 14px;background:transparent;font:13px/1.6 "IBM Plex Mono",ui-monospace,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}
 #src:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
 #err{margin:0;padding:10px 14px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--danger) 9%,var(--surface));color:var(--danger);font:12px/1.5 "IBM Plex Mono",ui-monospace,monospace;white-space:pre-wrap;max-height:32%;overflow:auto}
@@ -109,6 +130,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 .prow b{font-size:13px}
 .btn.small{height:26px;font-size:12px;padding:0 9px;border-radius:7px}
 .paths,.arrows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.paths>li:not(.ph){display:flex;gap:4px;align-items:stretch}
+.paths .fl-path{flex:1;min-width:0}
+.fl-copy{flex:none;width:30px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.fl-copy:hover{border-color:var(--accent);color:var(--text)}
+.fl-copy svg{width:15px;height:15px}
+.fl-copy.done,#copyPaths.done{border-color:var(--start);color:var(--start)}
+.pbtns{display:flex;gap:6px}
 .fl-path{width:100%;text-align:left;display:block;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);cursor:pointer;font-size:13px;line-height:1.75}
 .fl-path:hover{border-color:var(--accent)}
 .fl-path[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
@@ -153,6 +181,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   .bar .btn:has(.lbl){width:32px;padding:0;justify-content:center}
   .menu>summary.btn{width:auto;padding:0 8px}
   #sampleSel{max-width:118px}
+  .bar #reopenName{display:none}
   #editor{position:absolute;left:0;right:0;top:0;height:55%;z-index:6;border-right:0;border-bottom:1px solid var(--line);box-shadow:0 12px 28px rgba(0,0,0,.2)}
   #viewer{flex-direction:column}
   #panel{flex:0 0 auto;max-height:44%;border-left:0;border-top:1px solid var(--line)}
@@ -171,10 +200,11 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     <div class="brand"><svg id="flLogo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#E0562B"/><path d="M40 40l12.5 12.5" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round"/><circle cx="28" cy="28" r="18.5" fill="#FFFFFF"/><path d="M28 24.5L21.5 33" stroke="#1C2129" stroke-width="3.2" stroke-linecap="round"/><path d="M28 24.5L34.5 33" stroke="#E0562B" stroke-width="3.2" stroke-linecap="round"/><rect x="23" y="16.5" width="10" height="8" rx="2.2" fill="#1C2129"/><circle cx="21" cy="35.5" r="4" fill="#1C2129"/><circle cx="35" cy="35.5" r="4" fill="#E0562B"/></svg>Flow Lens</div>
     <button class="btn" id="editorBtn" type="button" aria-pressed="true" aria-controls="editor" title="Show or hide the Mermaid text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Text</button>
     <select class="sel" id="sampleSel" aria-label="Load a sample diagram"><option value="">Samples…</option></select>
-    <button class="btn" id="openBtn" type="button" aria-label="Open a file" title="Open .md, .mmd or .txt files (or drop them on the page)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="2" fill="none"/></svg><span class="lbl">Open</span></button>
+    <button class="btn" id="openBtn" type="button" aria-label="Open a file" title="Open .md, .mmd or .txt files (or drop them on the page). A saved change to the file redraws by itself."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="2" fill="none"/></svg><span class="lbl">Open</span></button>
     <input type="file" id="fileInput" accept=".md,.markdown,.mmd,.mermaid,.txt,text/markdown,text/plain" multiple hidden>
     <button class="btn" id="folderBtn" type="button" aria-label="Open a folder" title="Open a folder: every mermaid diagram in its .md and .mmd files, in one list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h3.5l2 2H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 13h8M8 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="lbl">Folder</span></button>
     <input type="file" id="folderInput" webkitdirectory multiple hidden>
+    <button class="btn" id="reopenBtn" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl" id="reopenName"></span></button>
     <details class="menu" id="styleMenu">
       <summary class="btn" aria-label="Style" title="Theme, arrows, look, numbers, colours, animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-2 0-.6-.3-1-.6-1.4-.3-.4-.6-.8-.6-1.4 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-4-4-7.2-9-7.2z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="7.5" cy="11" r="1.4" fill="currentColor"/><circle cx="10" cy="7" r="1.4" fill="currentColor"/><circle cx="15" cy="7.5" r="1.4" fill="currentColor"/></svg><span class="lbl">Style</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
       <div class="pop" id="stylePop">
@@ -211,7 +241,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         <ol id="libList"></ol>
         <p id="libNone" hidden>No diagram matches.</p>
       </section>
-      <div class="edhead"><b>Mermaid</b><span id="libAt"></span></div>
+      <div class="edhead"><b>Mermaid</b><span id="libAt"></span><button id="live" type="button" hidden data-state="on">Live</button></div>
       <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Mermaid flowchart text"></textarea>
       <pre id="err" role="alert" hidden></pre>
       <div class="edfoot"><span id="status">Nothing drawn yet</span><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> draws now · drop files or a folder here</span></div>
@@ -221,7 +251,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       <div id="stage" tabindex="0" aria-label="Diagram. Click a box or an arrow to trace where it leads. Drag to pan, wheel to zoom, F to fit.">
         <div id="empty"><div><b>Paste a Mermaid flowchart</b>in the text on the left, open a file or a folder, or pick a sample.</div></div>
         <div id="note" hidden></div>
+        <div id="find" hidden>
+          <input id="findInput" type="search" placeholder="Find a box, or an arrow by its number" aria-label="Find a box or an arrow" autocomplete="off" spellcheck="false" role="combobox" aria-controls="findList" aria-expanded="true">
+          <ul id="findList" role="listbox" aria-label="Matches"></ul>
+          <p id="findNone" hidden>No box or arrow matches.</p>
+        </div>
         <div class="zoombar">
+          <button class="btn icon" id="findBtn" type="button" aria-label="Find a box" title="Find a box, or an arrow by its number (/)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
           <button class="btn icon" id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
           <span id="zoomLbl" aria-live="polite">100%</span>
           <button class="btn icon" id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -244,12 +280,12 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
           </div>
           <p class="stats" id="selStats"></p>
           <div id="selBox">
-            <div class="prow"><b id="pathsHead">Where it can go</b><button class="btn small" id="allPaths" type="button" aria-pressed="true">All paths</button></div>
+            <div class="prow"><b id="pathsHead">Where it can go</b><span class="pbtns"><button class="btn small" id="copyPaths" type="button" title="Copy every path as text">Copy all</button><button class="btn small" id="allPaths" type="button" aria-pressed="true">All paths</button></span></div>
             <ol class="paths" id="pathList"></ol>
             <p id="pathMore" hidden></p>
           </div>
           <div id="overBox">
-            <p class="hint">Click a box or an arrow to trace it and list each path. Before, After and Both, at the top of this panel, choose which way.</p>
+            <p class="hint">Click a box or an arrow to trace it and list each path. Before, After and Both, at the top of this panel, choose which way. Press / to find a box.</p>
             <div class="prow"><b>Arrows in walk order</b></div>
             <ol class="arrows" id="arrowList"></ol>
           </div>
@@ -630,7 +666,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     return m.replace(/^Error:\s*/, '');
   }
 
-  async function draw(src) {
+  async function draw(src, keepView) {
     var my = ++SEQ, holder = null;
     src = String(src == null ? '' : src).replace(/\r\n?/g, '\n');
     save('src', src);
@@ -640,6 +676,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       $('#empty').hidden = false;
       showErr(''); note('');
       statusEl.textContent = 'Nothing drawn yet';
+      $('#findBtn').disabled = true;
+      closeFind(false);
       renderPanel(); done();
       return;
     }
@@ -671,7 +709,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       if (CUR) CUR.svg.remove();
       stage.insertBefore(svg, stage.firstChild);
       holder.remove();
-      CUR = { svg: svg, G: G, CB: CB, type: (diag.type || '').replace(/-v2$/, ''), style: st };
+      CUR = { svg: svg, G: G, CB: CB, type: (diag.type || '').replace(/-v2$/, ''), style: st, root: root };
+      $('#findBtn').disabled = !flow;
+      if (!flow) closeFind(false);
       $('#empty').hidden = true;
       showErr('');
       note(flow ? '' : 'Numbers and tracing work on flowchart diagrams. This ' + CUR.type + ' diagram is shown as drawn.');
@@ -692,7 +732,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         SEL.path = path < TR.paths.length ? path : -1;
       } else { SEL = null; TR = null; }
       renderPanel();
-      fit();
+      if (keepView && VS && !FIT) apply(); else fit();   /* a file saved while you look keeps your zoom */
       light();
       done();
     } catch (err) {
@@ -924,7 +964,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     b.addEventListener('mouseleave', function () { HOVER = -1; light(); });
     b.addEventListener('focus', function () { HOVER = i; light(); });
     b.addEventListener('blur', function () { HOVER = -1; light(); });
-    return h('li', {}, [b]);
+    var c = h('button', { 'class': 'fl-copy', type: 'button', 'aria-label': 'Copy path ' + k + ' as text', title: 'Copy this path as text' }, [copyIcon()]);
+    c.addEventListener('click', function () { copyText(pathText(p), c); });
+    return h('li', {}, [b, c]);
   }
 
   function renderPanel() {
@@ -993,6 +1035,140 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     onResize();
   }
 
+  /* a path as one line of text: names, and each arrow's number (and label) in brackets */
+  function pathText(p) {
+    var t = (p.back && p.loop ? '↻ round a loop from ' : '') + nodeName(p.start);
+    p.edges.forEach(function (e, j) {
+      t += ' → [' + e.num + (e.label ? ': ' + e.label : '') + '] → ';
+      t += !p.back && p.loop && j === p.edges.length - 1 ? '↻ loops back to ' + nodeName(p.loop) : nodeName(e.to);
+    });
+    if (!p.edges.length) t += p.back ? ' (a start box: nothing leads into it)' : ' (an end box: nothing comes after it)';
+    return t;
+  }
+  function copyAll() {
+    if (!TR || !SEL) return;
+    var G = CUR.G, what, lines = [];
+    if (SEL.kind === 'node') what = (G.nodes.get(SEL.id).group ? 'group' : 'box') + ' "' + nodeName(SEL.id) + '"';
+    else what = 'arrow ' + TR.first.num + ' (' + nodeName(TR.first.from) + ' → ' + nodeName(TR.first.to) + ')';
+    lines.push({ after: 'Where it can go from ', before: 'What leads into ', both: 'Both ways through ' }[TR.dir] + what + ' · ' + plural(TR.paths.length, 'path', 'paths'));
+    TR.paths.forEach(function (p, i) {
+      if (TR.dir === 'both' && (i === 0 || i === TR.nBack)) lines.push(i < TR.nBack ? 'Leads here:' : 'Goes on from here:');
+      lines.push((i < TR.nBack ? i + 1 : i - TR.nBack + 1) + '. ' + pathText(p));
+    });
+    if (TR.more) lines.push('(only the first ' + CAP + ' paths' + (TR.dir === 'both' ? ' each way' : '') + ')');
+    copyText(lines.join('\n'), $('#copyPaths'));
+  }
+  function copyIcon() {
+    var g = sv('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    g.appendChild(sv('rect', { x: 8, y: 8, width: 12, height: 12, rx: 2, stroke: 'currentColor', 'stroke-width': 2, fill: 'none' }));
+    g.appendChild(sv('path', { d: 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2', stroke: 'currentColor', 'stroke-width': 2, fill: 'none' }));
+    return g;
+  }
+  /* the clipboard, with the old way as a fallback; the button says Copied for a moment */
+  function copyText(text, btn) {
+    FL.lastCopied = text;
+    var put = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'));
+    return put.then(function () { return true; }, function () {
+      var ta = h('textarea', { 'aria-hidden': 'true', style: 'position:fixed;left:-9999px;top:0' }), ok = false;
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      ta.remove();
+      return ok;
+    }).then(function (ok) {
+      if (!btn) return;
+      var plain = btn.id === 'copyPaths', was = btn.dataset.was || (plain ? 'Copy all' : btn.getAttribute('aria-label'));
+      btn.dataset.was = was;
+      btn.setAttribute('aria-label', ok ? 'Copied' : 'Could not copy');
+      if (plain) btn.textContent = ok ? 'Copied' : 'Could not copy';
+      btn.classList.toggle('done', ok);
+      clearTimeout(btn.flTimer);
+      btn.flTimer = setTimeout(function () {
+        btn.setAttribute('aria-label', was);
+        if (plain) btn.textContent = was;
+        btn.classList.remove('done');
+      }, 1600);
+    });
+  }
+
+  /* ---------------------------------------------------------------- find a box */
+  var FIND = { list: [], at: 0 };
+  function openFind() {
+    if (!CUR || !CUR.G) return;
+    $('#find').hidden = false;
+    $('#findInput').select();
+    $('#findInput').focus();
+    runFind();
+  }
+  function closeFind(back) {
+    if ($('#find').hidden) return;
+    $('#find').hidden = true;
+    if (back) stage.focus();
+  }
+  function runFind() {
+    var q = $('#findInput').value.trim().toLowerCase(), G = CUR && CUR.G, out = [], seen = new Set();
+    function add(r) { if (!seen.has(r.kind + r.id)) { seen.add(r.kind + r.id); out.push(r); } }
+    if (G && q) {
+      if (/^\d+$/.test(q)) G.edges.forEach(function (e) { if (!e.hidden && e.num === +q) add({ kind: 'edge', id: e.id, rank: 0, e: e }); });
+      G.nodes.forEach(function (n) {
+        if (n.group && !n.out.length && !n.inn.length) return;   /* a group with no arrows cannot be traced */
+        var l = n.label.toLowerCase(), i = n.id.toLowerCase();
+        var r = l.indexOf(q) === 0 ? 1 : i.indexOf(q) === 0 ? 2 : l.indexOf(q) > 0 ? 3 : i.indexOf(q) > 0 ? 4 : 0;
+        if (r) add({ kind: 'node', id: n.id, rank: r, n: n });
+      });
+      if (q.length >= 2) G.edges.forEach(function (e) { if (!e.hidden && e.label && e.label.toLowerCase().indexOf(q) >= 0) add({ kind: 'edge', id: e.id, rank: 5, e: e }); });
+    }
+    out.sort(function (a, b) { return a.rank - b.rank || (a.n && b.n ? a.n.order - b.n.order : 0) || (a.e && b.e ? a.e.num - b.e.num : 0); });
+    FIND.list = out.slice(0, 60);
+    FIND.at = 0;
+    var ul = $('#findList');
+    ul.textContent = '';
+    FIND.list.forEach(function (r, i) {
+      var li = h('li', { 'class': 'fo', role: 'option', id: 'fo' + i, 'aria-selected': String(i === 0) }, [
+        h('span', { 'class': 'fk', text: r.kind === 'edge' ? 'Arrow ' + r.e.num : r.n.group ? 'Group' : 'Box' }),
+        h('span', { 'class': 'fn', text: r.kind === 'edge' ? nodeName(r.e.from) + ' → ' + nodeName(r.e.to) + (r.e.label ? ' (' + r.e.label + ')' : '') : r.n.label }),
+        r.kind === 'node' && r.n.label !== r.n.id ? h('span', { 'class': 'fi', text: r.n.id }) : null]);
+      li.addEventListener('click', function () { pickFind(i); });
+      li.addEventListener('mousemove', function () { if (FIND.at !== i) { FIND.at = i; markFind(); } });
+      ul.appendChild(li);
+    });
+    $('#findNone').hidden = !q || FIND.list.length > 0;
+    markFind();
+  }
+  function markFind() {
+    var items = $('#findList').children;
+    Array.prototype.forEach.call(items, function (li, i) { li.setAttribute('aria-selected', String(i === FIND.at)); });
+    $('#findInput').setAttribute('aria-activedescendant', items[FIND.at] ? items[FIND.at].id : '');
+    if (items[FIND.at]) items[FIND.at].scrollIntoView({ block: 'nearest' });
+  }
+  function pickFind(i) {
+    var r = FIND.list[i];
+    if (!r) return;
+    closeFind(true);
+    select({ kind: r.kind, id: r.id });
+    zoomTo(r.kind === 'node' ? r.n.el : (r.e.badge || r.e.main));
+  }
+  /* bring a box or an arrow to the middle; zoom in to at least actual size, but keep all of it on screen */
+  function zoomTo(el) {
+    if (!CUR || !el || !VS) return;
+    var b = box(el, CUR.root), z = size(), pad = 80;
+    var s = Math.min(Math.max(VS.s, 1), (z.W - pad) / Math.max(b.w, 1), (z.H - pad) / Math.max(b.h, 1));
+    VS = { cx: b.x + b.w / 2, cy: b.y + b.h / 2, s: Math.max(0.02, Math.min(8, s)) };
+    FIT = false;
+    apply();
+  }
+  $('#findBtn').addEventListener('click', function () { if ($('#find').hidden) openFind(); else closeFind(true); });
+  $('#findInput').addEventListener('input', runFind);
+  $('#findInput').addEventListener('keydown', function (e) {
+    var n = FIND.list.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (n) { FIND.at = (FIND.at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; markFind(); }
+    } else if (e.key === 'Enter') { e.preventDefault(); pickFind(FIND.at); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFind(true); }
+  });
+
   /* ---------------------------------------------------------------- fit, zoom, pan */
   var VS = null, FIT = true, lastW = 0, lastH = 0;
   function size() { var r = stage.getBoundingClientRect(); return { W: r.width, H: r.height }; }
@@ -1051,7 +1227,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   var ptrs = new Map(), drag = null, pinch = null;
   function pdist() { var a = Array.from(ptrs.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
   stage.addEventListener('pointerdown', function (e) {
-    if (e.target.closest('.zoombar')) return;
+    if (e.target.closest('.zoombar,#find')) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptrs.size === 1) drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, target: e.target };
@@ -1087,13 +1263,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   stage.addEventListener('pointerup', pointerEnd);
   stage.addEventListener('pointercancel', pointerEnd);
   stage.addEventListener('wheel', function (e) {
-    if (!CUR) return;
+    if (!CUR || e.target.closest('#find')) return;
     e.preventDefault();
     var r = stage.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
     zoomAt(Math.exp(-e.deltaY * k * 0.0015), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
   stage.addEventListener('dblclick', function (e) {
-    if (e.target.closest('[data-fl-node],[data-fl-edge],.zoombar')) return;
+    if (e.target.closest('[data-fl-node],[data-fl-edge],.zoombar,#find')) return;
     fit();
   });
 
@@ -1158,7 +1334,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   var SKIP_DIRS = /^(\..*|node_modules|bower_components|__pycache__)$/;   /* folders a docs search never needs */
   var MAX_FILES = 5000, MAX_BYTES = 2e6;
   var KINDS = /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|journey|gantt|pie|mindmap|timeline|gitGraph|quadrantChart|requirementDiagram|C4\w+|block|sankey|xychart|kanban|architecture|packet|radar)\b/;
-  function setSrc(text) { srcEl.value = text; clearTimeout(timer); return draw(text); }
+  function setSrc(text, keepView) { srcEl.value = text; clearTimeout(timer); return draw(text, keepView); }
 
   /* every ```mermaid block in a Markdown text, each with the heading above it (headings inside other code are not headings) */
   function mdDiagrams(text) {
@@ -1200,7 +1376,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     return out;
   }
 
-  /* list: [{file, path}]. One file with one diagram just draws; anything more opens the list */
+  /* list: [{file, path, handle?}]. One file with one diagram just draws (no list shown); anything more opens the list.
+     o: title, folder, and for files opened through Chrome's pickers or dropped as handles: handles (kept, to reopen
+     after a reload), kind, and restore (which diagram to show). A file with a handle is watched while it is shown. */
   async function openList(list, o) {
     var single = list.length === 1 && !o.folder, files = [], big = 0, total = 0, cut = list.length > MAX_FILES;
     list.sort(function (a, b) { return a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }); });
@@ -1209,35 +1387,59 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       if (list[i].file.size > MAX_BYTES) { big++; continue; }
       var text = String(await list[i].file.text()).replace(/\r\n?/g, '\n');
       var items = diagramsIn(text, list[i].path, single);
-      if (items.length) { files.push({ path: list[i].path, items: items }); total += items.length; }
+      if (items.length) {
+        var f = { path: list[i].path, items: items, handle: list[i].handle || null, mod: list[i].file.lastModified, size: list[i].file.size };
+        items.forEach(function (it) { it.file = f; it.loaded = it.src; });
+        files.push(f);
+        total += items.length;
+      }
     }
     if (!total) {
       showErr(single ? 'No mermaid diagram in ' + list[0].path + ': it needs a ```mermaid block.'
         : 'No mermaid diagrams in ' + (o.title || 'those files') + ' (' + plural(list.length, '.md or .mmd file', '.md or .mmd files') + ' looked at).');
       return;
     }
-    if (single && total === 1) { closeLib(); return setSrc(files[0].items[0].src); }
-    var all = [], label = [];
-    files.forEach(function (f) {
-      f.items.forEach(function (it) { it.k = all.length; it.hay = (it.name + '\n' + f.path + '\n' + it.src).toLowerCase(); all.push(it); });
-    });
-    if (single) label.push(list[0].path);
-    else { if (o.title) label.push(o.title); label.push(plural(files.length, 'file', 'files')); }
-    label.push(plural(all.length, 'diagram', 'diagrams'));
     var notes = [];
     if (big) notes.push(plural(big, 'file', 'files') + ' over 2 MB skipped');
     if (cut) notes.push('only the first ' + MAX_FILES + ' files read');
-    LIB = { files: files, items: all, cur: 0, label: label.join(' · '), note: notes.join(', ') };
+    LIB = { files: files, items: [], cur: 0, single: single, title: o.title || '', note: notes.join(', '), persisted: !!o.handles, held: false, updated: null };
+    reindex();
+    if (o.handles) {
+      LAST = { kind: o.kind || 'files', handles: o.handles, name: single ? list[0].path : (o.title || plural(files.length, 'file', 'files')), at: null };
+      remember();
+    }
+    var k = 0, r = o.restore;
+    if (r) {
+      var rf = files.filter(function (f) { return f.path === r.path; })[0];
+      var ri = rf && (rf.items.filter(function (it) { return it.name === r.name; })[0] || rf.items[Math.min(r.idx || 0, rf.items.length - 1)]);
+      if (ri) k = ri.k;
+    }
     buildLib();
-    if (!S.editor) setEditor(true);
-    return pickLib(0);
+    if (!LIB.hidden && !S.editor) setEditor(true);
+    showReopen();
+    return pickLib(k);
+  }
+  function reindex() {
+    var all = [];
+    LIB.files.forEach(function (f) {
+      f.items.forEach(function (it) { it.k = all.length; it.hay = (it.name + '\n' + f.path + '\n' + it.src).toLowerCase(); all.push(it); });
+    });
+    LIB.items = all;
+    LIB.hidden = LIB.single && all.length === 1;   /* one file with one diagram: no list to show */
+  }
+  function libLabel() {
+    var t = [];
+    if (LIB.single) t.push(LIB.files[0].path);
+    else { if (LIB.title) t.push(LIB.title); t.push(plural(LIB.files.length, 'file', 'files')); }
+    t.push(plural(LIB.items.length, 'diagram', 'diagrams'));
+    return t.join(' · ') + (LIB.note ? ' (' + LIB.note + ')' : '');
   }
 
-  function buildLib() {
+  function buildLib(keepFilter) {
     var list = $('#libList');
     list.textContent = '';
-    $('#libSearch').value = '';
-    $('#libTitle').textContent = LIB.label + (LIB.note ? ' (' + LIB.note + ')' : '');
+    if (!keepFilter) $('#libSearch').value = '';
+    $('#libTitle').textContent = libLabel();
     $('#libTitle').title = $('#libTitle').textContent;
     LIB.files.forEach(function (f) {
       var head = LIB.files.length > 1 ? h('li', { 'class': 'lf-name', text: f.path }) : null;
@@ -1250,7 +1452,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         list.appendChild(it.li);
       });
     });
-    $('#lib').hidden = false;
+    $('#lib').hidden = LIB.hidden;
     filterLib();
   }
   function filterLib() {
@@ -1272,14 +1474,18 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     LIB.items.forEach(function (x) { if (x.k === cur) x.btn.setAttribute('aria-current', 'true'); else x.btn.removeAttribute('aria-current'); });
     $('#libPrev').disabled = !vis.some(function (x) { return x.k < cur; });
     $('#libNext').disabled = !vis.some(function (x) { return x.k > cur; });
-    $('#libAt').textContent = it ? (cur + 1) + ' of ' + LIB.items.length + ' · ' + it.name : '';
-    if (it && !it.li.hidden) it.btn.scrollIntoView({ block: 'nearest' });
+    $('#libAt').textContent = !it ? '' : LIB.hidden ? it.name : (cur + 1) + ' of ' + LIB.items.length + ' · ' + it.name;
+    if (it && !it.li.hidden && !LIB.hidden) it.btn.scrollIntoView({ block: 'nearest' });
   }
   function pickLib(k) {
     if (!LIB || !LIB.items[k]) return;
+    var it = LIB.items[k];
     LIB.cur = k;
+    LIB.held = false;
     markLib();
-    return setSrc(LIB.items[k].src);
+    liveMark();
+    if (LIB.persisted && LAST) { LAST.at = { path: it.file.path, name: it.name, idx: it.file.items.indexOf(it) }; remember(); }
+    return setSrc(it.src);
   }
   /* previous or next among the diagrams the filter shows */
   function libStep(d) {
@@ -1292,6 +1498,134 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     $('#lib').hidden = true;
     $('#libList').textContent = '';
     $('#libAt').textContent = '';
+    liveMark();
+    showReopen();
+  }
+
+  /* ---------------------------------------------------------------- watching the file that is shown */
+  function liveMark() {
+    var b = $('#live'), it = LIB && LIB.items[LIB.cur], f = it && it.file;
+    b.hidden = !(f && f.handle);
+    if (b.hidden) return;
+    var st = f.gone ? 'gone' : LIB.held ? 'held' : 'on';
+    b.dataset.state = st;
+    b.textContent = st === 'gone' ? 'File gone' : st === 'held' ? 'Saved on disk' : 'Live';
+    b.title = st === 'gone' ? f.path + ' cannot be read any more (moved, renamed or deleted). The drawing stays as it was.'
+      : st === 'held' ? f.path + ' was saved on disk, but you have edits here, so they were kept. Click to take the file as saved (your edits here are dropped).'
+      : 'Watching ' + f.path + ': saving it redraws this.' + (LIB.updated ? ' Last updated ' + LIB.updated.toLocaleTimeString() + '.' : '');
+  }
+  /* about once a second, while the page is in view: has the shown diagram's file changed? */
+  async function liveCheck() {
+    var it = LIB && LIB.items[LIB.cur], f = it && it.file, file;
+    if (!f || !f.handle || f.gone) return;
+    try { file = await f.handle.getFile(); } catch (err) { f.gone = true; liveMark(); return; }
+    if (!LIB || LIB.items[LIB.cur] !== it || (file.lastModified === f.mod && file.size === f.size)) return;
+    var text = String(await file.text()).replace(/\r\n?/g, '\n');
+    if (!LIB || LIB.items[LIB.cur] !== it) return;
+    f.mod = file.lastModified;
+    f.size = file.size;
+    var fresh = diagramsIn(text, f.path, LIB.single);
+    if (!fresh.length) return;   /* no diagram in it for now (half-way through an edit?): keep what is shown */
+    var edited = it.src !== it.loaded, pos = f.items.indexOf(it);
+    /* the one shown: the same heading if it is still there, otherwise the same place in the file */
+    var next = fresh.filter(function (x) { return x.name === it.name; })[0] || fresh[Math.min(pos, fresh.length - 1)];
+    fresh.forEach(function (x) { x.file = f; x.loaded = x.src; });
+    if (edited) next.src = srcEl.value;
+    f.items = fresh;
+    reindex();
+    LIB.cur = next.k;
+    LIB.held = edited;
+    LIB.updated = new Date();
+    buildLib(true);
+    liveMark();
+    if (!edited && next.src !== srcEl.value) await setSrc(next.src, true);
+  }
+  var liveBusy = false;
+  setInterval(function () {
+    if (liveBusy || !LIB || document.hidden) return;
+    liveBusy = true;
+    liveCheck().catch(function () {}).finally(function () { liveBusy = false; });
+  }, 1000);
+  $('#live').addEventListener('click', function () {
+    var it = LIB && LIB.items[LIB.cur];
+    if (!it || !LIB.held) return;
+    it.src = it.loaded;
+    LIB.held = false;
+    liveMark();
+    setSrc(it.loaded, true);
+  });
+
+  /* ---------------------------------------------------------------- what was open last time (Chrome keeps the handles) */
+  var LAST = null;
+  function idb(mode, fn) {
+    return new Promise(function (res, rej) {
+      var q = indexedDB.open('flowlens', 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore('kv'); };
+      q.onerror = function () { rej(q.error); };
+      q.onsuccess = function () {
+        var db = q.result, t = db.transaction('kv', mode), r = fn(t.objectStore('kv'));
+        t.oncomplete = function () { db.close(); res(r && r.result); };
+        t.onerror = t.onabort = function () { db.close(); rej(t.error); };
+      };
+    });
+  }
+  function remember() { if (LAST) idb('readwrite', function (st) { return st.put(LAST, 'last'); }).catch(function () {}); }
+  function forget() {
+    LAST = null;
+    showReopen();
+    idb('readwrite', function (st) { return st.delete('last'); }).catch(function () {});
+  }
+  function showReopen() {
+    var b = $('#reopenBtn');
+    b.hidden = !LAST || !!(LIB && LIB.persisted);
+    $('#reopenName').textContent = LAST ? LAST.name : '';
+    b.setAttribute('aria-label', LAST ? 'Reopen ' + LAST.name : 'Reopen');
+    b.title = LAST ? 'Open ' + LAST.name + ' again, at the diagram shown last time' : '';
+  }
+  async function reopen() {
+    if (!LAST) return;
+    var hs = LAST.handles || [], ok = [];
+    for (var i = 0; i < hs.length; i++) {
+      var perm = 'granted';
+      try {
+        if (hs[i].queryPermission) perm = await hs[i].queryPermission({ mode: 'read' });
+        if (perm !== 'granted' && hs[i].requestPermission) perm = await hs[i].requestPermission({ mode: 'read' });
+      } catch (err) { perm = 'denied'; }
+      if (perm === 'granted') ok.push(hs[i]);
+    }
+    if (!ok.length) { showErr('Chrome did not allow reading ' + LAST.name + ' again. Open it with Open or Folder.'); return; }
+    var r = await fromHandles(ok);
+    if (!r.list.length) { showErr(LAST.name + ' cannot be found any more (moved, renamed or deleted?).'); return; }
+    return openList(r.list, { title: r.title, folder: r.folder, handles: ok, kind: LAST.kind, restore: LAST.at });
+  }
+  $('#reopenBtn').addEventListener('click', reopen);
+
+  /* files and folders as handles: from Chrome's pickers, or dropped. A handle can be read again later, which is what
+     makes Live and Reopen possible */
+  async function fromHandles(handles) {
+    var list = [], one = handles.length === 1, dirs = 0;
+    async function addFile(hd, path) {
+      try { list.push({ file: await hd.getFile(), path: path, handle: hd }); } catch (err) { /* gone or unreadable: skipped */ }
+    }
+    async function walk(dir, prefix) {
+      try {
+        for await (var pair of dir.entries()) {
+          if (list.length >= MAX_FILES) return;
+          if (pair[1].kind === 'directory') { if (!SKIP_DIRS.test(pair[0])) await walk(pair[1], prefix + pair[0] + '/'); }
+          else if (DOC_FILES.test(pair[0])) await addFile(pair[1], prefix + pair[0]);
+        }
+      } catch (err) { /* a folder that cannot be listed is skipped */ }
+    }
+    for (var i = 0; i < handles.length; i++) {
+      var hd = handles[i];
+      if (hd.kind === 'directory') { dirs++; await walk(hd, one ? '' : hd.name + '/'); }
+      else if (one || PICKED_FILES.test(hd.name)) await addFile(hd, hd.name);
+    }
+    return { list: list, title: one && dirs ? handles[0].name : '', folder: dirs > 0 };
+  }
+  async function openHandles(hs, kind) {
+    var r = await fromHandles(hs);
+    return openList(r.list, { title: r.title || (hs.length === 1 ? hs[0].name : ''), folder: r.folder, handles: hs, kind: kind });
   }
 
   /* a dropped folder arrives as entries to walk, not as files */
@@ -1327,8 +1661,23 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     return (lines[i] || '').slice(0, 60);
   }
   function picked(files) { return files.map(function (f) { return { file: f, path: f.name }; }); }
-  $('#openBtn').addEventListener('click', function () { $('#fileInput').click(); });
-  $('#folderBtn').addEventListener('click', function () { $('#folderInput').click(); });
+  /* Chrome's own pickers give handles (Live, Reopen); other browsers get the plain file inputs */
+  $('#openBtn').addEventListener('click', async function () {
+    if (!window.showOpenFilePicker) { $('#fileInput').click(); return; }
+    var hs;
+    try {
+      hs = await window.showOpenFilePicker({ id: 'flowlens', multiple: true,
+        types: [{ description: 'Mermaid and Markdown', accept: { 'text/plain': ['.md', '.markdown', '.mmd', '.mermaid', '.txt'] } }] });
+    } catch (err) { if (!err || err.name !== 'AbortError') $('#fileInput').click(); return; }
+    openHandles(hs, 'files');
+  });
+  $('#folderBtn').addEventListener('click', async function () {
+    if (!window.showDirectoryPicker) { $('#folderInput').click(); return; }
+    var d;
+    try { d = await window.showDirectoryPicker({ id: 'flowlens', mode: 'read' }); }
+    catch (err) { if (!err || err.name !== 'AbortError') $('#folderInput').click(); return; }
+    openHandles([d], 'dir');
+  });
   $('#fileInput').addEventListener('change', function (e) {
     var files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -1348,7 +1697,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   });
   $('#libPrev').addEventListener('click', function () { libStep(-1); });
   $('#libNext').addEventListener('click', function () { libStep(1); });
-  $('#libClose').addEventListener('click', closeLib);
+  $('#libClose').addEventListener('click', function () { var was = LIB && LIB.persisted; closeLib(); if (was) forget(); });
   $('#libSearch').addEventListener('input', filterLib);
   $('#libSearch').addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && e.target.value) { e.target.value = ''; filterLib(); e.stopPropagation(); }
@@ -1364,11 +1713,21 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     e.preventDefault();
     dragDepth = 0;
     $('#drop').hidden = true;
-    var dt = e.dataTransfer, entries = [], files = Array.from(dt.files || []);
-    Array.prototype.forEach.call(dt.items || [], function (it) {   /* entries can only be read while the drop is handled */
-      var en = it.kind === 'file' && it.webkitGetAsEntry ? it.webkitGetAsEntry() : null;
+    var dt = e.dataTransfer, entries = [], hps = [], files = Array.from(dt.files || []);
+    Array.prototype.forEach.call(dt.items || [], function (it) {   /* handles and entries can only be asked for while the drop is handled */
+      if (it.kind !== 'file') return;
+      if (it.getAsFileSystemHandle) hps.push(it.getAsFileSystemHandle().catch(function () { return null; }));
+      var en = it.webkitGetAsEntry ? it.webkitGetAsEntry() : null;
       if (en) entries.push(en);
     });
+    /* handles first: they read a dropped folder even on a page opened from disk, and stay readable (Live, Reopen) */
+    Promise.all(hps).then(function (hs) {
+      hs = hs.filter(Boolean);
+      if (hs.length) return openHandles(hs, hs.length === 1 && hs[0].kind === 'directory' ? 'dir' : 'files');
+      dropFallback(entries, files);
+    });
+  });
+  function dropFallback(entries, files) {
     if (entries.some(function (en) { return en.isDirectory; })) {
       fromEntries(entries).then(function (r) {
         /* Chrome will not let a page opened from disk look inside a dropped folder; the Folder button still works */
@@ -1378,7 +1737,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         } else openList(r.list, { title: r.title, folder: true });
       });
     } else if (files.length) openList(picked(files), {});
-  });
+  }
 
   SAMPLES.forEach(function (s, i) { $('#sampleSel').appendChild(h('option', { value: String(i), text: s.name })); });
   $('#sampleSel').addEventListener('change', function (e) {
@@ -1438,12 +1797,16 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   styleMenu.addEventListener('toggle', placeMenu);
   window.addEventListener('resize', placeMenu);
   $('.bar').addEventListener('scroll', placeMenu, { passive: true });
-  document.addEventListener('pointerdown', function (e) { if (styleMenu.open && !styleMenu.contains(e.target)) styleMenu.open = false; });
+  document.addEventListener('pointerdown', function (e) {
+    if (styleMenu.open && !styleMenu.contains(e.target)) styleMenu.open = false;
+    if (!$('#find').hidden && !e.target.closest('#find,#findBtn')) closeFind(false);
+  });
 
   $('#editorBtn').addEventListener('click', function () { setEditor(!S.editor); if (S.editor) srcEl.focus(); });
   $('#panelBtn').addEventListener('click', function () { S.pinned = !S.pinned; keep(); renderPanel(); });
   $('#panelClose').addEventListener('click', function () { S.pinned = false; keep(); if (SEL) select(null); else renderPanel(); });
   $('#allPaths').addEventListener('click', function () { choosePath(-1); });
+  $('#copyPaths').addEventListener('click', copyAll);
   ['before', 'after', 'both'].forEach(function (d) {
     $('#dir' + d.charAt(0).toUpperCase() + d.slice(1)).addEventListener('click', function () {
       S.dir = d;
@@ -1486,6 +1849,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && styleMenu.open) { styleMenu.open = false; styleMenu.firstElementChild.focus(); return; }
     var t = e.target, typing = t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.tagName === 'SELECT');
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'F') && !typing && CUR && CUR.G) { e.preventDefault(); openFind(); return; }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') {
       if (SEL) { select(null); e.preventDefault(); }
@@ -1494,6 +1858,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     else if (e.key === '+' || e.key === '=') zoomCenter(1.25);
     else if (e.key === '-' || e.key === '_') zoomCenter(1 / 1.25);
     else if (e.key === '0') actual();
+    else if (e.key === '/') { e.preventDefault(); openFind(); }
     else if (e.key === '[') libStep(-1);
     else if (e.key === ']') libStep(1);
   });
@@ -1504,6 +1869,11 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     showErr('Mermaid did not load (vendor/mermaid@11.15.0/mermaid.min.js is missing).');
     done();
     return;
+  }
+  if (window.indexedDB) {
+    idb('readonly', function (st) { return st.get('last'); }).then(function (v) {
+      if (v && v.handles && v.handles.length && !LAST) { LAST = v; showReopen(); }
+    }).catch(function () { /* no storage here: nothing to reopen */ });
   }
   var first = load('src', null);
   srcEl.value = typeof first === 'string' && first.trim() ? first : SAMPLES[0].src;

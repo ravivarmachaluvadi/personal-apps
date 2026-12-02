@@ -797,6 +797,217 @@ def upstream(s):
     s.clean()
 
 
+# ------------------------------------------------------------------ find a box
+def centre_offset(p, node):
+    """How far a box's centre is from the stage's centre, in screen pixels."""
+    return p.evaluate("""n=>{const g=[...document.querySelectorAll('#stage svg [data-fl-node]')].find(e=>e.dataset.flNode===n).getBoundingClientRect(),
+        st=document.getElementById('stage').getBoundingClientRect();
+        return [Math.round(g.left+g.width/2-(st.left+st.width/2)),Math.round(g.top+g.height/2-(st.top+st.height/2))];}""", node)
+
+
+def finding(s):
+    p = s.page
+    s.open()
+    draw(p, EXAMPLE)
+    check(p.locator('#find').is_hidden(), 'the find box starts closed')
+    p.locator('#stage').click(position={'x': 5, 'y': 5})
+    p.keyboard.press('/')
+    check(p.locator('#find').is_visible() and p.evaluate("()=>document.activeElement.id") == 'findInput', '/ opens it, ready to type')
+    p.locator('#findInput').fill('retry')
+    res = p.locator('#findList [role=option]').all_inner_texts()
+    check(len(res) == 1 and 'Retry again' in res[0], 'typing finds a box by its text (%s)' % res)
+    p.keyboard.press('Enter')
+    check(p.locator('#find').is_hidden(), 'Enter picks it and closes the box')
+    check(p.locator('#selTitle').inner_text() == 'Retry again' and 'Retry' in lit(p)['nodes'], 'the box is selected and traced')
+    off = centre_offset(p, 'Retry')
+    check(abs(off[0]) <= 30 and abs(off[1]) <= 30, 'and brought to the middle of the view (%s px off)' % off)
+
+    p.locator('#findBtn').click()
+    check(p.locator('#find').is_visible(), 'the magnifier in the zoom bar opens it too')
+    p.locator('#findInput').fill('5')
+    res = p.locator('#findList [role=option]').all_inner_texts()
+    check(any('Arrow 5' in r for r in res), 'a number finds that arrow (%s)' % res)
+    i = [k for k, r in enumerate(res) if 'Arrow 5' in r][0]
+    p.locator('#findList [role=option]').nth(i).click()
+    check(p.locator('#selTitle').inner_text().startswith('Arrow 5'), 'clicking it selects the arrow (%r)' % p.locator('#selTitle').inner_text())
+
+    p.keyboard.press('/')
+    p.locator('#findInput').fill('a')
+    opts = p.locator('#findList [role=option]')
+    check(opts.count() >= 2, 'a short query lists several boxes (%d)' % opts.count())
+    p.keyboard.press('ArrowDown')
+    check(opts.nth(1).get_attribute('aria-selected') == 'true', 'the down arrow moves to the next one')
+    second = opts.nth(1).inner_text()
+    p.keyboard.press('Enter')
+    check(p.locator('#selTitle').inner_text() in second, 'and Enter picks that one (%r in %r)' % (p.locator('#selTitle').inner_text(), second))
+    p.keyboard.press('/')
+    p.locator('#findInput').fill('zzz')
+    check(p.locator('#findNone').is_visible(), 'nothing found says so')
+    p.keyboard.press('Escape')
+    check(p.locator('#find').is_hidden() and p.evaluate("()=>document.activeElement.id") == 'stage', 'Esc closes it and goes back to the drawing')
+
+    draw(p, lattice())
+    s0 = view(p)[2]
+    p.locator('#stage').click(position={'x': 5, 'y': 5})
+    p.keyboard.press('/')
+    p.locator('#findInput').fill('n12_7')
+    p.keyboard.press('Enter')
+    check(view(p)[2] < s0 / 2, 'on a big diagram it zooms in to the box (view %d wide, was %d)' % (view(p)[2], s0))
+    off = centre_offset(p, 'n12_7')
+    check(abs(off[0]) <= 30 and abs(off[1]) <= 30, 'with the box in the middle (%s px off)' % off)
+    draw(p, 'sequenceDiagram\n  A->>B: hi')
+    check(p.locator('#findBtn').is_disabled(), 'there is nothing to find in other diagram types')
+    s.clean()
+
+
+# ------------------------------------------------------------------ copy a path as text
+def clip_after(p, loc):
+    """Click a copy button and read what reached the clipboard (it is written a moment after the click)."""
+    p.evaluate("()=>navigator.clipboard.writeText('')")
+    loc.click()
+    for _ in range(30):
+        text = p.evaluate('()=>navigator.clipboard.readText()')
+        if text:
+            return text.replace('\r\n', '\n')   # the Windows clipboard keeps line breaks as CRLF
+        p.wait_for_timeout(100)
+    return ''
+
+
+def copying(s):
+    s.ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=s.base.rstrip('/'))
+    p = s.page
+    s.open()
+    draw(p, EXAMPLE)
+    p.locator('#stage [data-fl-node="Check"]').click()
+    text = clip_after(p, p.locator('#pathList .fl-copy').first)
+    check(text == 'Valid? → [2: yes] → Save it → [4] → Done', 'a path copies as plain text (%r)' % text)
+    check('Copied' in (p.locator('#pathList .fl-copy').first.get_attribute('aria-label') or ''), 'and the button says it was copied')
+    text = clip_after(p, p.locator('#pathList .fl-copy').nth(1))
+    check(text == 'Valid? → [3: no] → Retry again → [5] → ↻ loops back to Valid?', 'a loop copies with its loop (%r)' % text)
+    lines = clip_after(p, p.locator('#copyPaths')).split('\n')
+    check(len(lines) == 3 and 'Valid?' in lines[0] and '2 paths' in lines[0], 'Copy all starts with what it is (%r)' % lines[:1])
+    check(lines[1:] == ['1. Valid? → [2: yes] → Save it → [4] → Done', '2. Valid? → [3: no] → Retry again → [5] → ↻ loops back to Valid?'],
+          'then one numbered line per path (%s)' % lines[1:])
+    p.locator('#dirBoth').click()
+    text = clip_after(p, p.locator('#copyPaths'))
+    check('Leads here' in text and 'Goes on from here' in text and text.count('\n') >= 6, 'Both copies both parts (%r)' % text[:120])
+    s.clean()
+
+
+# ------------------------------------------------------------------ live files and reopening
+# The pickers are Chrome's own dialogs, which a test cannot click. Instead a real file or folder is dropped through
+# Chrome's drag input, its handle (the same kind the pickers return) is kept back from the page, and the pickers are
+# replaced to return it. Everything after that, reading, watching and storing the handle, is the page's own code.
+PICK_STUB = """window.__stash=false;window.__pick=null;
+window.addEventListener('drop',e=>{if(!window.__stash)return;e.stopImmediatePropagation();e.preventDefault();window.__stash=false;
+  window.__pick=Promise.all([...e.dataTransfer.items].map(i=>i.getAsFileSystemHandle()));
+  const d=document.getElementById('drop');if(d)d.hidden=true;},true);
+window.showDirectoryPicker=async()=>(await window.__pick)[0];
+window.showOpenFilePicker=async()=>await window.__pick;"""
+
+
+def stash(p, path):
+    p.evaluate('()=>{window.__stash=true;window.__pick=null}')
+    real_drop(p, path)
+    p.wait_for_function('()=>!!window.__pick', timeout=10000)
+
+
+def pick(p, button, path):
+    stash(p, path)
+    n = renders(p)
+    p.locator(button).click()
+    p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+
+
+def rewrite(path, old, new):
+    text = open(path, encoding='utf-8').read()
+    assert old in text, (path, old)
+    open(path, 'w', encoding='utf-8').write(text.replace(old, new, 1))
+
+
+def live(s):
+    p = s.page
+    s.open()
+    root = make_folder()
+    guide, deep = os.path.join(root, 'guide.md'), os.path.join(root, 'sub', 'deep.mmd')
+    try:
+        pick(p, '#folderBtn', root)
+        check('3 diagrams' in p.locator('#libTitle').inner_text(), 'Folder (through the picker) lists the folder (%r)' % p.locator('#libTitle').inner_text())
+        check(p.locator('#live').is_visible() and p.locator('#live').get_attribute('data-state') == 'on', 'a diagram from a file is marked Live')
+        p.locator('#zoomIn').click()
+        zl = p.locator('#zoomLbl').inner_text()
+        p.locator('#stage [data-fl-node="B"]').click()
+        n = renders(p)
+        rewrite(guide, '  B --> C\n', '  B --> C\n  C --> D\n')
+        p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=10000)
+        check(len(badges(p)) == 3 and 'C --> D' in p.locator('#src').input_value(), 'saving the file redraws it by itself (%d arrows)' % len(badges(p)))
+        check(p.locator('#zoomLbl').inner_text() == zl, 'the zoom stays as it was (%s, was %s)' % (p.locator('#zoomLbl').inner_text(), zl))
+        check(p.locator('#selTitle').inner_text() == 'B' and 'D' in lit(p)['nodes'], 'the selection stays, and now reaches the new box')
+        check('updated' in (p.locator('#live').get_attribute('title') or ''), 'Live says when it last updated (%r)' % p.locator('#live').get_attribute('title'))
+
+        n = renders(p)
+        p.locator('#src').fill(p.locator('#src').input_value() + '\n  D --> E')
+        p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=10000)
+        rewrite(guide, '  C --> D\n', '  C --> D\n  D --> F\n')
+        p.wait_for_function("()=>document.getElementById('live').dataset.state==='held'", timeout=10000)
+        check('D --> E' in p.locator('#src').input_value() and 'D --> F' not in p.locator('#src').input_value(),
+              'a save on disk never overwrites edits made here')
+        n = renders(p)
+        p.locator('#live').click()
+        p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=10000)
+        src = p.locator('#src').input_value()
+        check('D --> F' in src and 'D --> E' not in src and p.locator('#live').get_attribute('data-state') == 'on',
+              'clicking Live takes the file as saved and goes live again')
+
+        rewrite(guide, '## Retry loop', '## Third flow\n\n```mermaid\nflowchart TD\n  T1 --> T2\n```\n\n## Retry loop')
+        p.wait_for_function("()=>document.querySelectorAll('#libList .ld').length===4", timeout=10000)
+        check(p.locator('#libList .ld').nth(1).inner_text().startswith('Third flow'), 'a diagram added to the file joins the list')
+        check(p.locator('#libList .ld').first.get_attribute('aria-current') == 'true', 'and the one shown stays the one shown')
+
+        n = renders(p)
+        p.locator('#libList .ld').nth(2).click()
+        p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=10000)
+        p.reload()
+        p.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
+        check(p.locator('#lib').is_hidden() and p.locator('#reopenBtn').is_visible() and 'lib' in p.locator('#reopenBtn').inner_text(),
+              'after a reload a Reopen button names the folder (%r)' % p.locator('#reopenBtn').inner_text())
+        n = renders(p)
+        p.locator('#reopenBtn').click()
+        p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=30000)
+        check(p.locator('#lib').is_visible() and '4 diagrams' in p.locator('#libTitle').inner_text(), 'one click lists the folder again, as it is now')
+        check(p.locator('#libList .ld').nth(2).get_attribute('aria-current') == 'true' and 'Retry loop' in p.locator('#libAt').inner_text(),
+              'at the diagram that was shown (%r)' % p.locator('#libAt').inner_text())
+        check(p.locator('#reopenBtn').is_hidden() and p.locator('#live').get_attribute('data-state') == 'on', 'live again, and the button goes')
+
+        p.locator('#libClose').click()
+        p.reload()
+        p.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
+        check(p.locator('#reopenBtn').is_hidden(), 'closing the list forgets it')
+
+        pick(p, '#openBtn', deep)
+        check(len(badges(p)) == 5 and p.locator('#lib').is_hidden() and p.locator('#live').get_attribute('data-state') == 'on',
+              'one file through Open draws, with no list, and is live')
+        n = renders(p)
+        with open(deep, 'a', encoding='utf-8') as f:
+            f.write('\n  Done --> Archive')
+        p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=10000)
+        check(len(badges(p)) == 6, 'and redraws when saved (%d arrows)' % len(badges(p)))
+        p.reload()
+        p.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
+        check('deep.mmd' in p.locator('#reopenBtn').inner_text(), 'Reopen names the file (%r)' % p.locator('#reopenBtn').inner_text())
+        n = renders(p)
+        p.locator('#reopenBtn').click()
+        p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=30000)
+        check(len(badges(p)) == 6 and p.locator('#live').get_attribute('data-state') == 'on', 'and reopens it, live')
+
+        os.remove(deep)
+        p.wait_for_function("()=>document.getElementById('live').dataset.state==='gone'", timeout=10000)
+        check(len(badges(p)) == 6, 'a file that goes away is reported, and the drawing stays')
+    finally:
+        shutil.rmtree(os.path.dirname(root), ignore_errors=True)
+    s.clean()
+
+
 # ------------------------------------------------------------------ a big diagram
 def big(s):
     p = s.page
@@ -865,11 +1076,27 @@ def from_disk(browser):
             s.page.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
             check('3 diagrams' in s.page.locator('#libTitle').inner_text(), 'the Folder button works from disk too (%r)' % s.page.locator('#libTitle').inner_text())
             s.page.locator('#libClose').click()
+            n = renders(s.page)
+            real_drop(s.page, root)
+            s.page.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=30000)
+            check('3 diagrams' in s.page.locator('#libTitle').inner_text() and s.page.locator('#live').get_attribute('data-state') == 'on',
+                  'dropping a folder works from disk too, read through its handle, and is live (%r)' % s.page.locator('#libTitle').inner_text())
+        finally:
+            shutil.rmtree(os.path.dirname(root), ignore_errors=True)
+        s.clean()
+    finally:
+        s.close()
+    # a browser without handles for dropped items falls back to folder entries, which Chrome refuses from disk
+    s = Session(browser, None, init='delete DataTransferItem.prototype.getAsFileSystemHandle;')
+    try:
+        s.open('file:///' + os.path.join(DOCS, PAGE).replace(os.sep, '/'))
+        root = make_folder()
+        try:
             real_drop(s.page, root)
             s.page.wait_for_function("()=>!document.getElementById('err').hidden", timeout=30000)
             err = s.page.locator('#err').inner_text()
             check('Folder button' in err and not s.page.locator('#lib').is_visible(),
-                  'from disk Chrome will not let a page read a dropped folder, and the page says to use Folder (%r)' % err)
+                  'without handles, a folder dropped from disk cannot be read, and the page says to use Folder (%r)' % err)
         finally:
             shutil.rmtree(os.path.dirname(root), ignore_errors=True)
         s.clean()
@@ -978,7 +1205,8 @@ def layouts(browser, base):
 def main():
     run_section('source', source)
     run_section('home row', home_row)
-    BLOCK = "Storage.prototype.getItem=function(){throw new Error('blocked')};Storage.prototype.setItem=function(){throw new Error('blocked')};"
+    BLOCK = ("Storage.prototype.getItem=function(){throw new Error('blocked')};Storage.prototype.setItem=function(){throw new Error('blocked')};"
+             "IDBFactory.prototype.open=function(){throw new Error('blocked')};")
     httpd, base = serve(DOCS)
     try:
         with sync_playwright() as pw:
@@ -986,6 +1214,7 @@ def main():
             for name, fn, kw in (('numbering', numbering, {}), ('tracing', tracing, {}), ('awkward syntax', hard, {}),
                                  ('styling', styling, {}), ('export', exporting, {}), ('input', inputs, {}),
                                  ('folder', folder, {}), ('tracing backwards', upstream, {}),
+                                 ('find', finding, {}), ('copy', copying, {}), ('live files', live, {'init': PICK_STUB}),
                                  ('big diagram', big, {}), ('reduced motion', motion, {'motion': 'reduce'}),
                                  ('storage blocked', no_storage, {'init': BLOCK}), ('strip', strip, {})):
                 s = Session(browser, base, **kw)
