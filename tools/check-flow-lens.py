@@ -12,7 +12,7 @@ opens the built file straight from disk (file://), the way it is used offline on
 
 Exit code 0 means every check passed; each failure is printed with the section it came from.
 """
-import functools, http.server, os, re, socket, sys, threading, time, urllib.parse
+import functools, http.server, os, re, shutil, socket, sys, tempfile, threading, time, urllib.parse
 import xml.etree.ElementTree as ET
 from playwright.sync_api import sync_playwright
 
@@ -66,6 +66,8 @@ Some text.
 flowchart TD
   A --> B
 ```
+
+## Second flow
 
 More text.
 
@@ -562,14 +564,16 @@ def inputs(s):
     n = renders(p)
     p.locator('#fileInput').set_input_files(files=[{'name': 'notes.md', 'mimeType': 'text/markdown', 'buffer': MD_TWO.encode()}])
     p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
-    check(p.locator('#mdPick').is_visible(), 'a .md with two diagrams shows the picker')
-    opts = p.locator('#mdPick option').all_inner_texts()
-    check(len(opts) == 2 and 'A --> B' in opts[0], 'with one entry per diagram (%s)' % opts)
+    check(p.locator('#lib').is_visible(), 'a .md with two diagrams lists them')
+    items = p.locator('#libList .ld').all_inner_texts()
+    check(len(items) == 2 and 'Notes' in items[0] and 'A --> B' in items[0], 'one entry per diagram, named after the heading above it (%s)' % items)
+    check(len(items) == 2 and 'Second flow' in items[1], 'the second has its own heading (%s)' % items[1:])
     check(len(badges(p)) == 1, 'the first diagram is drawn (%d arrows)' % len(badges(p)))
     n = renders(p)
-    p.locator('#mdPick').select_option(index=1)
+    p.locator('#libList .ld').nth(1).click()
     p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
     check(len(badges(p)) == 3, 'picking the second draws it (%d arrows)' % len(badges(p)))
+    check(p.locator('#libList .ld').nth(1).get_attribute('aria-current') == 'true', 'and marks it as the one shown')
 
     n = renders(p)
     p.locator('#fileInput').set_input_files(files=[{'name': 'plain.md', 'mimeType': 'text/markdown', 'buffer': b'# nothing here\n'}])
@@ -580,7 +584,7 @@ def inputs(s):
     n = renders(p)
     p.locator('#fileInput').set_input_files(files=[{'name': 'flow.mmd', 'mimeType': 'text/plain', 'buffer': EXAMPLE.encode()}])
     p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
-    check(len(badges(p)) == 5 and not p.locator('#mdPick').is_visible(), 'a .mmd file draws as is, without the picker')
+    check(len(badges(p)) == 5 and not p.locator('#lib').is_visible(), 'a .mmd file draws as is, without the list')
 
     draw(p, 'flowchart TD\n  A --> \n  B -->-- C')
     err = p.locator('#err').inner_text()
@@ -602,6 +606,170 @@ def inputs(s):
     check(p.locator('#note').is_hidden(), 'the note goes away for a flowchart')
     stray = p.evaluate("()=>[...document.body.children].filter(e=>/^d?mermaid/.test(e.id)).length")
     check(stray == 0, 'no leftovers from failed drawings in the page (%d)' % stray)
+    s.clean()
+
+
+# ------------------------------------------------------------------ a folder of documents
+def make_folder():
+    """A small docs folder: two files with diagrams, and places that must be skipped."""
+    root = os.path.join(tempfile.mkdtemp(), 'lib')
+    files = {
+        'guide.md': '# Guide\n\n## Request flow\n\n```mermaid\nflowchart TD\n  A --> B\n  B --> C\n```\n\n'
+                    '## Retry loop\n\nText.\n\n```mermaid\nflowchart LR\n  R1 --> R2\n  R2 --> R1\n```\n',
+        'sub/deep.mmd': EXAMPLE,
+        'sub/readme.md': '# Nothing to draw here\n',
+        'notes.txt': '```mermaid\nflowchart TD\n  T --> U\n```\n',
+        'node_modules/pkg/x.md': '```mermaid\nflowchart TD\n  N --> M\n```\n',
+        '.git/y.md': '```mermaid\nflowchart TD\n  G --> H\n```\n',
+    }
+    for rel, text in files.items():
+        path = os.path.join(root, *rel.split('/'))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, 'w', encoding='utf-8').write(text)
+    return root
+
+
+def real_drop(p, path):
+    """Drop a file or folder from disk the way a person does, through Chrome's own drag-and-drop input."""
+    cdp = p.context.new_cdp_session(p)
+    data = {'items': [], 'files': [path], 'dragOperationsMask': 1}
+    for t in ('dragEnter', 'dragOver', 'drop'):
+        cdp.send('Input.dispatchDragEvent', {'type': t, 'x': 800, 'y': 400, 'data': data})
+    cdp.detach()
+
+
+def shown_items(p):
+    return p.evaluate("()=>[...document.querySelectorAll('#libList .ld')].filter(e=>e.offsetParent!==null).map(e=>e.innerText)")
+
+
+def step(p, sel):
+    n = renders(p)
+    p.locator(sel).click()
+    p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+
+
+def folder(s):
+    p = s.page
+    s.open()
+    root = make_folder()
+    try:
+        n = renders(p)
+        p.locator('#folderInput').set_input_files(root)
+        p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+        check(p.locator('#lib').is_visible(), 'opening a folder lists its diagrams')
+        title = p.locator('#libTitle').inner_text()
+        check('lib' in title and '2 files' in title and '3 diagrams' in title, 'it counts 2 files and 3 diagrams (%r)' % title)
+        names = p.locator('#libList .lf-name').all_inner_texts()
+        check(names == ['guide.md', 'sub/deep.mmd'], 'files with diagrams only, by path inside the folder (%s)' % names)
+        items = shown_items(p)
+        check(len(items) == 3 and 'Request flow' in items[0] and 'Retry loop' in items[1] and 'deep.mmd' in items[2],
+              'each diagram is named after its heading, a .mmd after its file (%s)' % items)
+        check(len(badges(p)) == 2, 'the first diagram is drawn straight away (%d arrows)' % len(badges(p)))
+        check(p.locator('#libPrev').is_disabled(), 'there is nothing before the first')
+        step(p, '#libNext')
+        check(len(badges(p)) == 2 and p.locator('#libList .ld').nth(1).get_attribute('aria-current') == 'true', 'Next shows the Retry loop')
+        step(p, '#libNext')
+        check(len(badges(p)) == 5, 'and then the .mmd file (%d arrows)' % len(badges(p)))
+        check(p.locator('#libNext').is_disabled(), 'there is nothing after the last')
+        p.locator('#stage').click(position={'x': 5, 'y': 5})
+        n = renders(p)
+        p.keyboard.press('[')
+        p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+        check(p.locator('#libList .ld').nth(1).get_attribute('aria-current') == 'true', '[ steps back one')
+        p.locator('#libSearch').fill('loop')
+        check(len(shown_items(p)) == 1 and 'Retry loop' in shown_items(p)[0], 'the filter finds a diagram by its heading (%s)' % shown_items(p))
+        p.locator('#libSearch').fill('deep')
+        check(len(shown_items(p)) == 1 and 'deep.mmd' in shown_items(p)[0], 'and by its file name (%s)' % shown_items(p))
+        p.locator('#libSearch').fill('R2 -->')
+        check(len(shown_items(p)) == 1, 'and by its text (%s)' % shown_items(p))
+        p.locator('#libSearch').fill('')
+        check(len(shown_items(p)) == 3, 'clearing the filter shows all three')
+        p.locator('#libClose').click()
+        check(not p.locator('#lib').is_visible(), 'the list can be closed')
+
+        n = renders(p)
+        real_drop(p, root)
+        p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+        title = p.locator('#libTitle').inner_text()
+        check(p.locator('#lib').is_visible() and '2 files' in title and '3 diagrams' in title,
+              'dropping the folder itself on the page lists the same 3 diagrams (%r)' % title)
+    finally:
+        shutil.rmtree(os.path.dirname(root), ignore_errors=True)
+
+    # several files dropped at once make a list too; one file just draws
+    DROP = """([files])=>{const dt=new DataTransfer();files.forEach(f=>dt.items.add(new File([f[1]],f[0])));
+        const st=document.getElementById('stage');
+        st.dispatchEvent(new DragEvent('dragenter',{dataTransfer:dt,bubbles:true,cancelable:true}));
+        const shown=!document.getElementById('drop').hidden;
+        st.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));
+        return shown;}"""
+    n = renders(p)
+    shown = p.evaluate(DROP, [[['one.md', MD_TWO], ['two.mmd', EXAMPLE]]])
+    p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+    check(shown, 'dragging files over the page shows where to drop them')
+    check(p.locator('#drop').is_hidden(), 'and the hint goes once they land')
+    check(p.locator('#lib').is_visible() and len(shown_items(p)) == 3, 'two dropped files list their 3 diagrams (%s)' % shown_items(p))
+    n = renders(p)
+    p.evaluate(DROP, [[['solo.mmd', EXAMPLE]]])
+    p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+    check(len(badges(p)) == 5 and not p.locator('#lib').is_visible(), 'one dropped .mmd just draws')
+    s.clean()
+
+
+# ------------------------------------------------------------------ tracing backwards
+def colour(p, edge_id):
+    return p.evaluate("""id=>getComputedStyle([...document.querySelectorAll('#stage svg path.flowchart-link')].find(e=>e.dataset.flEdge===id)).stroke""", edge_id)
+
+
+def upstream(s):
+    p = s.page
+    s.open()
+    draw(p, EXAMPLE)
+    p.locator('#stage [data-fl-node="Retry"]').click()
+    check(p.locator('#dirAfter').get_attribute('aria-pressed') == 'true', 'After is the default')
+    p.locator('#dirBefore').click()
+    L = lit(p)
+    check(L['nodes'] == ['Check', 'Retry', 'Start'], 'Before lights what leads into Retry: Start and Check (%s)' % L['nodes'])
+    check(nums_of(p, L['edges']) == [1, 3, 5], 'over arrows 1, 3 and 5 (%s)' % nums_of(p, L['edges']))
+    ups = p.evaluate("()=>new Set([...document.querySelectorAll('#stage svg path.flowchart-link.fl-up')].map(e=>e.dataset.flEdge)).size")
+    check(ups == 3, 'all three are drawn as the way in (%d)' % ups)
+    check(colour(p, 'L_Start_Check_0') == 'rgb(42, 120, 214)', 'the way in is blue (%s)' % colour(p, 'L_Start_Check_0'))
+    stats = p.locator('#selStats').inner_text()
+    check('3 boxes' in stats and '3 arrows' in stats and '1 start box' in stats and '2 paths' in stats,
+          'the counts read 3 boxes, 3 arrows, 1 start box, 2 paths (%r)' % stats)
+    check('into' in p.locator('#selKind').inner_text().lower(), 'the panel says it is showing the way into the box (%r)' % p.locator('#selKind').inner_text())
+    paths = p.locator('#pathList .fl-path').all_inner_texts()
+    check(len(paths) == 2, 'two ways into Retry (%s)' % paths)
+    fwd = [t for t in paths if 'Start' in t]
+    check(fwd and fwd[0].find('Start') < fwd[0].find('Valid?') < fwd[0].rfind('Retry again'),
+          'a path reads forwards, from Start to Retry (%s)' % fwd)
+    check(any('↻' in t and 'Start' not in t for t in paths), 'the other comes round the loop (%s)' % paths)
+    i = [n for n, t in enumerate(paths) if 'Start' in t][0]
+    p.locator('#pathList .fl-path').nth(i).click()
+    check(nums_of(p, lit(p)['edges']) == [1, 3], 'picking it lights arrows 1 and 3 only (%s)' % nums_of(p, lit(p)['edges']))
+
+    p.locator('#stage .fl-badge[data-fl-edge="L_Start_Check_0"]').click()
+    L = lit(p)
+    check(L['nodes'] == ['Check', 'Start'] and nums_of(p, L['edges']) == [1], 'Before on arrow 1: just Start and the arrow (%s)' % L)
+    p.locator('#stage [data-fl-node="Start"]').click()
+    check('nothing leads' in p.locator('#pathList').inner_text(), 'a start box says nothing leads into it (%r)' % p.locator('#pathList').inner_text()[:80])
+
+    p.locator('#dirBoth').click()
+    p.locator('#stage [data-fl-node="Check"]').click()
+    L = lit(p)
+    check(L['nodes'] == ['Check', 'Done', 'Retry', 'Save', 'Start'], 'Both lights the way in and the way on (%s)' % L['nodes'])
+    up = p.evaluate("""()=>[...document.querySelectorAll('#stage svg path.flowchart-link')].filter(e=>e.classList.contains('fl-up')).map(e=>e.dataset.flEdge)""")
+    check('L_Start_Check_0' in up and 'L_Check_Save_0' not in up, 'arrow 1 is drawn as the way in, arrow 2 as the way on (%s)' % up)
+    heads = p.locator('#pathList .ph').all_inner_texts()
+    check(heads == ['Leads here', 'Goes on from here'], 'the path list has both parts (%s)' % heads)
+    check(p.locator('#pathList .fl-path').count() == 4, 'two paths each way (%d)' % p.locator('#pathList .fl-path').count())
+
+    p.reload()
+    p.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
+    p.locator('#stage [data-fl-node="Check"]').click()
+    check(p.locator('#dirBoth').get_attribute('aria-pressed') == 'true', 'the choice survives a reload')
+    p.keyboard.press('Escape')
+    check(lit(p)['nodes'] == [], 'Esc clears it')
     s.clean()
 
 
@@ -666,6 +834,20 @@ def from_disk(browser):
         check(len(badges(s.page)) > 0, 'opened straight from disk, with no internet, it draws the sample (%d arrows)' % len(badges(s.page)))
         s.page.locator('#stage [data-fl-node]').first.click()
         check(s.page.locator('#panel').is_visible(), 'and tracing works there')
+        root = make_folder()
+        try:
+            n = renders(s.page)
+            s.page.locator('#folderInput').set_input_files(root)
+            s.page.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=60000)
+            check('3 diagrams' in s.page.locator('#libTitle').inner_text(), 'the Folder button works from disk too (%r)' % s.page.locator('#libTitle').inner_text())
+            s.page.locator('#libClose').click()
+            real_drop(s.page, root)
+            s.page.wait_for_function("()=>!document.getElementById('err').hidden", timeout=30000)
+            err = s.page.locator('#err').inner_text()
+            check('Folder button' in err and not s.page.locator('#lib').is_visible(),
+                  'from disk Chrome will not let a page read a dropped folder, and the page says to use Folder (%r)' % err)
+        finally:
+            shutil.rmtree(os.path.dirname(root), ignore_errors=True)
         s.clean()
     finally:
         s.close()
@@ -711,6 +893,7 @@ def main():
             browser = pw.chromium.launch(channel='chrome', headless=not HEADED)
             for name, fn, kw in (('numbering', numbering, {}), ('tracing', tracing, {}), ('awkward syntax', hard, {}),
                                  ('styling', styling, {}), ('export', exporting, {}), ('input', inputs, {}),
+                                 ('folder', folder, {}), ('tracing backwards', upstream, {}),
                                  ('big diagram', big, {}), ('reduced motion', motion, {'motion': 'reduce'}),
                                  ('storage blocked', no_storage, {'init': BLOCK}), ('strip', strip, {})):
                 s = Session(browser, base, **kw)

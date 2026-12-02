@@ -198,13 +198,14 @@ Phrases and guilt pairs are the `GROUPS` and `PAIRS` arrays at the top of the pa
 
 ## Flow Lens: Mermaid flowcharts you can trace
 
-`docs/flow-lens.html`, built from `site/flow-lens.html`, is linked from Home's Career list. Paste Mermaid text (or open
-a `.md`, `.mmd` or `.txt` file, or drop one on the page) and it draws the diagram fitted to the screen, then:
+`docs/flow-lens.html`, built from `site/flow-lens.html`, is linked from Home's Career list. Paste Mermaid text, open
+files or a whole folder, or drop them on the page, and it draws the diagram fitted to the screen, then:
 
 | What | How it works |
 |---|---|
 | Numbers on every arrow | Walk order: breadth-first from the start boxes (no arrow in), each box's arrows in the order written. Loops with no start box continue from the first box written. |
-| Click a box or an arrow | Lights everything reachable after it, down to every end box, and fades the rest. The side panel lists each separate path; a path stops at an end box or where it meets a box it already passed ("loops back to X"). Click a path to show only it. At most 500 paths are listed. |
+| Click a box or an arrow | **After** (the default) lights everything reachable after it, down to every end box, and fades the rest. **Before** lights, in blue, everything that leads into it, back to the start boxes. **Both** shows the two at once; an arrow on both sides (a loop through the pick) is drawn as the way on. The side panel lists each separate path, in reading order; a path stops at an end or start box, or where it meets a box it already passed ("loops back to X", "round a loop from X"). Click a path to show only it. At most 500 paths are listed each way. The choice of way is kept. |
+| A folder, several files, or a `.md` with several diagrams | Opens a list beside the text: one entry per ```` ```mermaid ```` block, named after the heading above it (a `.mmd` is named after its file), grouped by file path. The first is drawn at once; ‹ › or the `[` `]` keys step through, and the filter matches heading, file name or diagram text. A folder is searched for `.md`, `.markdown`, `.mmd` and `.mermaid` files, skipping `node_modules` and folders starting with a dot; files over 2 MB are skipped. Edits stay with their diagram while the list is open; the list itself is not kept after a reload. |
 | Fit, zoom, full screen | Fit after every drawing (and again, above the zoom bar, if a box would sit under it). Wheel zooms, drag pans, double-click fits. Keys: F fit, + and − zoom, 0 actual size, Esc clears. |
 | Style pop-up | Mermaid theme (Auto follows the page), curved/straight/stepped arrows, classic or hand-drawn look, and switches for the numbers, role colours (start green, decision amber, end red; a box with its own `style` or `classDef` keeps it) and the moving dashes on a traced flow (off under reduced motion). |
 | SVG and PNG | The whole drawing as shown (numbers, colours, highlight), PNG at twice the size. |
@@ -220,8 +221,14 @@ It stores no Drive file: the last diagram and the settings stay in this browser 
 vendored in `docs/vendor` (see its README.txt), so the page loads nothing from a CDN and works offline, opened straight
 from disk: on the laptop, `docs/flow-lens.html` in this clone (the Desktop shortcut "Flow Lens" opens it).
 
+Dropping a folder works on the website. On a copy opened from disk, Chrome refuses to let the page look inside a
+dropped folder (`readEntries` fails with an EncodingError), so the page says to use the Folder button, which works in
+both places. Chrome's folder picker asks "Upload N files to this site?": that is its standard wording, and the files
+are only read in the browser.
+
 To check it: `python -I tools/check-flow-lens.py` (about 3 minutes, headless Chrome, every outside request blocked;
-one section opens the file from disk). `FLOW_SHOTS=<folder>` saves a screenshot of each layout.
+one section opens the file from disk, and real drops go through Chrome's own drag input over CDP).
+`FLOW_SHOTS=<folder>` saves a screenshot of each layout.
 
 ## Light and dark
 
