@@ -239,6 +239,26 @@ def source():
     check(scripts == sorted(['app-nav.js', MERMAID]), 'only local scripts load: the strip and the vendored Mermaid (%s)' % scripts)
     for api in ('innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write'):
         check(api not in src, 'no markup-string API in the page (%s)' % api)
+    logo_matches(src, 'the page')
+
+
+def svg_shape(svg):
+    """A logo's drawing with the attributes that differ between the header and the tab icon taken out."""
+    svg = re.sub(r'\s(xmlns|id|class|aria-hidden|aria-label|role|focusable)="[^"]*"', '', svg)
+    return re.sub(r'\s+', ' ', svg).replace('> <', '><').strip()
+
+
+def logo_matches(src, where):
+    """The tab icon is the Flow Lens logo, written into the page, and the same drawing as the logo in the header."""
+    icon = re.search(r'<link rel="icon" href="data:image/svg\+xml,([^"]+)">', src)
+    head = re.search(r'<div class="brand">(<svg[\s\S]*?</svg>)', src)
+    check(icon is not None, '%s: the tab icon is an SVG written into the page, not the site\'s icon file' % where)
+    check(head is not None and 'id="flLogo"' in head.group(1), '%s: the header shows the Flow Lens logo' % where)
+    if icon and head:
+        tab = urllib.parse.unquote(icon.group(1))
+        check('xmlns="http://www.w3.org/2000/svg"' in tab, '%s: the tab icon is a standalone SVG' % where)
+        check(svg_shape(tab) == svg_shape(head.group(1)), '%s: the tab icon and the header logo are the same drawing' % where)
+    check('icons/icon-192.png' not in src, '%s: the Personal Apps icon is not used' % where)
 
 
 def home_row():
@@ -878,7 +898,7 @@ def standalone(browser):
         check(not trace, 'nothing of Personal Apps in it: no strip, no Drive code, no site link or icon (%s)' % trace[:3])
         links = re.findall(r'<(?:script|link|img|iframe)\b[^>]*\b(?:src|href)="(?!data:)[^"]*"', page)
         check(not links, 'it loads no script, stylesheet, font or icon from outside itself (%s)' % links[:3])
-        check('rel="icon" href="data:image/svg+xml,' in page, 'its icon is written into it')
+        logo_matches(page, 'the standalone file')
         check('data-rcv-mounted="true"' in page, 'it still opts out of the code-view extension')
 
         url = pathlib.Path(out).as_uri()
@@ -932,6 +952,9 @@ def layouts(browser, base):
                 draw(p, EXAMPLE)
                 over = p.evaluate('()=>document.documentElement.scrollWidth-window.innerWidth')
                 check(over <= 0, 'no sideways scroll at %d px, %s (%d px over)' % (w, scheme, over))
+                lg = p.locator('#flLogo').bounding_box()
+                check(lg and lg['width'] >= 24 and lg['height'] >= 24 and lg['y'] >= 0,
+                      'the logo shows in the header at %d px, %s (%s)' % (w, scheme, lg and int(lg['width'])))
                 st = p.locator('#stage').bounding_box()
                 check(st['height'] > 250 and st['width'] > 250, 'the stage has room at %d px, %s (%dx%d)' % (w, scheme, st['width'], st['height']))
                 if w >= 1280:

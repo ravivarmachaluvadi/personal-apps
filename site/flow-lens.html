@@ -10,7 +10,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#E9ECF1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14171C" media="(prefers-color-scheme: dark)">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2215%22 fill=%22#E0562B%22/%3E%3Cpath d=%22M40 40l12.5 12.5%22 stroke=%22#FFFFFF%22 stroke-width=%228.5%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%2218.5%22 fill=%22#FFFFFF%22/%3E%3Cpath d=%22M28 24.5L21.5 33%22 stroke=%22#1C2129%22 stroke-width=%223.2%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M28 24.5L34.5 33%22 stroke=%22#E0562B%22 stroke-width=%223.2%22 stroke-linecap=%22round%22/%3E%3Crect x=%2223%22 y=%2216.5%22 width=%2210%22 height=%228%22 rx=%222.2%22 fill=%22#1C2129%22/%3E%3Ccircle cx=%2221%22 cy=%2235.5%22 r=%224%22 fill=%22#1C2129%22/%3E%3Ccircle cx=%2235%22 cy=%2235.5%22 r=%224%22 fill=%22#E0562B%22/%3E%3C/svg%3E">
 <script>/* the light/dark choice for this page on this device, applied before first paint */try{var pageTheme=JSON.parse(localStorage.getItem('flowlens.theme'));if(pageTheme==='light'||pageTheme==='dark')document.documentElement.setAttribute('data-theme',pageTheme);}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -29,7 +29,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 /* top bar */
 .bar{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:8px;margin-right:4px;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:19px;letter-spacing:-.02em;white-space:nowrap}
-.brand svg{width:24px;height:24px;flex:none}
+.brand svg{width:28px;height:28px;flex:none;border-radius:7px}
 .btn,.sel{height:32px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:13px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
 .sel{padding:0 6px}
 .btn:hover,.sel:hover{border-color:var(--accent)}
@@ -168,7 +168,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 <body>
 <div id="app">
   <header class="bar">
-    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="8" height="6" rx="2" fill="#1E9E5A"/><path d="M14 9l4 4-4 4-4-4z" fill="#D18A00"/><circle cx="18" cy="20" r="2.6" fill="#D14343"/><path d="M6 8v5h4M14 17l3 1.5" stroke="#E0562B" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>Flow Lens</div>
+    <div class="brand"><svg id="flLogo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#E0562B"/><path d="M40 40l12.5 12.5" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round"/><circle cx="28" cy="28" r="18.5" fill="#FFFFFF"/><path d="M28 24.5L21.5 33" stroke="#1C2129" stroke-width="3.2" stroke-linecap="round"/><path d="M28 24.5L34.5 33" stroke="#E0562B" stroke-width="3.2" stroke-linecap="round"/><rect x="23" y="16.5" width="10" height="8" rx="2.2" fill="#1C2129"/><circle cx="21" cy="35.5" r="4" fill="#1C2129"/><circle cx="35" cy="35.5" r="4" fill="#E0562B"/></svg>Flow Lens</div>
     <button class="btn" id="editorBtn" type="button" aria-pressed="true" aria-controls="editor" title="Show or hide the Mermaid text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Text</button>
     <select class="sel" id="sampleSel" aria-label="Load a sample diagram"><option value="">Samples…</option></select>
     <button class="btn" id="openBtn" type="button" aria-label="Open a file" title="Open .md, .mmd or .txt files (or drop them on the page)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="2" fill="none"/></svg><span class="lbl">Open</span></button>
