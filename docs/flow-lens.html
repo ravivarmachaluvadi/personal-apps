@@ -478,11 +478,15 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   function mdark() { return /dark/.test(mtheme()); }
   function accent() { return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#E0562B'; }
   function upColour() { return getComputedStyle(document.documentElement).getPropertyValue('--up').trim() || '#2A78D6'; }
-  function mcfg() {
+  function mcfg(flow) {
     /* HTML labels, as the Live Editor draws them: a long name stays whole and the box grows (SVG text would break it
-       mid-word). Chrome still exports them to PNG (checked). `curve` only matters to Dagre; ELK routes its own arrows */
-    return { startOnLoad: false, securityLevel: 'strict', theme: mtheme(), look: S.look, layout: S.layout, handDrawnSeed: 7, htmlLabels: true,
+       mid-word). Chrome still exports them to PNG (checked). `curve` only matters to Dagre; ELK routes its own arrows.
+       The layout is a flowchart choice: set for every diagram it breaks mindmaps ("reading 'pe'"), so other types get
+       their own */
+    var c = { startOnLoad: false, securityLevel: 'strict', theme: mtheme(), look: S.look, handDrawnSeed: 7, htmlLabels: true,
       flowchart: { htmlLabels: true, curve: S.curve, useMaxWidth: false } };
+    if (flow) c.layout = S.layout;
+    return c;
   }
   var ROLE = {
     light: { start: ['#DCF5E7', '#1E9E5A'], decision: ['#FFF1D6', '#D18A00'], end: ['#FCE1E1', '#D14343'] },
@@ -773,10 +777,11 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       return;
     }
     try {
-      mermaid.initialize(mcfg());
+      mermaid.initialize(mcfg(false));
       var diag = await mermaid.mermaidAPI.getDiagramFromText(src);
       if (my !== SEQ) return;
       var flow = /^flowchart/.test(diag.type || '');
+      if (flow) mermaid.initialize(mcfg(true));
       var G = flow ? buildGraph(diag.db, src) : null, whole = G, part = null, drawn = src, lost = '';
       FL.focusSource = null;
       if (G && FOCUS) {
@@ -858,7 +863,11 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       done();
     } catch (err) {
       if (holder) holder.remove();
-      if (my === SEQ) { showErr(errText(err)); done(); }
+      if (my === SEQ) {
+        /* ZenUML is Mermaid's, but a separate add-on (its own package), which this page does not carry */
+        showErr(/^\s*(?:%%.*\n\s*)*zenuml\b/.test(src) ? 'ZenUML diagrams need Mermaid\'s separate ZenUML add-on, which Flow Lens does not include. Every other Mermaid diagram type draws here.' : errText(err));
+        done();
+      }
     }
   }
 

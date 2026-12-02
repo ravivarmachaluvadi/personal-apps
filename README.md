@@ -226,7 +226,12 @@ path carries `data-id` = the edge id; a self-loop is one such path under ELK and
 `<box>-cyclic-special-1/mid/2` under Dagre. Labels are HTML (`htmlLabels: true`), as in the Live Editor; Chrome still
 draws them into the PNG export without tainting the canvas (checked on Mermaid 12.4.1 in Dec 2026). Mermaid 12 writes
 an inline `stroke-dasharray` on every arrow under the neo look, so the traced-flow dashes are `!important`. Other diagram
-types (sequence, class and so on) are drawn as they are, without numbers or tracing.
+types are drawn as they are, without numbers or tracing: the first official example of each of the 34 types in
+Mermaid 12.4.1's docs (class, sequence, ER, state, mindmap, architecture, block, C4, Cynefin, event modeling, Gantt, git,
+Ishikawa, kanban, packet, pie, quadrant, radar, the four railroad kinds, requirement, Sankey, swimlane, timeline,
+tree view, treemap, use case, journey, Venn, Wardley, XY) drew offline in Dec 2026. ZenUML is the exception: it is a
+separate add-on package, not included, and the page says so. The ELK/Dagre choice is given to flowcharts only; given
+to every type, it broke mindmaps.
 
 How a part is drawn on its own: Flow Lens writes new Mermaid text from what Mermaid's parser read (`getVertices`,
 `getEdges`, `getSubGraphs`, `getClasses`, and `getData()` for which group each box sits in). Classic shapes go back in

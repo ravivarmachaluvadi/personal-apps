@@ -1241,6 +1241,57 @@ def big(s):
     s.clean()
 
 
+# ------------------------------------------------------------------ other diagram types
+OTHER_TYPES = [
+    ('mindmap', "mindmap\n  root((Plan))\n    Goals\n      Ship it\n    Risks\n      Time"),
+    ('class', "classDiagram\n  class Order {\n    +id: int\n    +total()\n  }\n  Order --> Item"),
+    ('sequence', "sequenceDiagram\n  A->>B: ask\n  B-->>A: answer"),
+    ('er', "erDiagram\n  ORDER ||--o{ ITEM : has"),
+    ('state', "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy\n  Busy --> [*]"),
+    ('gantt', "gantt\n  dateFormat YYYY-MM-DD\n  section Build\n  Write :a1, 2026-01-01, 3d\n  Test :after a1, 2d"),
+    ('pie', 'pie\n  "Done" : 3\n  "Left" : 1'),
+    ('journey', "journey\n  title A day\n  section Morning\n    Wake up: 3: Me"),
+    ('timeline', "timeline\n  title Plan\n  2025 : Start\n  2026 : Ship"),
+    ('git', "gitGraph\n  commit\n  branch dev\n  commit\n  checkout main\n  merge dev"),
+    ('quadrant', "quadrantChart\n  x-axis Low effort --> High effort\n  y-axis Low value --> High value\n  Item A: [0.3, 0.6]"),
+    ('xy', "xychart-beta\n  x-axis [a, b, c]\n  bar [1, 3, 2]"),
+    ('sankey', "sankey-beta\nA,B,10\nA,C,5"),
+    ('kanban', "kanban\n  todo[To do]\n    t1[Write tests]\n  done[Done]\n    t2[Ship]"),
+    ('block', "block-beta\n  columns 3\n  a b c"),
+    ('packet', 'packet-beta\n  0-15: "Source port"\n  16-31: "Target port"'),
+    ('requirement', "requirementDiagram\n  requirement r1 {\n    id: 1\n    text: the text\n    risk: high\n    verifymethod: test\n  }"),
+    ('c4', 'C4Context\n  Person(user, "User")\n  System(app, "App")\n  Rel(user, app, "Uses")'),
+    ('architecture', "architecture-beta\n  group api(cloud)[API]\n  service db(database)[Database] in api\n  service server(server)[Server] in api\n  db:L -- R:server"),
+]
+
+
+def other_types(s):
+    """Flow Lens numbers only flowcharts, but every type Mermaid knows must still draw. The layout choice (ELK or Dagre)
+    is a flowchart setting: given to every type it broke mindmaps."""
+    p = s.page
+    s.open()
+    for name, src in OTHER_TYPES:
+        draw(p, src)
+        err = p.locator('#err').inner_text() if p.locator('#err').is_visible() else ''
+        area = p.evaluate("()=>{const v=document.querySelector('#stage > svg');if(!v)return 0;const b=v.getBBox();return Math.round(b.width*b.height)}")
+        check(not err and area > 0, '%s draws (%s)' % (name, err.splitlines()[0][:90] if err else 'area %d' % area))
+    draw(p, "zenuml\n  title Demo\n  Alice->John: Hello")
+    check('separate ZenUML add-on' in p.locator('#err').inner_text(), 'ZenUML says it needs an add-on, not that it is no diagram (%r)' % p.locator('#err').inner_text())
+    draw(p, EXAMPLE)
+    check(mconf(p)['layout'] == 'elk' and len(badges(p)) == 5, 'and a flowchart after them is still laid out by ELK (%s)' % mconf(p))
+    style_menu(p)
+    p.locator('#layoutSel').select_option('dagre')
+    p.keyboard.press('Escape')
+    draw(p, OTHER_TYPES[0][1])
+    check(p.locator('#err').is_hidden(), 'with Dagre picked, a mindmap still draws')
+    draw(p, EXAMPLE)
+    check(mconf(p)['layout'] == 'dagre', 'and a flowchart uses Dagre (%s)' % mconf(p))
+    style_menu(p)
+    p.locator('#layoutSel').select_option('elk')
+    p.keyboard.press('Escape')
+    s.clean()
+
+
 # ------------------------------------------------------------------ show only part, walk a path, big drawings
 def drawn_boxes(p):
     """The ids of the boxes in the drawing (not the group frames)."""
@@ -1750,6 +1801,7 @@ def main():
                                  ('find', finding, {}), ('copy', copying, {}), ('live files', live, {'init': PICK_STUB}),
                                  ('live editor look', live_look, {}), ('live editor look, dark', live_look_dark, {'scheme': 'dark'}),
                                  ('panes', panes, {}),
+                                 ('other diagram types', other_types, {}),
                                  ('show only part', focusing, {}), ('walk a path', walking, {}), ('big drawings', readable, {}),
                                  ('big diagram', big, {}), ('reduced motion', motion, {'motion': 'reduce'}),
                                  ('storage blocked', no_storage, {'init': BLOCK}), ('strip', strip, {})):
