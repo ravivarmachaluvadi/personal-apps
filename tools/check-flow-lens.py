@@ -226,6 +226,8 @@ def source():
     check(src.count('<script src="app-nav.js"></script>') == 1, 'the strip is loaded exactly once')
     check(re.search(r'<body[^>]*>\n<script src="app-nav\.js"></script>', src), 'the strip loads right after <body>')
     check('drive-sync.js' not in src, 'the page has nothing to sync, so it loads no Drive code')
+    check('<html lang="en" data-rcv-mounted="true">' in src,
+          'the page opts out of the laptop\'s Raw Code Highlight extension, which would show it from disk as text')
     check(os.path.isfile(os.path.join(DOCS, *MERMAID.split('/'))), 'the vendored Mermaid is in docs/%s' % MERMAID)
     scripts = sorted(re.findall(r'<script src="([^"]+)"', src))
     check(scripts == sorted(['app-nav.js', MERMAID]), 'only local scripts load: the strip and the vendored Mermaid (%s)' % scripts)
