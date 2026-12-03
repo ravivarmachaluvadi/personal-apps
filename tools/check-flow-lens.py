@@ -6,7 +6,8 @@
   python -I tools/check-flow-lens.py --only=standalone      # one section (repeat --only for more)
 
 The page draws Mermaid flowcharts with the vendored Mermaid (docs/vendor), numbers every arrow in walk order, and
-lights up everything downstream of a clicked box or arrow, with the separate paths listed. It signs in to nothing and
+lights up everything downstream of a clicked box or arrow, with the separate paths listed (or upstream, both ways, or
+just the clicked thing), and Ctrl+click picks arrows one at a time. It signs in to nothing and
 stores only its own settings and the last diagram. Every request that leaves the local server is aborted, and any
 host other than Google Fonts is reported as a failure, so a pass also proves it works with no internet. One section
 opens the built file straight from disk (file://), the way it is used offline on the laptop.
@@ -861,6 +862,167 @@ def upstream(s):
     check(p.locator('#dirBoth').get_attribute('aria-pressed') == 'true', 'the choice survives a reload')
     p.keyboard.press('Escape')
     check(lit(p)['nodes'] == [], 'Esc clears it')
+    s.clean()
+
+
+# ------------------------------------------------------------------ one arrow at a time
+def up_edges(p):
+    return sorted(p.evaluate("""()=>[...new Set([...document.querySelectorAll('#stage svg path.flowchart-link.fl-up')].map(e=>e.dataset.flEdge))]"""))
+
+
+def ringed(p):
+    """The arrows whose number badge is ringed (the picked or selected ones)."""
+    return sorted(p.evaluate("""()=>[...document.querySelectorAll('#stage svg .fl-badge.fl-sel')].map(e=>e.dataset.flEdge)"""))
+
+
+def mod_click(p, xy, key='Control'):
+    p.keyboard.down(key)
+    p.mouse.click(xy[0], xy[1])
+    p.keyboard.up(key)
+
+
+def badge_xy(p, edge_id):
+    b = p.locator('#stage .fl-badge[data-fl-edge="%s"]' % edge_id).bounding_box()
+    return (b['x'] + b['width'] / 2, b['y'] + b['height'] / 2)
+
+
+def just_this(s):
+    """Just this: a click lights only what was clicked: an arrow and its two boxes, or a box and its own arrows."""
+    s.ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=s.base.rstrip('/'))
+    p = s.page
+    s.open()
+    draw(p, EXAMPLE)
+    x, y = edge_point(p, 'L_Check_Retry_0', 0.55)
+    p.mouse.click(x, y)
+    check(nums_of(p, lit(p)['edges']) == [2, 3, 4, 5], 'After still lights everything after arrow 3 (%s)' % nums_of(p, lit(p)['edges']))
+    check(p.locator('#dirJust').is_visible() and p.locator('#dirJust').inner_text().strip() == 'Just this',
+          'the panel offers a fourth choice, Just this')
+    p.locator('#dirJust').click()
+    L = lit(p)
+    check(L['edges'] == ['L_Check_Retry_0'] and L['nodes'] == ['Check', 'Retry'] and L['dim'],
+          'Just this lights arrow 3 and its two boxes only (%s)' % L)
+    check(p.locator('#dirJust').get_attribute('aria-pressed') == 'true' and p.locator('#dirAfter').get_attribute('aria-pressed') == 'false',
+          'and shows as the choice')
+    check('just this arrow' in p.locator('#selKind').inner_text().lower(), 'the panel says it is just this arrow (%r)' % p.locator('#selKind').inner_text())
+    rows = p.locator('#pathList .fl-path').all_inner_texts()
+    check(len(rows) == 1 and 'Arrow 3' in rows[0] and 'Retry again' in rows[0], 'one row, the arrow itself (%s)' % rows)
+    stats = p.locator('#selStats').inner_text()
+    check('2 boxes' in stats and '1 arrow' in stats and 'path' not in stats, 'the counts read 2 boxes, 1 arrow (%r)' % stats)
+    check(ringed(p) == ['L_Check_Retry_0'], 'its number is ringed (%s)' % ringed(p))
+
+    p.locator('#stage .fl-badge[data-fl-edge="L_Save_Done_0"]').click()
+    L = lit(p)
+    check(L['edges'] == ['L_Save_Done_0'] and L['nodes'] == ['Done', 'Save'], 'the choice stays: badge 4 lights just arrow 4 (%s)' % L)
+
+    node_click(p, 'Check')
+    L = lit(p)
+    check(L['nodes'] == ['Check', 'Retry', 'Save', 'Start'], 'on a box: the box and the boxes one arrow away (%s)' % L['nodes'])
+    check(nums_of(p, L['edges']) == [1, 2, 3, 5], 'over its own arrows 1, 2, 3 and 5, nothing further (%s)' % nums_of(p, L['edges']))
+    check(nums_of(p, up_edges(p)) == [1, 5], 'the arrows in (1 and 5) are blue, as in Before (%s)' % nums_of(p, up_edges(p)))
+    check(p.locator('#pathList .ph').all_inner_texts() == ['Leads here', 'Goes on from here'], 'the rows are split into in and out (%s)' % p.locator('#pathList .ph').all_inner_texts())
+    check(p.locator('#pathList .fl-path').count() == 4, 'one row per arrow (%d)' % p.locator('#pathList .fl-path').count())
+    stats = p.locator('#selStats').inner_text()
+    check('2 arrows in' in stats and '2 arrows out' in stats, 'the counts say how many go in and out (%r)' % stats)
+    check(p.locator('#lgBefore').is_visible() and p.locator('#lgAfter').is_visible(), 'the legend explains both colours')
+    lines = clip_after(p, p.locator('#copyPaths')).split('\n')
+    check(lines[0] == 'Arrows in and out of box "Valid?"', 'Copy all says what it is (%r)' % lines[:1])
+    check('Leads here:' in lines and 'Goes on from here:' in lines and '1. Start → [1] → Valid?' in lines,
+          'and lists the arrows in, then out (%s)' % lines)
+
+    node_click(p, 'Start')
+    check('nothing leads' in p.locator('#pathList').inner_text() and lit(p)['edges'] == ['L_Start_Check_0'],
+          'a start box says nothing leads into it, and lights its one arrow (%s)' % lit(p)['edges'])
+
+    # show only that part
+    p.locator('#stage .fl-badge[data-fl-edge="L_Check_Retry_0"]').click()
+    check('2 boxes' in p.locator('#focusBtn').inner_text(), 'it offers to show only those 2 boxes (%r)' % p.locator('#focusBtn').inner_text())
+    click_and_redraw(p, '#focusBtn')
+    check(drawn_boxes(p) == ['Check', 'Retry'] and badge_nums(p) == {'L_Check_Retry_0': 3}, 'Show only draws the one arrow, still number 3 (%s)' % badge_nums(p))
+    check('arrow 3' in p.locator('#focusText').inner_text().lower(), 'the bar names it (%r)' % p.locator('#focusText').inner_text())
+    click_and_redraw(p, '#focusAll')
+
+    p.reload()
+    p.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
+    node_click(p, 'Save')
+    check(p.locator('#dirJust').get_attribute('aria-pressed') == 'true' and nums_of(p, lit(p)['edges']) == [2, 4],
+          'the choice survives a reload (%s)' % nums_of(p, lit(p)['edges']))
+    p.locator('#dirAfter').click()
+    check(nums_of(p, lit(p)['edges']) == [4], 'After goes back to everything after (%s)' % nums_of(p, lit(p)['edges']))
+    s.clean()
+
+
+def picking(s):
+    """Ctrl+click (or Shift+click) picks arrows one at a time; only the picked ones are lit, listed and copied."""
+    s.ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=s.base.rstrip('/'))
+    p = s.page
+    s.open()
+    draw(p, EXAMPLE)
+    mod_click(p, badge_xy(p, 'L_Start_Check_0'))
+    L = lit(p)
+    check(L['edges'] == ['L_Start_Check_0'] and L['nodes'] == ['Check', 'Start'] and L['dim'], 'Ctrl+click on badge 1 picks just arrow 1 (%s)' % L)
+    check(p.locator('#selKind').inner_text().lower() == 'picked arrows', 'the panel says these are picked arrows (%r)' % p.locator('#selKind').inner_text())
+    check(p.locator('#dirSeg').is_hidden(), 'picked arrows have no direction, so Before/After/Both/Just this are hidden')
+    mod_click(p, edge_point(p, 'L_Save_Done_0', 0.5))
+    check(nums_of(p, lit(p)['edges']) == [1, 4] and lit(p)['nodes'] == ['Check', 'Done', 'Save', 'Start'],
+          'Ctrl+click on the line of arrow 4 adds it, and nothing after it (%s)' % lit(p))
+    check(ringed(p) == ['L_Save_Done_0', 'L_Start_Check_0'], 'both picked numbers are ringed (%s)' % ringed(p))
+    mod_click(p, edge_point(p, 'L_Check_Retry_0', 0.55))
+    rows = p.locator('#pathList .fl-path').all_inner_texts()
+    check([r.split('\n')[0] for r in rows] == ['Arrow 1', 'Arrow 4', 'Arrow 3'], 'the list keeps the order they were picked in (%s)' % rows)
+    check(p.locator('#selTitle').inner_text() == 'Arrows 1, 4, 3', 'the title names them (%r)' % p.locator('#selTitle').inner_text())
+    check('Ctrl+click' in p.locator('#selSub').inner_text(), 'and says how to add or drop one (%r)' % p.locator('#selSub').inner_text())
+    stats = p.locator('#selStats').inner_text()
+    check('5 boxes' in stats and '3 arrows' in stats, 'the counts read 5 boxes, 3 arrows (%r)' % stats)
+    check(p.locator('#pathList .fl-walk').count() == 0 and p.locator('#pathList .fl-drop').count() == 3,
+          'each row has a drop button instead of walk (%d)' % p.locator('#pathList .fl-drop').count())
+    p.locator('#panelHide').click()
+    check(p.locator('#railCount').inner_text() == '3', 'the folded pane\'s strip counts the picked arrows (%r)' % p.locator('#railCount').inner_text())
+    p.locator('#panelRail').click()
+
+    mod_click(p, badge_xy(p, 'L_Save_Done_0'))
+    check(nums_of(p, lit(p)['edges']) == [1, 3], 'Ctrl+click on a picked arrow drops it (%s)' % nums_of(p, lit(p)['edges']))
+    nb = p.locator('#stage [data-fl-node="Save"]').bounding_box()
+    mod_click(p, (nb['x'] + nb['width'] / 2, nb['y'] + nb['height'] / 2))
+    box = p.locator('#stage').bounding_box()
+    mod_click(p, (box['x'] + 8, box['y'] + box['height'] - 8))
+    check(nums_of(p, lit(p)['edges']) == [1, 3], 'Ctrl+click on a box or on empty space changes nothing (%s)' % nums_of(p, lit(p)['edges']))
+    p.locator('#stage').focus()
+    p.keyboard.press('ArrowRight')
+    check(p.locator('#walkBar').is_hidden(), 'there is no walk through picked arrows')
+
+    lines = clip_after(p, p.locator('#copyPaths')).split('\n')
+    check(lines == ['2 picked arrows', '1. Start → [1] → Valid?', '2. Valid? → [3: no] → Retry again'],
+          'Copy all lists the picked arrows, in order (%s)' % lines)
+    p.locator('#pathList .fl-path').nth(1).click()
+    check(nums_of(p, lit(p)['edges']) == [3], 'a row shows that arrow alone (%s)' % nums_of(p, lit(p)['edges']))
+    p.locator('#allPaths').click()
+    p.locator('#pathList .fl-drop').first.click()
+    check(nums_of(p, lit(p)['edges']) == [3] and p.locator('#selTitle').inner_text().startswith('Arrow 3'),
+          'the drop button takes arrow 1 out (%s, %r)' % (nums_of(p, lit(p)['edges']), p.locator('#selTitle').inner_text()))
+
+    # a plain click starts afresh; Ctrl+click after it adds to that arrow
+    p.locator('#stage .fl-badge[data-fl-edge="L_Check_Save_0"]').click()
+    check(nums_of(p, lit(p)['edges']) == [2, 4] and p.locator('#dirSeg').is_visible(), 'a plain click traces as before (%s)' % nums_of(p, lit(p)['edges']))
+    mod_click(p, badge_xy(p, 'L_Retry_Check_0'), 'Shift')
+    check(nums_of(p, lit(p)['edges']) == [2, 5], 'Shift+click adds to the clicked arrow: arrows 2 and 5 (%s)' % nums_of(p, lit(p)['edges']))
+    draw(p, EXAMPLE.replace('Save[Save it]', 'Save[Keep it]'))
+    check(nums_of(p, lit(p)['edges']) == [2, 5], 'an edit keeps what is picked (%s)' % nums_of(p, lit(p)['edges']))
+    check('2 boxes' not in p.locator('#focusBtn').inner_text() and '3 boxes' in p.locator('#focusBtn').inner_text(),
+          'Show only offers the picked arrows\' boxes (%r)' % p.locator('#focusBtn').inner_text())
+    click_and_redraw(p, '#focusBtn')
+    check(drawn_boxes(p) == ['Check', 'Retry', 'Save'] and sorted(badge_nums(p).values()) == [2, 5],
+          'Show only draws the picked arrows, numbers kept (%s)' % badge_nums(p))
+    check('2 picked arrows' in p.locator('#focusText').inner_text(), 'the bar says so (%r)' % p.locator('#focusText').inner_text())
+    click_and_redraw(p, '#focusAll')
+    check(nums_of(p, lit(p)['edges']) == [2, 5], 'Show everything keeps them picked (%s)' % nums_of(p, lit(p)['edges']))
+    p.keyboard.press('Escape')
+    check(not lit(p)['dim'] and lit(p)['edges'] == [], 'Esc clears the picked arrows')
+
+    # from the list of arrows, with nothing traced
+    p.locator('#panelBtn').click()
+    p.locator('#arrowList button').nth(2).click(modifiers=['Control'])
+    check(nums_of(p, lit(p)['edges']) == [3] and p.locator('#selKind').inner_text().lower() == 'picked arrows',
+          'Ctrl+click in the panel\'s arrow list picks too (%s)' % nums_of(p, lit(p)['edges']))
     s.clean()
 
 
@@ -1798,6 +1960,7 @@ def main():
             for name, fn, kw in (('numbering', numbering, {}), ('tracing', tracing, {}), ('awkward syntax', hard, {}),
                                  ('styling', styling, {}), ('export', exporting, {}), ('input', inputs, {}),
                                  ('folder', folder, {}), ('tracing backwards', upstream, {}),
+                                 ('just this', just_this, {}), ('picking arrows', picking, {}),
                                  ('find', finding, {}), ('copy', copying, {}), ('live files', live, {'init': PICK_STUB}),
                                  ('live editor look', live_look, {}), ('live editor look, dark', live_look_dark, {'scheme': 'dark'}),
                                  ('panes', panes, {}),

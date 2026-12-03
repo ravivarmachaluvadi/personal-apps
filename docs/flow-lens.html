@@ -107,6 +107,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 #viewer{flex:1;min-width:0;display:flex;position:relative;background:var(--stage)}
 #stage{flex:1;min-width:0;position:relative;overflow:hidden;touch-action:none;cursor:grab;outline-offset:-3px;background-color:var(--stage);background-image:radial-gradient(var(--dot) 1.1px,transparent 1.3px);background-size:22px 22px}
 #stage.panning{cursor:grabbing}
+#stage{-webkit-user-select:none;user-select:none}   /* Shift+click picks an arrow: it must not select label text */
+#find{-webkit-user-select:text;user-select:text}
 #stage>svg{position:absolute;inset:0;display:block;width:100%;height:100%}
 .fl-staging{position:absolute;inset:0;visibility:hidden;pointer-events:none;overflow:hidden}
 #empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted);pointer-events:none}
@@ -171,10 +173,10 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 .paths,.arrows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
 .paths>li:not(.ph){display:flex;gap:4px;align-items:stretch}
 .paths .fl-path{flex:1;min-width:0}
-.fl-copy,.fl-walk{flex:none;width:30px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--muted);cursor:pointer;display:grid;place-items:center}
-.fl-copy:hover:not(:disabled),.fl-walk:hover:not(:disabled){border-color:var(--accent);color:var(--text)}
+.fl-copy,.fl-walk,.fl-drop{flex:none;width:30px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.fl-copy:hover:not(:disabled),.fl-walk:hover:not(:disabled),.fl-drop:hover{border-color:var(--accent);color:var(--text)}
 .fl-walk:disabled{opacity:.35;cursor:default}
-.fl-copy svg,.fl-walk svg{width:15px;height:15px}
+.fl-copy svg,.fl-walk svg,.fl-drop svg{width:15px;height:15px}
 .fl-copy.done,#copyPaths.done{border-color:var(--start);color:var(--start)}
 .pbtns{display:flex;gap:6px}
 #focusBtn{width:100%;justify-content:center;margin:0 0 10px}
@@ -194,10 +196,11 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 .hint{margin:0 0 12px;font-size:13px;color:var(--muted)}
 /* Before / After / Both: which way to trace from the picked box or arrow */
 .seg{display:flex;gap:2px;margin:0 0 10px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
-.seg button{flex:1;height:28px;border:0;border-radius:7px;background:transparent;font-size:13px;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.seg button{flex:1 1 auto;height:28px;padding:0 6px;border:0;border-radius:7px;background:transparent;font-size:13px;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 .seg button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--accent)}
 #dirBefore::before{background:var(--up)}
 #dirBoth::before{background:linear-gradient(90deg,var(--up) 50%,var(--accent) 50%)}
+#dirJust::before{background:transparent;border:2px solid var(--accent)}
 .seg button:hover{color:var(--text)}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .ph{margin:10px 0 0;font-size:12px;font-weight:600;color:var(--muted)}
@@ -303,7 +306,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     <button class="rail" id="edRail" type="button" hidden aria-controls="editor" aria-label="Show the text pane" title="Show the text pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6-6 6M12 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Text</span></button>
 
     <section id="viewer" aria-label="Diagram">
-      <div id="stage" tabindex="0" aria-label="Diagram. Click a box or an arrow to trace where it leads. Drag to pan, wheel to zoom, F to fit.">
+      <div id="stage" tabindex="0" aria-label="Diagram. Click a box or an arrow to trace where it leads. Ctrl+click arrows to pick them one at a time. Drag to pan, wheel to zoom, F to fit.">
         <div id="empty"><div><b>Paste a Mermaid flowchart</b>in the text on the left, open a file or a folder, or pick a sample.</div></div>
         <div id="note" hidden></div>
         <div id="stageTop">
@@ -344,6 +347,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
             <button type="button" id="dirBefore" aria-pressed="false" title="What leads into it">Before</button>
             <button type="button" id="dirAfter" aria-pressed="true" title="Where it goes">After</button>
             <button type="button" id="dirBoth" aria-pressed="false" title="What leads into it and where it goes">Both</button>
+            <button type="button" id="dirJust" aria-pressed="false" title="Only what you clicked: an arrow and its two boxes, or a box and its own arrows">Just this</button>
           </div>
           <p class="stats" id="selStats"></p>
           <div id="selBox">
@@ -353,7 +357,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
             <p id="pathMore" hidden></p>
           </div>
           <div id="overBox">
-            <p class="hint">Click a box or an arrow to trace it and list each path. Before, After and Both, at the top of this panel, choose which way. Press / to find a box.</p>
+            <p class="hint">Click a box or an arrow to trace it and list each path. Before, After, Both and Just this, at the top of this panel, choose how far. Ctrl+click arrows to pick them one at a time. Press / to find a box.</p>
             <div class="prow"><b>Arrows in walk order</b></div>
             <ol class="arrows" id="arrowList"></ol>
           </div>
@@ -848,7 +852,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       } else {
         statusEl.textContent = CUR.type + ' diagram';
       }
-      if (SEL && G && ((SEL.kind === 'node' && G.nodes.has(SEL.id)) || (SEL.kind === 'edge' && G.byId.has(SEL.id)))) {
+      if (SEL && G && SEL.kind === 'pick') SEL.ids = SEL.ids.filter(function (id) { return G.byId.has(id); });   /* picked arrows still there */
+      if (SEL && G && ((SEL.kind === 'node' && G.nodes.has(SEL.id)) || (SEL.kind === 'edge' && G.byId.has(SEL.id)) || (SEL.kind === 'pick' && SEL.ids.length))) {
         var path = SEL.path;
         TR = trace(G, SEL);
         SEL.path = path < TR.paths.length ? path : -1;
@@ -958,10 +963,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   }
 
   /* After: everything the pick leads to. Before: everything that leads to it, drawn blue. Both: the two together;
-     an arrow that is on both sides (a loop through the pick) counts as the way on. */
+     an arrow that is on both sides (a loop through the pick) counts as the way on. Just this: only the pick itself.
+     Arrows picked one at a time (Ctrl+click) have no direction: just those arrows */
   function trace(G, sel, way) {
-    var t0 = performance.now(), want = way || S.dir, dir = want === 'before' || want === 'both' ? want : 'after';
+    if (sel.kind === 'pick') return pickTrace(G, sel.ids);
+    var t0 = performance.now(), want = way || S.dir, dir = ['before', 'both', 'just'].indexOf(want) >= 0 ? want : 'after';
     var first = sel.kind === 'edge' ? G.byId.get(sel.id) : null, fwd = dir !== 'before', bwd = dir !== 'after';
+    if (dir === 'just') return around(G, sel, first);
     var nodes = new Set(), on = new Set(), up = new Set(), ends = 0, starts = 0, list = [], more = false, nBack = 0;
     if (first) { nodes.add(first.from); nodes.add(first.to); (fwd ? on : up).add(first.id); }
     if (bwd) {
@@ -987,7 +995,49 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     var edges = new Set(on), upOnly = new Set();
     up.forEach(function (id) { if (!on.has(id)) { upOnly.add(id); edges.add(id); } });
     FL.lastTraceMs = Math.round(performance.now() - t0);
-    return { dir: dir, nodes: nodes, edges: edges, up: upOnly, paths: list, nBack: nBack, more: more, ends: ends, starts: starts, first: first };
+    return { dir: dir, nodes: nodes, edges: edges, up: upOnly, paths: list, nBack: nBack, more: more, ends: ends, starts: starts, first: first,
+      split: dir === 'both' };
+  }
+  /* Just this. An arrow: the arrow and its two boxes. A box: its own arrows, one step each way (the ways in blue),
+     listed in and out, each arrow a row of its own; a self-loop counts as a way out, as in Both */
+  function around(G, sel, first) {
+    var nodes = new Set(), edges = new Set(), up = new Set(), list = [], nBack = 0;
+    function row(e, back) { return { edges: [e], loop: !back && e.from === e.to ? e.to : null, back: back, start: e.from }; }
+    if (first) {
+      nodes.add(first.from); nodes.add(first.to); edges.add(first.id);
+      list.push(row(first, false));
+    } else {
+      var n = G.nodes.get(sel.id);
+      nodes.add(n.id);
+      n.inn.forEach(function (e) {
+        if (e.from === n.id) return;
+        nodes.add(e.from); edges.add(e.id); up.add(e.id);
+        list.push(row(e, true));
+      });
+      if (!list.length) list.push({ edges: [], loop: null, back: true, start: n.id });   /* says "nothing leads into it" */
+      nBack = list.length;
+      n.out.forEach(function (e) { nodes.add(e.to); edges.add(e.id); list.push(row(e, false)); });
+      if (!n.out.length) list.push({ edges: [], loop: null, start: n.id });
+    }
+    return { dir: 'just', nodes: nodes, edges: edges, up: up, paths: list, nBack: nBack, more: false, ends: 0, starts: 0, first: first,
+      split: !first };
+  }
+  /* arrows picked one at a time: each a row, in the order they were picked */
+  function pickTrace(G, ids) {
+    var nodes = new Set(), edges = new Set(), list = [];
+    ids.forEach(function (id) {
+      var e = G.byId.get(id);
+      if (!e) return;
+      nodes.add(e.from); nodes.add(e.to); edges.add(id);
+      list.push({ edges: [e], loop: e.from === e.to ? e.to : null, start: e.from });
+    });
+    return { dir: 'pick', nodes: nodes, edges: edges, up: new Set(), paths: list, nBack: 0, more: false, ends: 0, starts: 0, first: null, split: false };
+  }
+  /* in Just this and among picked arrows every row is one arrow, so it is named after the arrow, not "path k" */
+  function oneByOne() { return TR && (TR.dir === 'just' || TR.dir === 'pick'); }
+  function rowName(i) {
+    var p = TR.paths[i];
+    return oneByOne() ? (p.edges.length ? 'arrow ' + p.edges[0].num : nodeName(p.start)) : 'path ' + pathNo(i);
   }
 
   /* ---------------------------------------------------------------- only part of the drawing */
@@ -1013,6 +1063,10 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         if (!G.nodes.has(f.start) || !f.path.every(function (id) { return G.byId.has(id); })) return null;
         set = { nodes: new Set([f.start]), edges: new Set(f.path) };
         f.path.forEach(function (id) { set.nodes.add(G.byId.get(id).to); });
+      } else if (f.kind === 'pick') {   /* the picked arrows still in the text; none left, and the part has gone */
+        var T0 = pickTrace(G, f.ids);
+        if (!T0.edges.size) return null;
+        set = { nodes: T0.nodes, edges: T0.edges };
       } else {
         if (!(f.kind === 'node' ? G.nodes.has(f.id) : G.byId.has(f.id))) return null;
         var T = trace(G, { kind: f.kind, id: f.id }, f.dir);
@@ -1104,14 +1158,18 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   }
   function focusOn() {
     if (!SEL || !TR || !CUR || !CUR.G) return;
-    var name = SEL.kind === 'node' ? nodeName(SEL.id) : 'arrow ' + TR.first.num, way = { after: 'from ', before: 'into ', both: 'through ' }[TR.dir];
-    var f = { kind: SEL.kind, id: SEL.id, dir: TR.dir, path: null, start: null };
+    var name = SEL.kind === 'node' ? nodeName(SEL.id) : SEL.kind === 'edge' ? 'arrow ' + TR.first.num : '';
+    var way = { after: 'from ', before: 'into ', both: 'through ', just: '', pick: '' }[TR.dir];
+    var f = { kind: SEL.kind, id: SEL.id, ids: SEL.ids ? SEL.ids.slice() : null, dir: TR.dir, path: null, start: null };
+    function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
     if (SEL.path >= 0) {
       var p = TR.paths[SEL.path];
       f.path = p.edges.map(function (e) { return e.id; });
       f.start = p.start;
-      f.desc = 'Path ' + pathNo(SEL.path) + ' ' + way + name;
-    } else f.desc = way.charAt(0).toUpperCase() + way.slice(1) + name;
+      f.desc = oneByOne() ? cap(rowName(SEL.path)) : 'Path ' + pathNo(SEL.path) + ' ' + way + name;
+    } else if (SEL.kind === 'pick') f.desc = plural(SEL.ids.length, 'picked arrow', 'picked arrows');
+    else if (TR.dir === 'just') f.desc = SEL.kind === 'node' ? 'Around ' + name : cap(name);
+    else f.desc = cap(way) + name;
     FOCUS = (FOCUS || []).concat([f]);
     SEL.path = -1; WALK = null; HOVER = -1;
     draw(srcEl.value);
@@ -1139,7 +1197,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       nodes = new Set([p.start]);
       p.edges.forEach(function (e) { nodes.add(e.to); });
       nE = p.edges.length;
-      b.textContent = 'Show only path ' + pathNo(SEL.path);
+      b.textContent = 'Show only ' + rowName(SEL.path);
     } else { nodes = TR.nodes; nE = TR.edges.size; }
     var n = 0;
     nodes.forEach(function (id) { var x = G.nodes.get(id); if (x && !x.group) n++; });
@@ -1201,6 +1259,11 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   function walkIcon() {
     var g = sv('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
     g.appendChild(sv('path', { d: 'M8 5.5v13l10-6.5z', stroke: 'currentColor', 'stroke-width': 2, fill: 'none', 'stroke-linejoin': 'round' }));
+    return g;
+  }
+  function dropIcon() {
+    var g = sv('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    g.appendChild(sv('path', { d: 'M7 7l10 10M17 7L7 17', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
     return g;
   }
 
@@ -1366,6 +1429,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     } else if (SEL.kind === 'node') {
       var n = G.nodes.get(SEL.id);
       if (n && n.el) n.el.classList.add('fl-sel');
+    } else if (SEL.kind === 'pick') {   /* every picked arrow that is lit has its number ringed */
+      SEL.ids.forEach(function (id) { var x = G.byId.get(id); if (x && x.badge && set.edges.has(id)) x.badge.classList.add('fl-sel'); });
     } else {
       var e = G.byId.get(SEL.id);
       if (e && e.badge) e.badge.classList.add('fl-sel');
@@ -1374,13 +1439,22 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 
   function select(sel) {
     if (!CUR || !CUR.G) return;
-    SEL = sel ? { kind: sel.kind, id: sel.id, path: -1 } : null;
+    SEL = sel ? { kind: sel.kind, id: sel.id, ids: sel.ids ? sel.ids.slice() : null, path: -1 } : null;
     HOVER = -1;
     WALK = null;
     walkBar();
     TR = SEL ? trace(CUR.G, SEL) : null;
     renderPanel();
     light();
+  }
+  /* Ctrl+click on an arrow: add it to the picked arrows, or drop it if it is already picked. An arrow selected by a
+     plain click is the first pick; picking from a box starts afresh */
+  function togglePick(id) {
+    if (!CUR || !CUR.G || !CUR.G.byId.has(id)) return;
+    var ids = !SEL ? [] : SEL.kind === 'pick' ? SEL.ids.slice() : SEL.kind === 'edge' ? [SEL.id] : [];
+    var at = ids.indexOf(id);
+    if (at >= 0) ids.splice(at, 1); else ids.push(id);
+    select(ids.length ? { kind: 'pick', ids: ids } : null);
   }
   function choosePath(i) {
     if (!SEL) return;
@@ -1409,29 +1483,36 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       seq.appendChild(document.createTextNode(' '));
     });
     if (!p.edges.length) seq.appendChild(h('span', { 'class': 'lp', text: p.back ? ' (a start box: nothing leads into it)' : ' (an end box: nothing comes after it)' }));
-    var k = i < TR.nBack ? i + 1 : i - TR.nBack + 1;
+    var k = i < TR.nBack ? i + 1 : i - TR.nBack + 1, one = oneByOne();
+    var pn = one ? (p.edges.length ? 'Arrow ' + p.edges[0].num : 'No arrow') : 'Path ' + k + ' · ' + plural(p.edges.length, 'step', 'steps');
     var b = h('button', { 'class': 'fl-path' + (p.back ? ' up' : ''), type: 'button', 'data-i': String(i), 'aria-pressed': String(SEL.path === i) },
-      [h('span', { 'class': 'pn', text: 'Path ' + k + ' · ' + plural(p.edges.length, 'step', 'steps') }), seq]);
+      [h('span', { 'class': 'pn', text: pn }), seq]);
     b.addEventListener('click', function () { choosePath(SEL.path === i ? -1 : i); });
     b.addEventListener('mouseenter', function () { HOVER = i; light(); });
     b.addEventListener('mouseleave', function () { HOVER = -1; light(); });
     b.addEventListener('focus', function () { HOVER = i; light(); });
     b.addEventListener('blur', function () { HOVER = -1; light(); });
-    var w = h('button', { 'class': 'fl-walk', type: 'button', 'aria-label': 'Walk path ' + k + ' one step at a time', title: 'Walk this path one step at a time (→ and ←, Esc stops)' }, [walkIcon()]);
-    if (!p.edges.length) w.disabled = true;
-    w.addEventListener('click', function () { walkStart(i); });
-    var c = h('button', { 'class': 'fl-copy', type: 'button', 'aria-label': 'Copy path ' + k + ' as text', title: 'Copy this path as text' }, [copyIcon()]);
+    var w;
+    if (TR.dir === 'pick') {   /* a picked arrow has nothing to walk; this button drops it instead */
+      w = h('button', { 'class': 'fl-drop', type: 'button', 'aria-label': 'Drop arrow ' + p.edges[0].num + ' from the picked ones', title: 'Drop this arrow (or Ctrl+click it in the drawing)' }, [dropIcon()]);
+      w.addEventListener('click', function () { togglePick(p.edges[0].id); });
+    } else {
+      w = h('button', { 'class': 'fl-walk', type: 'button', 'aria-label': 'Walk ' + rowName(i) + ' one step at a time', title: 'Walk this path one step at a time (→ and ←, Esc stops)' }, [walkIcon()]);
+      if (!p.edges.length) w.disabled = true;
+      w.addEventListener('click', function () { walkStart(i); });
+    }
+    var c = h('button', { 'class': 'fl-copy', type: 'button', 'aria-label': 'Copy ' + rowName(i) + ' as text', title: one ? 'Copy this arrow as text' : 'Copy this path as text' }, [copyIcon()]);
     c.addEventListener('click', function () { copyText(pathText(p), c); });
     return h('li', {}, [b, w, c]);
   }
 
   /* the right-hand strip: there whenever the pane is not, with the number of paths of what is traced */
   function railMark(G, open) {
-    var r = $('#panelRail'), c = $('#railCount'), n = SEL && TR ? TR.paths.length : 0;
+    var r = $('#panelRail'), c = $('#railCount'), one = oneByOne(), n = SEL && TR ? (one ? TR.edges.size : TR.paths.length) : 0;
     r.hidden = !G || open;
     c.hidden = !SEL;
     c.textContent = SEL ? n + (TR && TR.more ? '+' : '') : '';
-    r.title = SEL ? 'Show the side pane: ' + plural(n, 'path', 'paths') : 'Show the side pane';
+    r.title = SEL ? 'Show the side pane: ' + (one ? plural(n, 'arrow', 'arrows') : plural(n, 'path', 'paths')) : 'Show the side pane';
     r.setAttribute('aria-label', r.title);
   }
   /* folded (panelOff) means it stays shut, even when you trace something, until you open it again */
@@ -1443,18 +1524,25 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     panel.hidden = !open;
     railMark(G, open);
     $('#legend').querySelectorAll('.k-role').forEach(function (e) { e.hidden = !S.roles; });
-    $('#lgBefore').hidden = S.dir === 'after';
-    $('#lgAfter').hidden = S.dir === 'before';
-    $('#dirSeg').hidden = !SEL;
-    ['before', 'after', 'both'].forEach(function (d) { $('#dir' + d.charAt(0).toUpperCase() + d.slice(1)).setAttribute('aria-pressed', String(S.dir === d)); });
+    /* the legend names the colours in use: those of what is traced, else those of the way chosen */
+    $('#lgBefore').hidden = SEL && TR ? !TR.up.size && TR.dir !== 'before' : S.dir === 'after';
+    $('#lgAfter').hidden = SEL && TR ? TR.edges.size <= TR.up.size && TR.dir !== 'after' : S.dir === 'before';
+    $('#dirSeg').hidden = !SEL || SEL.kind === 'pick';
+    ['before', 'after', 'both', 'just'].forEach(function (d) { $('#dir' + d.charAt(0).toUpperCase() + d.slice(1)).setAttribute('aria-pressed', String(S.dir === d)); });
     if (open) {
       var sub = $('#selSub'), list = $('#pathList');
       list.textContent = '';
       $('#selBox').hidden = !SEL;
       $('#overBox').hidden = !!SEL;
       if (SEL) {
-        var way = { after: 'From', before: 'Into', both: 'Through' }[TR.dir];
-        if (SEL.kind === 'node') {
+        var way = { after: 'From', before: 'Into', both: 'Through', just: 'Just this' }[TR.dir];
+        if (SEL.kind === 'pick') {
+          var nums = TR.paths.map(function (p) { return p.edges[0].num; }), e1 = TR.paths[0].edges[0];
+          $('#selKind').textContent = 'Picked arrows';
+          $('#selTitle').textContent = nums.length === 1 ? 'Arrow ' + nums[0] + ' · ' + nodeName(e1.from) + ' → ' + nodeName(e1.to) : 'Arrows ' + nums.join(', ');
+          sub.hidden = false;
+          sub.textContent = 'Ctrl+click more arrows to add them, or a picked one to drop it.';
+        } else if (SEL.kind === 'node') {
           var n = G.nodes.get(SEL.id);
           $('#selKind').textContent = way + (n.group ? ' group' : ' box');
           $('#selTitle').textContent = n.label;
@@ -1468,17 +1556,23 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
           sub.textContent = e.label ? '“' + e.label + '”' : '';
         }
         var bits = [plural(TR.nodes.size, 'box', 'boxes'), plural(TR.edges.size, 'arrow', 'arrows')];
-        if (TR.dir !== 'after') bits.push(plural(TR.starts, 'start box', 'start boxes'));
-        if (TR.dir !== 'before') bits.push(plural(TR.ends, 'end box', 'end boxes'));
-        bits.push(TR.more ? 'more than ' + TR.paths.length + ' paths' : plural(TR.paths.length, 'path', 'paths'));
+        if (TR.dir === 'just' && SEL.kind === 'node') {
+          bits = [bits[0], plural(TR.up.size, 'arrow in', 'arrows in'), plural(TR.edges.size - TR.up.size, 'arrow out', 'arrows out')];
+        } else if (!oneByOne()) {
+          if (TR.dir !== 'after') bits.push(plural(TR.starts, 'start box', 'start boxes'));
+          if (TR.dir !== 'before') bits.push(plural(TR.ends, 'end box', 'end boxes'));
+          bits.push(TR.more ? 'more than ' + TR.paths.length + ' paths' : plural(TR.paths.length, 'path', 'paths'));
+        }
         $('#selStats').textContent = bits.join(' · ');
-        $('#pathsHead').textContent = { after: 'Where it can go', before: 'What leads here', both: 'Both ways' }[TR.dir];
+        $('#pathsHead').textContent = TR.dir === 'pick' ? 'In the order picked' : TR.dir === 'just' ? (SEL.kind === 'node' ? 'Its own arrows' : 'Just this arrow')
+          : { after: 'Where it can go', before: 'What leads here', both: 'Both ways' }[TR.dir];
         var frag = document.createDocumentFragment();
         TR.paths.forEach(function (p, i) {
-          if (TR.dir === 'both' && (i === 0 || i === TR.nBack)) frag.appendChild(h('li', { 'class': 'ph', text: i < TR.nBack ? 'Leads here' : 'Goes on from here' }));
+          if (TR.split && (i === 0 || i === TR.nBack)) frag.appendChild(h('li', { 'class': 'ph', text: i < TR.nBack ? 'Leads here' : 'Goes on from here' }));
           frag.appendChild(pathRow(p, i));
         });
         list.appendChild(frag);
+        $('#allPaths').textContent = oneByOne() ? 'All arrows' : 'All paths';
         $('#allPaths').setAttribute('aria-pressed', String(SEL.path < 0));
         syncFocusBtn();
         $('#pathMore').hidden = !TR.more;
@@ -1495,7 +1589,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         var al = $('#arrowList');
         al.textContent = '';
         vis.forEach(function (x) {
-          al.appendChild(h('li', {}, [h('button', { type: 'button', onclick: function () { select({ kind: 'edge', id: x.id }); } }, [
+          al.appendChild(h('li', {}, [h('button', { type: 'button', title: 'Click to trace it, Ctrl+click to pick it', onclick: function (ev) {
+            if (ev.ctrlKey || ev.metaKey || ev.shiftKey) togglePick(x.id); else select({ kind: 'edge', id: x.id });
+          } }, [
             h('span', { 'class': 'num', text: String(x.num) }),
             h('span', { text: nodeName(x.from) + ' → ' + nodeName(x.to) }),
             x.label ? h('em', { text: x.label }) : null])]));
@@ -1517,12 +1613,14 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   }
   function copyAll() {
     if (!TR || !SEL) return;
-    var G = CUR.G, what, lines = [];
+    var G = CUR.G, what = '', lines = [];
     if (SEL.kind === 'node') what = (G.nodes.get(SEL.id).group ? 'group' : 'box') + ' "' + nodeName(SEL.id) + '"';
-    else what = 'arrow ' + TR.first.num + ' (' + nodeName(TR.first.from) + ' → ' + nodeName(TR.first.to) + ')';
-    lines.push({ after: 'Where it can go from ', before: 'What leads into ', both: 'Both ways through ' }[TR.dir] + what + ' · ' + plural(TR.paths.length, 'path', 'paths'));
+    else if (SEL.kind === 'edge') what = 'arrow ' + TR.first.num + ' (' + nodeName(TR.first.from) + ' → ' + nodeName(TR.first.to) + ')';
+    if (TR.dir === 'pick') lines.push(plural(TR.paths.length, 'picked arrow', 'picked arrows'));
+    else if (TR.dir === 'just') lines.push(SEL.kind === 'node' ? 'Arrows in and out of ' + what : 'Just ' + what);
+    else lines.push({ after: 'Where it can go from ', before: 'What leads into ', both: 'Both ways through ' }[TR.dir] + what + ' · ' + plural(TR.paths.length, 'path', 'paths'));
     TR.paths.forEach(function (p, i) {
-      if (TR.dir === 'both' && (i === 0 || i === TR.nBack)) lines.push(i < TR.nBack ? 'Leads here:' : 'Goes on from here:');
+      if (TR.split && (i === 0 || i === TR.nBack)) lines.push(i < TR.nBack ? 'Leads here:' : 'Goes on from here:');
       lines.push((i < TR.nBack ? i + 1 : i - TR.nBack + 1) + '. ' + pathText(p));
     });
     if (TR.more) lines.push('(only the first ' + CAP + ' paths' + (TR.dir === 'both' ? ' each way' : '') + ')');
@@ -1728,7 +1826,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (!ptrs.has(e.pointerId)) return;
     ptrs.delete(e.pointerId);
     if (drag && e.pointerId === drag.id) {
-      if (!drag.moved && e.type === 'pointerup') clickOn(drag.target);
+      if (!drag.moved && e.type === 'pointerup') clickOn(drag.target, e.ctrlKey || e.metaKey || e.shiftKey);
       drag = null;
       stage.classList.remove('panning');
     }
@@ -1771,10 +1869,12 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     mmEl.addEventListener(t, function (e) { e.stopPropagation(); if (e.pointerId === mmDown) mmDown = -1; });
   });
 
-  function clickOn(target) {
+  /* add: Ctrl, Cmd or Shift was held, which picks arrows one at a time; on a box or on empty space it changes nothing */
+  function clickOn(target, add) {
     if (!CUR || !CUR.G || !target || !target.closest) return;
-    var eEl = target.closest('[data-fl-edge]'), nEl = target.closest('[data-fl-node]');
-    if (eEl && CUR.G.byId.has(eEl.getAttribute('data-fl-edge'))) { select({ kind: 'edge', id: eEl.getAttribute('data-fl-edge') }); return; }
+    var eEl = target.closest('[data-fl-edge]'), nEl = target.closest('[data-fl-node]'), eid = eEl && eEl.getAttribute('data-fl-edge');
+    if (eid && CUR.G.byId.has(eid)) { if (add) togglePick(eid); else select({ kind: 'edge', id: eid }); return; }
+    if (add) return;
     if (nEl) {
       var n = CUR.G.nodes.get(nEl.getAttribute('data-fl-node'));
       if (n && !(n.group && !n.out.length && !n.inn.length)) { select({ kind: 'node', id: n.id }); return; }
@@ -2334,11 +2434,11 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   $('#walkNext').addEventListener('click', function () { walkStep(1); });
   $('#walkStop').addEventListener('click', walkStop);
   $('#mapBtn').addEventListener('click', toggleMap);
-  ['before', 'after', 'both'].forEach(function (d) {
+  ['before', 'after', 'both', 'just'].forEach(function (d) {
     $('#dir' + d.charAt(0).toUpperCase() + d.slice(1)).addEventListener('click', function () {
       S.dir = d;
       keep();
-      if (SEL) select({ kind: SEL.kind, id: SEL.id }); else renderPanel();
+      if (SEL && SEL.kind !== 'pick') select({ kind: SEL.kind, id: SEL.id }); else renderPanel();
     });
   });
   $('#zoomIn').addEventListener('click', function () { zoomCenter(1.25); });
@@ -2385,7 +2485,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       else if (S.pinned) { S.pinned = false; keep(); renderPanel(); }
     } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       if (WALK) { e.preventDefault(); walkStep(e.key === 'ArrowRight' ? 1 : -1); }
-      else if (e.key === 'ArrowRight' && SEL && TR && TR.paths.length) { e.preventDefault(); walkStart(SEL.path >= 0 ? SEL.path : 0); }
+      else if (e.key === 'ArrowRight' && SEL && SEL.kind !== 'pick' && TR && TR.paths.length) { e.preventDefault(); walkStart(SEL.path >= 0 ? SEL.path : 0); }
     } else if (e.key === 'm' || e.key === 'M') toggleMap();
     else if (e.key === 'f' || e.key === 'F') fit();
     else if (e.key === '+' || e.key === '=') zoomCenter(1.25);
