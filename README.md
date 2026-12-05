@@ -1,8 +1,9 @@
 # Personal Apps
 
-Eleven single-file web apps that keep everything in **your own Google Drive**, not in any app's database. Ten
+Twelve single-file web apps that keep everything in **your own Google Drive**, not in any app's database. Eleven
 of them store their data as one JSON file each (Drop Tray also keeps the pictures and files you send through it,
-and Sign Desk the signed copies you choose to keep, as ordinary files beside its JSON file); the eleventh,
+Sign Desk the signed copies you choose to keep, and Order Again the dish photos, as ordinary files beside its JSON
+file); the twelfth,
 **Shoebox**, is a calmer way to look after the photos and PDFs already in your Drive. Open them from a laptop or a phone, sign in with Google once per device, and every device sees the
 same data. The **Continue with Google** button sits in the header of every page; until you tap it on a device,
 that device keeps its data only in its own browser (the header then says *changes waiting*).
@@ -20,12 +21,13 @@ that device keeps its data only in its own browser (the header then says *change
 | Shoebox | `docs/shoebox.html` | none — it works on your Drive's own files and folders ([details](#shoebox-your-photos-and-papers-in-drive)) |
 | Drop Tray | `docs/drop-tray.html` | `drop-tray.json` — text you sent between devices; pictures and files in `Drop Tray/` ([details](#drop-tray-one-clipboard-for-all-your-devices)) |
 | Sign Desk | `docs/sign-desk.html` | `sign-desk.json` — your named signatures and initials, and the clear-after setting; signed copies you keep in `Sign Desk/` ([details](#sign-desk-sign-a-pdf-or-a-photo-anywhere)) |
+| Order Again | `docs/order-again.html` | `order-again.json` — restaurants, the dishes tried at each and how they were; dish photos in `Order Again/` ([details](#order-again-the-dish-worth-ordering-again)) |
 
-`docs/index.html` is the **Home** page: today's to-dos (`home.json`), then a launcher for all eleven apps, the
+`docs/index.html` is the **Home** page: today's to-dos (`home.json`), then a launcher for all twelve apps, the
 Learning Hub, career links, the tools that run only on this laptop, and the games. In a browser tab every link
 opens in a new tab, so Home stays open (the build checks every link). It can be installed on a phone as an app;
 see [Home](#home-todays-to-dos-and-every-link). Every page, Home included, has a strip across the top with Home and
-all eleven apps; see [Moving between apps](#moving-between-apps-the-strip-home-and-back). `docs/drive-sync.js` is the shared storage layer; `docs/config.js`
+all twelve apps; see [Moving between apps](#moving-between-apps-the-strip-home-and-back). `docs/drive-sync.js` is the shared storage layer; `docs/config.js`
 holds the one setting you must fill in (the Google OAuth client ID).
 
 ## How the storage works
@@ -72,7 +74,7 @@ On a phone: open the site, sign in, and use *Install app* (see [Home](#home-toda
 | Section | What it holds |
 |---|---|
 | Today | The to-do list: add (with an optional due date), tick, untick, delete with *Undo*, and *Paste a list* (one to-do per line; `-`, `*`, `1.` and `[ ]` bullets are dropped) |
-| Apps | The eleven app cards; on a phone (560 px or narrower) two columns, icon and name only |
+| Apps | The twelve app cards; on a phone (560 px or narrower) two columns, icon and name only |
 | Learning | The Learning Hub on GitHub Pages and its seven tools |
 | Career | Portfolio, the Java practice website (Code Viewer's website copy on the Learning Hub) and the `java-interview-practice` repo |
 | On this laptop | Code Viewer (`127.0.0.1:8025`), Java Concurrency Learning Tool (`127.0.0.1:8028`), Home Hub (`localhost:8765`); each starts from its Desktop icon and works only while running |
@@ -116,10 +118,10 @@ links are exactly the planned ones, the manifest and its icons, the service work
 
 ## Moving between apps: the strip, Home and Back
 
-Every page (Home and the eleven apps) starts with a strip: **Home**, then the eleven apps in Home's order, then
+Every page (Home and the twelve apps) starts with a strip: **Home**, then the twelve apps in Home's order, then
 **Games** (Home's Games section). Home and the strip list the apps most used first, going by when each last saved
 something to Drive (checked 7 Nov 2026): Asana Rounds, Drop Tray, Strongroom, Hack Shelf, then Shoebox (it keeps
-no file of its own, so it cannot be dated), Tally Board, Spine Bell, Dumbbell Dojo, Keycap Atlas, Event Log, and Sign Desk (new on 8 Nov 2026). On a
+no file of its own, so it cannot be dated), Tally Board, Spine Bell, Dumbbell Dojo, Keycap Atlas, Event Log, Sign Desk (new on 8 Nov 2026) and Order Again (new on 5 Dec 2026). On a
 phone the first few are on screen without scrolling the strip. It is `docs/app-nav.js`, one shared file, loaded right after `<body>` (the build
 adds the tag to every app page; Home has it by hand), so it is in place before the page's own content and nothing
 jumps. It stays stuck to the top while you scroll.
@@ -154,7 +156,7 @@ The phone's own Back gesture does not ask; only the strip and the Back arrow do.
 **Worth knowing.** Leaving Strongroom locks the vault. An upload still running in Drop Tray or Shoebox is cut off
 if you switch away. The games keep their full screen and have no strip.
 
-**One list.** The eleven apps (file, name, icon) live in `app-nav.js`'s `PAGES`; the build refuses to ship it if it
+**One list.** The twelve apps (file, name, icon) live in `app-nav.js`'s `PAGES`; the build refuses to ship it if it
 differs from Home's cards in file, order, name or icon, so adding an app means adding it in both places.
 
 **Fitting into every page.** Every class the strip uses starts with `appnav-`, because pages have their own
@@ -164,7 +166,7 @@ after the page has parsed, because the older pages set that padding below the st
 height as `--appnav-h` on `<html>`, and the pages' own sticky panels (Keycap Atlas, Strongroom and Shoebox rails,
 Hack Shelf's topic list and toolbar) sit at `calc(var(--appnav-h,0px) + …)` so they stop below it.
 
-**Testing.** `python tools/check-nav.py` (about 15 seconds, headless Chrome) opens all twelve pages at 390 and
+**Testing.** `python tools/check-nav.py` (about 15 seconds, headless Chrome) opens all thirteen pages at 390 and
 1280 px in light and dark: one strip, first in `<body>`, edge to edge, the same boxes and fonts as on Home (any
 page CSS that leaks in shows up), Home's order and icons, the current page marked, no sideways page scroll,
 36 px tap targets, 4.5:1 contrast, names at 1280 px, the current app in view at 390 px, and nothing of the page
@@ -274,7 +276,7 @@ Every page starts on **Auto** and follows the device. Where to switch:
 
 | Page | Switch |
 |---|---|
-| Launcher, Keycap Atlas, Dumbbell Dojo, Tally Board, Spine Bell, Asana Rounds, Shoebox, Drop Tray | Sun/moon button in the header |
+| Launcher, Keycap Atlas, Dumbbell Dojo, Tally Board, Spine Bell, Asana Rounds, Shoebox, Drop Tray, Sign Desk, Order Again | Sun/moon button in the header |
 | Strongroom | Sun/moon button in the header and on the lock screen, plus Settings → Appearance |
 | Event Log, Hack Shelf | Settings → Appearance (Auto / Light / Dark), saved with the page's data |
 
@@ -809,6 +811,84 @@ its copy without a password; the signed-copies list, Download, Delete with Cance
 trashed at 7 days, a 2-day-old one kept, nothing touched at Never); 390 and 1280 px in both themes with 4.5:1
 contrast.
 
+## Order Again: the dish worth ordering again
+
+For the restaurants you try. At each one you have several dishes, and usually one is the one to get. Order Again
+keeps that pair (the place and the dish to order) and the dishes to skip, so next time you know what to order there,
+or where to go for a good biryani.
+
+| Screen | What it does |
+|---|---|
+| Places (opens first) | Search a place or a dish; **Recent**, **Near me** or **A–Z**; area chips. Each card shows the name, area · cuisine, the ★ dishes as its headline (the 👍 ones when there is no ★), what to skip, how many dishes and the last visit, and the ★ dish's photo |
+| Dishes | Every dish as a pair: "★ Boneless Chicken Biryani — Meghana Foods · Koramangala". **Best first** sorts ★, 👍, 😐, 👎, then the most recent; a search matches the dish, its note and its place |
+| A place | Its dishes grouped Must order, Good, OK and Skip, each with photo, price, note and "Tried 3× · last 12 Nov", **Had it again today** and **Edit**. Above them: **+ Add a dish here**, **Open in Google Maps**, **Save location here** and **Edit place** (which has Delete place) |
+| + Add a dish | One screen: the restaurant (pick a saved one, or type a new one with its area and cuisine; the last area used is filled in), the dish, one of four verdicts, then an optional photo, price, date and note. On a place's page it starts at that place, with **Change** |
+
+**The four verdicts:** ★ Must order, 👍 Good, 😐 OK, 👎 Skip. Skip is kept on purpose, so you never order it again.
+
+**The same dish, the same place.** A dish typed again at a place where it is already saved (case, spacing and
+punctuation do not count) is the same dish: saving adds the day to its tried dates instead of making a copy, and the
+form says so before you save. A new place typed with the name and area of one you already have goes into that one
+("Added to Meghana Foods, which you already had"); the same name in another area is a separate branch.
+
+### Near me
+
+| Where | What happens |
+|---|---|
+| **Near me** in the list | Asks the browser where you are each time you tap it, then sorts by straight-line distance: "100 m", "5.4 km". Places with no saved location follow under *No location saved*. A refused location says so and goes back to Recent |
+| **Save my location here** on a new place | Stores where you stand as the place's location, for adding it at the table |
+| **Save location here** on a place | Adds or moves the location later, while you are there |
+| + Add a dish | If the page may already use your location, the saved place within 300 m is offered first ("At Andhra Spice? · 100 m"); if not, a **Places near me** button asks. Nothing asks for your location by itself |
+| Open in Google Maps | `https://www.google.com/maps/search/?api=1&query=` with the saved coordinates, or the name and area. No map is drawn in the page and no map key is used |
+
+### Photos
+
+- A photo is redrawn on the device before it is kept: longest side 1600 px, JPEG at 0.82 (a few hundred KB). That
+  also drops the camera's own data, such as where it was taken. A format the browser cannot open (an iPhone HEIC
+  in Chrome on Windows, for one) is refused with a note.
+- It waits in this browser's IndexedDB (`orderagain` › `pending`) and the dish stores `{lid}`. Once signed in, and
+  once the page has found `Personal Apps` in Drive (so a first sign-in never makes two of it), it uploads to
+  `Personal Apps/Order Again/` and the dish then stores `{fileId}`. Signed out, offline, or after a failed upload it
+  keeps waiting and shows *Waiting to upload*; it is tried again when you come back to the page, when the
+  connection returns, and every 30 s while anything waits. Your other devices show *Photo still on the device that
+  took it* until then.
+- A photo is downloaded once per device and kept in IndexedDB (`orderagain` › `photos`), so it is not fetched again
+  on the next visit. Place cards load theirs only when scrolled near.
+- Removing a photo, deleting a dish, or deleting a place with its dishes sends the files to Drive's Trash (after the
+  6-second Undo, for deletes). A trash that cannot be sent yet (signed out) is kept in `orderagain.trash` and sent
+  later. The build refuses the page if a `DELETE` request or an *Empty Trash* call appears in it.
+
+### Data shape
+
+| kind | id | What it holds |
+|---|---|---|
+| `place` | `r…` | `name`, `area`, `cuisine`, `note`, `lat` and `lng` when saved, `createdAt` |
+| `dish` | `d…` | `placeId`, `name`, `verdict` (`must`, `good`, `ok`, `skip`), `price` (a number or `''`), `note`, `tried` (local `YYYY-MM-DD` dates), `photos` (`{fileId, at}` or `{lid, at}`), `createdAt` |
+| `settings` | `settings` | `lastArea` |
+
+Places and dishes are separate items, so the shared newest-wins merge never lets an edit to a place undo an edit to
+one of its dishes. Settings › **Export a backup** writes `order-again-YYYY-MM-DD.json` (`format: 'order-again'`;
+photos stay in Drive and are not in it). **Import a backup** takes that file or the Drive file itself, refuses
+another app's, and keeps whichever copy of each entry is newer. Settings › Developer › **Pretend today is** moves
+this browser's date (`orderagain.faketoday`), with a banner while it is on. Settings and the guide show under the
+list only, so a place and the form stay about the food.
+
+Kept on this device only (`localStorage`): `orderagain.theme`, `orderagain.faketoday`, `orderagain.trash`. Leaving a
+half-typed dish through the strip asks first (`window.APPNAV_GUARD`).
+
+**Testing.** `python -I tools/check-order-again.py` (under a minute, headless Chrome) drives the built page as a
+phone and a laptop on the fake Google Drive from `check-drop-tray.py`, then the source page with no Drive. It covers:
+
+| Part | Checked |
+|---|---|
+| Places and dishes | Save refusing an empty form and a missing verdict; grouping by verdict; the ★ headline and the skip line; Dishes best first and a search across places; area chips, A–Z and Recent; a place typed again in the same area; tried again by button and by typing; edit; delete and Undo for a dish and for a place with its dishes; markup typed as a name staying text; a reload |
+| Near me | Playwright's geolocation at fixed points: the order, the exact distance text, the 300 m offer, the Maps links, saving a location later, a refused location |
+| Photos | Added signed out and kept over a reload; a failed upload retried; shrunk to 1600 px; the same bytes on the laptop; not downloaded twice; the large view; removal and delete sending files to the Trash, never `DELETE`; an edit on one device reaching the other |
+| Backup, layout | Export and import, another app's file refused; 390 and 1280 px in both themes with 4.5:1 contrast, no sideways scroll, 44 px verdict buttons |
+
+`--only=places`, `near`, `photos`, `backup`, `layout` or `site` runs one part. Not covered: a real camera, a real GPS
+fix and its permission prompt, and HEIC photos from an iPhone.
+
 ## Sign-in details worth knowing
 
 - The Google token lasts one hour. After that the pages show *Continue with Google* again; one tap, no consent
@@ -831,7 +911,7 @@ the old `Documents/FromClaude/FromClaude/Personal` folder and are linked from th
 
 ## Repository layout
 
-- `docs/` — the site. `tools/build-site.py` regenerates the eleven pages from the sources below (and adds the
+- `docs/` — the site. `tools/build-site.py` regenerates the twelve pages from the sources below (and adds the
   strip's script to each); run it after editing any source. It leaves `docs/data/keycap-atlas.json` alone unless the gitignored `seed/export/` folder
   is present. `docs/sw.js` is the notification service worker (not built, edit in place).
 - `keycap-atlas.html`, `strongroom.html` — page sources (artifact-style fragments; the build adds the storage layer
@@ -863,11 +943,14 @@ the old `Documents/FromClaude/FromClaude/Personal` folder and are linked from th
 - `docs/sign.js` — Home Hub's signer (`home-hub/web/sign.js`), copied unchanged; not built. The build and
   `tools/check-sign-desk.py` refuse it if it differs from Home Hub's copy beside this repo.
 - `tools/check-sign-desk.py` — Sign Desk's checker (see *Testing* in the Sign Desk section).
+- `site/order-again.html` — page source for Order Again, built like Drop Tray (every markup-string API, a duplicate
+  function, a `DELETE` request and an *Empty Trash* call are refused). The build also asserts its photos folder.
+- `tools/check-order-again.py` — Order Again's checker (see *Testing* in the Order Again section).
 - `docs/index.html` — Home, hand-written in place. The build checks that every link opens in a new tab, that the
   manifest and its icons exist, that `sw.js` is registered and the `home.json` store is wired, and refuses every
   markup-string API and a duplicate function.
 - `docs/app-nav.js` — the strip at the top of every page (not built, edit in place). The build adds its script tag
-  right after `<body>` on the eleven app pages and checks that every page loads it exactly once, that its app list
+  right after `<body>` on the twelve app pages and checks that every page loads it exactly once, that its app list
   matches Home's cards and that it uses no markup-string API.
 - `tools/check-nav.py` — the strip's checker (see *Testing* in Moving between apps).
 - `docs/manifest.webmanifest`, `docs/icons/` — what makes the site installable; `tools/make-icons.py` redraws

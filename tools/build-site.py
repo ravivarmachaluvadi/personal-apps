@@ -16,9 +16,11 @@
       (Drive-native like Hack Shelf, plus files beside the JSON; no DELETE request either)
   site/sign-desk.html                 ->  docs/sign-desk.html
       (Drive-native like Drop Tray; its signer docs/sign.js is Home Hub's web/sign.js, unchanged)
+  site/order-again.html               ->  docs/order-again.html
+      (Drive-native like Drop Tray: photos beside the JSON, no DELETE request)
   seed/export/keycap/shortcuts/*.json ->  docs/data/keycap-atlas.json (starter set)
 
-Every page also gets the strip across the top (docs/app-nav.js: Home, the eleven apps, Games), loaded right after
+Every page also gets the strip across the top (docs/app-nav.js: Home, the twelve apps, Games), loaded right after
 <body> so it is in place before the page's own content.
 
 Every replacement asserts that its anchor text exists, so a drifted source fails loudly.
@@ -437,6 +439,26 @@ _dupes = sorted({n for n in _decls if _decls.count(n) > 1})
 assert not _dupes, 'duplicate function declarations in sign desk (the later one silently wins): ' + ', '.join(_dupes)
 wr('docs/sign-desk.html', sd)
 
+# ---------------------------------------------------------------- Order Again
+# Restaurants and the dish worth ordering again at each. Drive-native and built like Drop Tray: it shows names you
+# typed, so every markup-string API is refused, and it keeps dish photos in Drive, which it may only ever move to
+# the Trash, so a DELETE request or an Empty Trash call is refused too.
+oa = rd('site/order-again.html')
+oa = with_nav(oa, '<body>\n<main id="app">')
+oa = rep(oa, '<title>Order Again</title>',
+         '<title>Order Again</title>\n<script src="config.js"></script>\n<script src="drive-sync.js"></script>')
+assert "file:'order-again.json'" in oa, 'anchor not found: order-again Drive store'
+assert "cacheKey:'orderagain.doc'" in oa, 'anchor not found: order-again cache key'
+assert "FOLDER='Order Again'" in oa, 'order again must keep its photos in Personal Apps/Order Again'
+assert not re.search(r"""['"]DELETE['"]""", oa), 'order again must never send DELETE: photos only go to the Trash'
+assert 'emptyTrash' not in oa, 'order again must never empty Drive\'s Trash'
+for _api in ('innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write'):
+    assert _api not in oa, 'order again must build DOM with h(), never ' + _api
+_decls = re.findall(r'^  function ([A-Za-z_$][\w$]*)\s*\(', oa, re.M)
+_dupes = sorted({n for n in _decls if _decls.count(n) > 1})
+assert not _dupes, 'duplicate function declarations in order again (the later one silently wins): ' + ', '.join(_dupes)
+wr('docs/order-again.html', oa)
+
 # ---------------------------------------------------------------- Steady Pace
 # A page to read, not an app: no Drive, no sign-in, so no config.js or drive-sync.js, and it is linked from Home's
 # Career list rather than from the cards and the strip. The repo is public and the address carries a real name, so
@@ -475,7 +497,7 @@ wr('docs/flow-lens.html', fl)
 # launcher stays open (in the installed app, app-nav.js opens them in the same window instead, so Back works)
 _idx = rd('docs/index.html')
 _links = re.findall(r'<a\b[^>]*\bhref="[^"#]*\.html"[^>]*>', _idx)
-assert len(_links) >= 16, 'launcher: expected the eleven apps and five games, found %d page links' % len(_links)
+assert len(_links) >= 17, 'launcher: expected the twelve apps and five games, found %d page links' % len(_links)
 _all_links = [a for a in re.findall(r'<a\b[^>]*\bhref="[^"]*"[^>]*>', _idx) if not re.search(r'href="#', a)]
 _same_tab = [a for a in _all_links if 'target="_blank"' not in a or 'rel="noopener"' not in a]
 assert not _same_tab, 'launcher links must open in a new tab (target="_blank" rel="noopener"): ' + ', '.join(re.search(r'href="([^"]*)"', a).group(1) for a in _same_tab)
@@ -493,7 +515,7 @@ _dupes = sorted({n for n in _decls if _decls.count(n) > 1})
 assert not _dupes, 'duplicate function declarations in the launcher (the later one silently wins): ' + ', '.join(_dupes)
 
 # ---------------------------------------------------------------- the strip (docs/app-nav.js)
-# One list of pages lives in app-nav.js; it must be Home's eleven cards, in the same order, with the same names and icons.
+# One list of pages lives in app-nav.js; it must be Home's twelve cards, in the same order, with the same names and icons.
 _nav = rd('docs/app-nav.js')
 _nav_pages = re.findall(r"\{ file: '([^']+)', name: '([^']+)', short: '[^']+', icon: '([^']+)' \}", _nav)
 _cards = re.findall(r'<a class="app" href="([^"]+)"[^>]*><div class="ic">([^<]+)</div><b>([^<]+)</b>', _idx)
@@ -516,6 +538,6 @@ docs.sort(key=lambda d: d.get('order', 0))
 if docs:
     with open(os.path.join(DOCS, 'data', 'keycap-atlas.json'), 'w', encoding='utf-8') as f:
         json.dump({'format': 'keycap-atlas', 'v': 1, 'shortcuts': docs}, f, ensure_ascii=False)
-    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk, data/keycap-atlas.json (%d shortcuts)' % len(docs))
+    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk, order-again, data/keycap-atlas.json (%d shortcuts)' % len(docs))
 else:
-    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk (seed/export absent, data/keycap-atlas.json kept as is)')
+    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk, order-again (seed/export absent, data/keycap-atlas.json kept as is)')
