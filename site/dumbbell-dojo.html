@@ -13,7 +13,7 @@
     --line:#D8DDE3; --accent:#E8590C; --accent-ink:#FFFFFF; --good:#237032;
     --text-mix:62%; /* how much of a day colour survives when used as small text (darkened on light grounds) */
     --push:#E8590C; --pull:#1971C2; --legs:#2F9E44; --restc:#868E96;
-    --shoul:#E8A20C; --arms:#9C36B5; --core:#0C8599;
+    --shoul:#E8A20C; --arms:#9C36B5; --core:#0C8599; --cardio:#7048E8;
     --fig:#2A313A; --fig-faint:#B9C1CA; --focusring:#1971C2; --care:#C2255C;
   }
   @media (prefers-color-scheme: dark){
@@ -21,7 +21,7 @@
       --bg:#101317; --surface:#191E24; --panel:#14181D; --ink:#E6EAEE; --muted:#98A2AE;
       --line:#2A313A; --accent:#FF7A33; --accent-ink:#14181D; --good:#51CF66; --text-mix:100%;
       --push:#FF7A33; --pull:#4DABF7; --legs:#69DB7C; --restc:#6C757D;
-      --shoul:#FFC078; --arms:#DA77F2; --core:#3BC9DB;
+      --shoul:#FFC078; --arms:#DA77F2; --core:#3BC9DB; --cardio:#9775FA;
       --fig:#D3DAE1; --fig-faint:#49525C; --focusring:#4DABF7; --care:#F783AC;
     }
   }
@@ -29,7 +29,7 @@
     --bg:#101317; --surface:#191E24; --panel:#14181D; --ink:#E6EAEE; --muted:#98A2AE;
     --line:#2A313A; --accent:#FF7A33; --accent-ink:#14181D; --good:#51CF66; --text-mix:100%;
     --push:#FF7A33; --pull:#4DABF7; --legs:#69DB7C; --restc:#6C757D;
-    --shoul:#FFC078; --arms:#DA77F2; --core:#3BC9DB;
+    --shoul:#FFC078; --arms:#DA77F2; --core:#3BC9DB; --cardio:#9775FA;
     --fig:#D3DAE1; --fig-faint:#49525C; --focusring:#4DABF7; --care:#F783AC;
   }
   html{box-sizing:border-box}
@@ -155,6 +155,8 @@
   .pbtn{border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:5px 11px; border-radius:999px; font-size:13px; font-weight:600; cursor:pointer}
   .pbtn[aria-pressed="true"]{border-color:var(--accent); color:var(--accent); color:color-mix(in srgb, var(--accent) var(--text-mix), var(--ink)); box-shadow:0 0 0 1px var(--accent)}
   .pbtn.more{border-style:dashed; color:var(--muted); font-weight:500}
+  .planbar .gap{width:10px}
+  .chip.eqchip{--tc:var(--muted); font-weight:500}
   .daychip .w small{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted); margin-left:3px}
   .daychip:focus-visible{outline:3px solid var(--focusring); outline-offset:2px}
   .ord{display:block; width:100%; font-size:13.5px; color:var(--muted)}
@@ -398,7 +400,7 @@
 <div class="wrap">
   <header>
     <div class="brand">Dumbbell <span class="db">Dojo</span></div>
-    <div class="tagline">home strength · a pair of dumbbells · every muscle, every variety</div>
+    <div class="tagline">home dumbbells or the apartment gym · every muscle, every variety</div>
     <button class="standpill" id="standpill" title="Stand-up reminder — open Back care"></button>
     <button class="themebtn" id="themeBtn" type="button" aria-label="Switch theme"></button>
   </header>
@@ -472,7 +474,7 @@ function expandSpec(s){
   }
   return q;
 }
-function buildPose(spec, bell, bellAxis){
+function buildPose(spec, bell, bellAxis, padSide){
   const q = expandSpec(spec);
   const td = n3(q.torso), hip = q.hip;
   const neck = add3(hip, td, LEN.torso);
@@ -503,6 +505,15 @@ function buildPose(spec, bell, bellAxis){
   else if(bell==='mid') bells = [bellAt(mid3(wrL,wrR), ax[bellAxis||'x'], 7)];
   else if(bell==='goblet') bells = [bellAt(mid3(wrL,wrR), ax.y, 6)];
   else if(bell==='hips') bells = [bellAt([hip[0],hip[1]+5,hip[2]], ax.x, 8)];
+  /* gym kit: a third entry names how it is drawn (default: a dumbbell) */
+  else if(bell==='bar') bells = [[...bellAt(mid3(wrL,wrR), ax.x, 34), 'plates']];        // loaded barbell
+  else if(bell==='latbar') bells = [[...bellAt(mid3(wrL,wrR), ax.x, 28), 'grip']];       // lat pulldown bar
+  else if(bell==='handle') bells = [[...bellAt(mid3(wrL,wrR), ax.x, 5), 'grip']];        // cable handle, both hands
+  else if(bell==='handleR') bells = [[...bellAt(wrR, ax.y, 4), 'grip']];                 // one-hand cable handle
+  else if(bell==='ankles'){ // the roller pad of a leg machine: in front of the shins (padSide 1) or behind the ankles (-1)
+    const c=mid3(anL,anR), t=mid3(toL,toR), f=n3([t[0]-c[0], t[1]-c[1], t[2]-c[2]]);
+    bells = [[...bellAt(add3(c,f,(padSide||1)*4), ax.x, 12), 'pad']];
+  }
   return {pts, bells};
 }
 
@@ -515,6 +526,30 @@ const HINGE = {hip:[0,62,-2], torso:[0,0.55,0.83], th:[0.07,-1,-0.2], sh:[0,-1,0
 const SUP   = {hip:[0,10,6], torso:[0,-0.06,-1], th:[0.06,0.62,0.78], sh:[0,-0.62,0.78], ft:[0,-0.2,1],
                ua:[0.3,-0.05,0.95], fa:[0.1,0,1]};
 const GOB   = {ua:[0.28,-0.85,0.42], fa:[-0.3,0.62,0.62]};
+/* Gym positions. Floor at y=0; a bench top is about 28 high (≈ 45 cm at this scale). */
+const BENCH_LIE = {box:[-9,0,-54,18,28,60]};                       // flat bench under a lying figure (head toward -z)
+const LIE  = {hip:[0,34,0], torso:[0,0.02,-1], th:[0.12,-0.14,0.98], sh:[0,-0.99,0.12], ft:[0,-0.15,1]};
+const INCL = {hip:[0,34,0], torso:[0,0.5,-0.87], th:[0.12,-0.14,0.98], sh:[0,-0.99,0.12], ft:[0,-0.15,1]};   // back on a 30° bench
+const INCL_SEAT = {box:[-9,0,-10,18,28,20]};
+const INCL_PAD  = {quad:[[-9,28.8,-3],[9,28.8,-3],[9,53.8,-46.5],[-9,53.8,-46.5]]};
+const SEAT = {box:[-9,0,-8,18,28,18]};
+const UPRIGHT  = {hip:[0,33,0], torso:[0,1,-0.12], th:[0.15,-0.12,0.98], sh:[0,-1,0.05], ft:[0,-0.15,1]};      // back on an upright bench
+const PULLSEAT = {hip:[0,35,0], torso:[0,1,-0.18], th:[0.12,-0.05,1], sh:[0,-1,0], ft:[0,-0.55,0.85]};      // thighs under the pulldown pad
+const ROWSEAT  = {hip:[0,28,-4], torso:[0,1,0], th:[0.12,0.05,1], sh:[0,-0.45,0.9], ft:[0,0.9,0.4]};         // feet on the low-row plate
+const CSR      = {hip:[0,54,0], torso:[0,0.57,0.82], th:[0.1,-0.95,-0.3], sh:[0,-0.97,-0.25], ft:[0,-0.3,1]};  // chest on an incline pad
+const LEGMACHINE = [{box:[-10,22,-14,20,8,38]}, {seg:[[0,0,0],[0,22,0]]}, {quad:[[-10,32,-14],[10,32,-14],[10,80,-20],[-10,80,-20]]}];
+const LEGSEAT  = {hip:[0,35,0], torso:[0,1,-0.1], th:[0.12,0,1], ua:[0.2,-1,-0.05], fa:[0.05,-1,0.35]};
+const WALK_A = {hip:[0,62,0], thR:[0.07,-0.95,0.3], shR:[0,-1,0.1], ftR:[0,-0.3,1], thL:[-0.07,-0.95,-0.3], shL:[0,-0.9,-0.45], ftL:[0,-0.7,0.7],
+                uaR:[0.1,-1,-0.3], faR:[0.05,-0.8,0.25], uaL:[-0.1,-1,0.3], faL:[-0.05,-0.6,0.8]};
+const WALK_B = {hip:[0,62,0], thR:[0.07,-0.95,-0.3], shR:[0,-0.9,-0.45], ftR:[0,-0.7,0.7], thL:[-0.07,-0.95,0.3], shL:[0,-1,0.1], ftL:[0,-0.3,1],
+                uaR:[0.1,-1,0.3], faR:[0.05,-0.6,0.8], uaL:[-0.1,-1,-0.3], faL:[-0.05,-0.8,0.25]};
+const BIKE_UP = {hip:[0,66,-6], torso:[0,0.9,0.42], ua:[0.075,-0.66,0.75], fa:[0.075,-0.66,0.75]};
+const BIKE_A = {...BIKE_UP, thR:[0.05,-0.3,0.95], shR:[0,-0.98,-0.17], ftR:[0,-0.2,1], thL:[-0.02,-0.83,0.55], shL:[-0.02,-1,0.07], ftL:[0,-0.3,1]};
+const BIKE_B = {...BIKE_UP, thL:[-0.05,-0.3,0.95], shL:[0,-0.98,-0.17], ftL:[0,-0.2,1], thR:[0.02,-0.83,0.55], shR:[0.02,-1,0.07], ftR:[0,-0.3,1]};
+const ELL_A = {hip:[0,76,0], thR:[0.02,-0.95,0.3], shR:[0.015,-0.976,0.216], ftR:[0,-0.2,1], thL:[-0.02,-0.99,-0.1], shL:[-0.02,-0.98,-0.2], ftL:[0,-0.2,1],
+               uaR:[0.2,-0.9,-0.35], faR:[0.05,0.15,1], uaL:[-0.2,-0.75,0.6], faL:[-0.05,0.2,1]};
+const ELL_B = {hip:[0,76,0], thL:[-0.02,-0.95,0.3], shL:[-0.015,-0.976,0.216], ftL:[0,-0.2,1], thR:[0.02,-0.99,-0.1], shR:[0.02,-0.98,-0.2], ftR:[0,-0.2,1],
+               uaL:[-0.2,-0.9,-0.35], faL:[-0.05,0.15,1], uaR:[0.2,-0.75,0.6], faR:[0.05,0.2,1]};
 
 const EXR = {
 /* ---------------- CHEST ---------------- */
@@ -1031,6 +1066,179 @@ doorway:{name:'Doorway Chest Stretch', alt:'desk break', mus:'Back care', sets:'
   p:[{hip:[0,56,0], torso:[0,1,0], ua:[1,0.05,0], fa:[0,1,0]},
      {hip:[0,55,0], torso:[0,0.95,0.3], thR:[0.05,-0.97,0.24], shR:[0,-0.99,0.15], thL:[-0.05,-0.98,-0.2], shL:[0,-0.98,-0.2],
       ua:[1,0.05,-0.15], fa:[0,1,-0.05]}]},
+/* ---------------- GYM (apartment gym: bench, barbell, cable pulley, lat/row station, leg machines, cardio) ----------------
+   eq says what it needs, so Home mode can leave it out: bench | barbell | cable | machine | cardio. */
+bbbench:{name:'Barbell Bench Press', mus:'Chest', eq:'barbell', sets:'3 × 6–10', rest:'120 s', v:'f', ly:1, dur:2.8,
+  cues:['Lie on the bench station with your eyes under the bar, feet flat on the floor, shoulder blades squeezed together. Grip a little wider than your shoulders. Training alone: leave the collars off.',
+        'Lift the bar off the hooks with straight arms, then lower it under control to your lower chest, elbows about 45° from your sides.',
+        'Press back up to long arms over your shoulders and rack it. Stop every set two or three reps before you would fail.'],
+  avoid:'Bouncing the bar off your chest or lifting your hips. If a rep stalls, lower the bar to your chest, roll it down to your hips and sit up.',
+  q:'barbell bench press form', bell:'bar', bellAxis:'x',
+  props:[BENCH_LIE, {seg:[[-24,0,-42],[-24,84,-42]]}, {seg:[[24,0,-42],[24,84,-42]]}],
+  p:[{...LIE, ua:[0.8,-0.6,0.25], fa:[-0.05,1,0.05]},
+     {...LIE, ua:[0.25,1,0], fa:[0.25,1,0]}]},
+dbbench:{name:'Dumbbell Bench Press', mus:'Chest', eq:'bench', sets:'3 × 8–12', rest:'90 s', v:'f', ly:1, dur:2.6,
+  cues:['Sit on the end of a flat bench with the dumbbells on your thighs, lie back and let your knees help them up to your chest. Feet flat, shoulder blades pulled together.',
+        'Press both dumbbells up over your chest until your arms are long and the dumbbells nearly touch.',
+        'Lower slowly until they are level with your chest, elbows about 45° from your sides. To finish, bring them to your chest and sit up with them on your thighs.'],
+  avoid:'Dropping the dumbbells to the floor from arm\'s length, or flaring the elbows straight out to the sides.',
+  q:'dumbbell bench press form', bell:'wrists', bellAxis:'x',
+  props:[BENCH_LIE],
+  p:[{...LIE, ua:[0.78,-0.6,0.3], fa:[-0.02,1,0.03]},
+     {...LIE, ua:[0.22,1,0.02], fa:[0.05,1,0]}]},
+inclinedb:{name:'Incline Dumbbell Press', mus:'Chest', eq:'bench', sets:'3 × 8–12', rest:'90 s', v:'f', ly:1, dur:2.6,
+  cues:['Set an adjustable bench about 30°, the first or second notch. Sit with the dumbbells on your thighs, lie back and bring them to your shoulders, feet flat.',
+        'Press both dumbbells up over your upper chest until your arms are long.',
+        'Lower slowly to the top of your chest, elbows a little below the bench, then press again.'],
+  avoid:'Setting the bench steeper than about 45°, which turns it into a shoulder press, or arching off the pad.',
+  q:'incline dumbbell press form', bell:'wrists', bellAxis:'x',
+  props:[INCL_SEAT, INCL_PAD, {seg:[[0,0,-34],[0,44,-34]]}],
+  p:[{...INCL, ua:[0.8,-0.45,-0.35], fa:[-0.05,0.87,0.5]},
+     {...INCL, ua:[0.2,0.87,0.45], fa:[0.05,0.87,0.5]}]},
+latpull:{name:'Lat Pulldown', mus:'Upper back', eq:'machine', sets:'3 × 8–12', rest:'90 s', v:'f', dur:2.8,
+  cues:['Set the knee pad so your thighs are locked under it, feet flat. Take the bar overhand, a little wider than your shoulders, and sit down tall.',
+        'Pull the bar to your upper chest, driving your elbows down toward your back pockets. Lean back only slightly, about 10–15°.',
+        'Let the bar rise slowly until your arms are long and you feel the stretch under your armpits, then pull again.'],
+  avoid:'Pulling the bar behind your neck, or rocking back and yanking it down with your body.',
+  q:'lat pulldown proper form', bell:'latbar', cable:{at:[0,132,6], from:'mid'},
+  props:[{box:[-9,22,-8,18,8,18]}, {seg:[[0,0,0],[0,22,0]]}, {box:[-14,40,16,28,5,8]}, {seg:[[0,0,-30],[0,134,-30]]}, {seg:[[0,134,-30],[0,134,8]]}],
+  p:[{...PULLSEAT, ua:[0.55,0.83,0.1], fa:[0.2,0.98,0.1]},
+     {...PULLSEAT, ua:[0.6,-0.75,-0.25], fa:[-0.13,0.55,0.83]}]},
+cablerow:{name:'Seated Cable Row', mus:'Upper back', eq:'machine', sets:'3 × 10–12', rest:'90 s', v:'s', dur:2.6,
+  cues:['Sit on the low-row seat, feet on the foot plate, knees slightly bent. Hold the handle with long arms and sit up tall, chest up.',
+        'Pull the handle to your belly button, driving the elbows back past your ribs and squeezing your shoulder blades together.',
+        'Let your arms straighten slowly in front of you. Your torso stays upright and still the whole set.'],
+  avoid:'Rounding forward to reach for the handle, then rocking back to start each pull.',
+  q:'seated cable row form', bell:'handle', cable:{at:[0,18,64], from:'mid'},
+  props:[{box:[-9,0,-20,18,24,30]}, {quad:[[-14,6,53],[14,6,53],[14,30,57],[-14,30,57]]}, {seg:[[0,0,66],[0,40,66]]}],
+  p:[{...ROWSEAT, ua:[-0.05,-0.35,0.94], fa:[-0.25,-0.3,0.92]},
+     {...ROWSEAT, ua:[0.17,-0.69,-0.69], fa:[-0.36,0.06,0.93]}]},
+csrow:{name:'Chest-Supported Row', mus:'Upper back', eq:'bench', sets:'3 × 10–12', rest:'90 s', v:'s', dur:2.6,
+  cues:['Set an adjustable bench to 30–45°. Lie face down on it with your chest on the top of the pad, feet on the floor behind you, a dumbbell hanging in each hand.',
+        'Row both dumbbells up toward your hips, elbows travelling back close to your sides, and squeeze your shoulder blades together at the top.',
+        'Lower until your arms are long again. Your chest stays on the pad the whole time.'],
+  avoid:'Lifting your chest off the pad to heave the weight up.',
+  q:'chest supported dumbbell row incline bench', bell:'wrists', bellAxis:'x',
+  props:[{quad:[[-9,44,-3],[9,44,-3],[9,72,37],[-9,72,37]]}, {seg:[[0,44,-3],[0,0,-6]]}, {seg:[[0,72,37],[0,0,42]]}],
+  p:[{...CSR, ua:[0.1,-1,0.02], fa:[0.03,-1,0]},
+     {...CSR, ua:[0.2,0.1,-0.97], fa:[0.02,-1,0.05]}]},
+facepull:{name:'Face Pull', mus:'Upper back', eq:'cable', sets:'3 × 12–20', rest:'60 s', v:'f', dur:2.6,
+  cues:['Set the pulley at about face height with the rope on it. Hold the rope ends with your thumbs toward you, step back until your arms are long, and stand tall.',
+        'Pull the rope toward your face, splitting the ends apart, until your hands finish beside your ears with the elbows high and wide.',
+        'Pause one second, squeezing between the shoulder blades, then let your arms go long slowly.'],
+  avoid:'Leaning back to pull, or letting the elbows drop below your hands.',
+  q:'cable face pull form', bell:'none', cable:{at:[0,104,62], from:'both'},
+  props:[{seg:[[0,0,64],[0,128,64]]}],
+  p:[{hip:[0,60,0], ua:[0.12,0.1,1], fa:[-0.1,0.05,1]},
+     {hip:[0,60,0], ua:[0.95,0.1,-0.1], fa:[-0.62,0.55,0.45]}]},
+pullthrough:{name:'Cable Pull-Through', mus:'Hinge & lower back', eq:'cable', sets:'3 × 12–15', rest:'60 s', v:'s', dur:2.8,
+  cues:['Put the rope on the lowest pulley. Face away from the tower, reach between your legs for the rope and walk forward two big steps. Feet a little wider than your hips.',
+        'Push your hips straight back, knees soft and back flat, letting the rope draw your hands back between your legs until you feel a hamstring stretch.',
+        'Drive your hips forward to stand tall and squeeze your glutes. The arms only hold the rope; the hips do the work.'],
+  avoid:'Squatting down instead of pushing the hips back, or pulling the rope with your arms.',
+  q:'cable pull through form glutes', bell:'none', cable:{at:[0,8,-60], from:'both'},
+  props:[{seg:[[0,0,-62],[0,110,-62]]}],
+  p:[{hip:[0,58,-6], torso:[0,0.62,0.78], th:[0.18,-1,0.15], sh:[0.02,-1,-0.02], ua:[-0.25,-1,-0.3], fa:[-0.1,-1,-0.4]},
+     {hip:[0,60,0], th:[0.18,-1,0], sh:[0.02,-1,0], ua:[-0.1,-1,0.15], fa:[-0.08,-1,0.1]}]},
+seatedpress:{name:'Seated Dumbbell Press', mus:'Shoulders', eq:'bench', sets:'3 × 8–12', rest:'90 s', v:'f', dur:2.6,
+  cues:['Set an adjustable bench one notch below upright. Sit with your back and head on the pad, feet flat and wide, dumbbells at shoulder height, palms forward.',
+        'Press straight up until your arms are long and the dumbbells nearly meet overhead.',
+        'Lower slowly back to shoulder height. Your back stays against the pad for the whole set.'],
+  avoid:'Arching your lower back away from the pad to finish a rep.',
+  q:'seated dumbbell shoulder press form', bell:'wrists', bellAxis:'x',
+  props:[SEAT, {quad:[[-9,30,-6],[9,30,-6],[9,76,-12],[-9,76,-12]]}],
+  p:[{...UPRIGHT, ua:[0.95,-0.3,0.05], fa:[0.12,1,0.08]},
+     {...UPRIGHT, ua:[0.4,1,0.03], fa:[0.06,1,0]}]},
+cablelateral:{name:'Cable Lateral Raise', mus:'Shoulders', eq:'cable', sets:'3 × 12–15 / side', rest:'45 s', v:'f', dur:2.6,
+  cues:['Set the pulley at its lowest position with a single handle. Stand side-on to the tower and hold the handle in the hand farther from it, so the cable runs in front of you. Steady yourself on the tower with the other hand.',
+        'Raise the arm out to the side until your hand is level with your shoulder, elbow soft and leading.',
+        'Lower slowly, taking two seconds. Finish the set, then turn around for the other arm.'],
+  avoid:'Leaning away from the tower, or shrugging the shoulder up toward your ear.',
+  q:'single arm cable lateral raise form', bell:'handleR', cable:{at:[-36,8,4], from:'wristR'},
+  props:[{seg:[[-38,0,4],[-38,112,4]]}],
+  p:[{hip:[0,60,0], uaR:[-0.12,-1,0.15], faR:[-0.25,-1,0.18], uaL:[-0.35,-0.9,0.1], faL:[-0.8,0.3,0.1]},
+     {hip:[0,60,0], uaR:[1,0.05,0.05], faR:[1,0.02,0.1], uaL:[-0.35,-0.9,0.1], faL:[-0.8,0.3,0.1]}]},
+bbcurl:{name:'Barbell Curl', mus:'Biceps', eq:'barbell', sets:'3 × 8–12', rest:'60 s', v:'s', dur:2.2,
+  cues:['Load a light bar (an Olympic bar alone weighs about 20 kg; use a shorter bar if the gym has one). Stand tall, underhand grip at shoulder width, arms long against your thighs.',
+        'Curl the bar up to your upper chest without letting your elbows move forward.',
+        'Lower slowly, two full seconds, until your arms are straight again.'],
+  avoid:'Swinging the hips or leaning back to get the bar moving.',
+  q:'barbell curl form', bell:'bar', bellAxis:'x',
+  p:[{hip:[0,60,0], fa:[0.05,-1,0.18]},
+     {hip:[0,60,0], ua:[0.05,-0.95,0.15], fa:[0.05,0.62,0.78]}]},
+pushdown:{name:'Rope Pushdown', mus:'Triceps', eq:'cable', sets:'3 × 10–15', rest:'60 s', v:'s', dur:2.2,
+  cues:['Put the rope on the pulley at its highest position. Stand close, feet hip-width, with a slight forward lean and your elbows pinned to your sides.',
+        'Push the rope down until your arms are straight, spreading the ends apart at the bottom.',
+        'Let your forearms rise slowly to just above horizontal. Only the forearms move; the elbows stay at your sides.'],
+  avoid:'Letting the elbows drift forward and leaning over the rope to push with your body.',
+  q:'rope tricep pushdown form', bell:'none', cable:{at:[0,126,28], from:'both'},
+  props:[{seg:[[0,0,32],[0,130,32]]}],
+  p:[{hip:[0,60,0], torso:[0,1,0.12], ua:[0.1,-1,0.12], fa:[-0.1,0.45,0.9]},
+     {hip:[0,60,0], torso:[0,1,0.12], ua:[0.1,-1,0.12], fa:[-0.05,-1,0.15]}]},
+legext:{name:'Leg Extension', mus:'Legs', eq:'machine', sets:'3 × 12–15', rest:'60 s', v:'s', dur:2.4,
+  cues:['Sit back against the pad with the backs of your knees at the edge of the seat, in line with the machine\'s pivot. Set the roller on the front of your shins, just above the ankles, and hold the side handles.',
+        'Straighten your knees until your legs are fully long, and squeeze your thighs for one second.',
+        'Lower slowly until your knees are bent to about 90°. Start light; this one gets heavy on the knee quickly.'],
+  avoid:'Kicking the weight up fast, or lifting your hips off the seat.',
+  q:'leg extension machine form', bell:'ankles', padSide:1,
+  props:LEGMACHINE,
+  p:[{...LEGSEAT, sh:[0,-1,-0.12], ft:[0,-0.2,1]},
+     {...LEGSEAT, sh:[0,0.05,1], ft:[0,0.9,0.3]}]},
+legcurl:{name:'Leg Curl', mus:'Legs', eq:'machine', sets:'3 × 10–15', rest:'60 s', v:'s', dur:2.4,
+  cues:['Seated: sit back against the pad with your knees at the edge of the seat, in line with the pivot, the roller behind your ankles and the thigh pad snug on top of your knees. On a lying station, lie face down with the roller behind your ankles instead.',
+        'Bend your knees, pulling your heels down and back as far as they go, and squeeze the backs of your thighs for a second.',
+        'Let your legs straighten slowly until they are almost long.'],
+  avoid:'Letting the weight drop back fast, or lifting your hips off the seat or bench.',
+  q:'seated leg curl machine form', bell:'ankles', padSide:-1,
+  props:[...LEGMACHINE, {box:[-14,40,18,28,5,10]}],
+  p:[{...LEGSEAT, sh:[0,0,1], ft:[0,0.95,0.3]},
+     {...LEGSEAT, sh:[0,-0.95,-0.35], ft:[0,-0.3,1]}]},
+hipthrust:{name:'Hip Thrust', mus:'Legs', eq:'bench', sets:'3 × 8–12', rest:'90 s', v:'s', dur:2.8,
+  cues:['Sit on the floor with your upper back, just below the shoulder blades, against the long side of a flat bench. Knees bent, feet flat and hip-width. Rest a dumbbell across your hip bones on a folded towel and hold it there.',
+        'Drive through your heels and lift your hips until your body is straight from shoulders to knees, shins vertical. Squeeze your glutes hard for a second.',
+        'Lower your hips slowly toward the floor and repeat. When your heaviest dumbbell gets easy, roll a padded, lightly loaded barbell over your legs instead.'],
+  avoid:'Arching your lower back to get the hips higher: ribs down, chin tucked, stop at a straight line.',
+  q:'hip thrust bench form', bell:'hips',
+  props:[{box:[-24,0,-56,48,27,20]}],
+  p:[{hip:[0,12,-14], torso:[0,0.57,-0.82], th:[0.07,0.61,0.79], sh:[0.02,-0.91,0.42], ft:[0,-0.3,1], ua:[-0.085,-0.47,0.88], fa:[-0.085,-0.47,0.88]},
+     {hip:[0,31,-8], torso:[0,0.04,-1], th:[0.09,0,1], sh:[0,-1,0], ft:[0,-0.3,1], ua:[-0.08,0.09,1], fa:[-0.08,0.09,1]}]},
+pallof:{name:'Pallof Press', mus:'Abs', eq:'cable', sets:'3 × 10 / side · 2 s hold', rest:'45 s', v:'f', dur:3.0,
+  cues:['Set the pulley at chest height with a single handle. Stand side-on to the tower, an arm\'s length away, feet hip-width, holding the handle in both hands at the middle of your chest.',
+        'Press the handle straight out in front of your chest until your arms are long. The cable tries to twist you toward the tower; don\'t let it.',
+        'Hold two seconds, bring the handle back to your chest, and repeat. Finish the set, then face the other way.'],
+  avoid:'Letting your shoulders or hips turn toward the tower, or holding your breath.',
+  q:'pallof press form', bell:'handle', cable:{at:[-48,88,0], from:'mid'},
+  props:[{seg:[[-50,0,0],[-50,112,0]]}],
+  p:[{hip:[0,60,0], th:[0.2,-1,0], sh:[0.02,-1,0], ua:[0.3,-0.85,0.45], fa:[-0.9,0.37,0.16]},
+     {hip:[0,60,0], th:[0.2,-1,0], sh:[0.02,-1,0], ua:[-0.25,-0.15,1], fa:[-0.25,-0.05,1]}]},
+/* ---------------- CARDIO (time, not sets; optional, so a session is complete without them) ---------------- */
+inclinewalk:{name:'Incline Walk', alt:'treadmill', mus:'Cardio', eq:'cardio', sets:'10–20 min', rxLabel:'Time', rest:'—', mins:15, opt:1,
+  ph:'15 min · 5 km/h · incline 4', v:'s', dur:1.5,
+  cues:['Start the treadmill slowly and step on. Build up to a brisk walk you could still talk through, about 4.5–5.5 km/h, then raise the incline to 2–6 %.',
+        'Walk tall: eyes ahead, shoulders down, arms swinging. Keep your hands off the rails except to steady yourself.',
+        'Finish with two minutes flat and slower. Start with 10 minutes and add a few minutes a week.'],
+  avoid:'Holding the rails or the console on a steep incline; it hunches you forward and takes the work away from your legs.',
+  q:'incline treadmill walking form', bell:'none',
+  props:[{box:[-16,0,-42,32,5,84]}, {seg:[[-18,5,40],[-18,92,36]]}, {seg:[[18,5,40],[18,92,36]]}, {seg:[[-18,92,36],[18,92,36]]}],
+  p:[WALK_A, WALK_B]},
+bike:{name:'Spin Bike', alt:'easy spin', mus:'Cardio', eq:'cardio', sets:'5–20 min', rxLabel:'Time', rest:'—', mins:10, opt:1,
+  ph:'10 min · level 4', v:'s', dur:1.1,
+  cues:['Set the saddle at your hip bone when you stand beside the bike, so your knee stays slightly bent at the bottom of each stroke. Raise the handlebars as high as they go.',
+        'Sit upright with light hands and pedal at an easy, steady pace you could talk through, with a little resistance.',
+        'Five minutes is a warm-up; 15–20 minutes is a session of its own.'],
+  avoid:'A long, low reach to handlebars set level with the saddle; it rounds the lower back for the whole ride.',
+  q:'spin bike setup saddle height handlebar height', bell:'none',
+  props:[{box:[-5,62,-14,10,3,14]}, {seg:[[0,62,-8],[0,18,8]]}, {seg:[[0,18,8],[0,0,-22]]}, {seg:[[0,18,8],[0,0,46]]}, {seg:[[0,18,8],[0,74,36]]}, {seg:[[-14,74,40],[14,74,40]]}],
+  p:[BIKE_A, BIKE_B]},
+elliptical:{name:'Elliptical', alt:'cross-trainer', mus:'Cardio', eq:'cardio', sets:'10–20 min', rxLabel:'Time', rest:'—', mins:15, opt:1,
+  ph:'15 min · level 5', v:'s', dur:1.5,
+  cues:['Step onto the pedals holding the fixed handles, start pedalling, then take the moving handles. Feet stay flat on the pedals.',
+        'Stand tall over the pedals and push and pull the handles, opposite arm and leg, at an easy pace you could talk through.',
+        'Use it for a five-minute warm-up or a 15–20 minute session. Of the three machines it is the gentlest on the joints.'],
+  avoid:'Leaning forward on the handles and letting your arms carry your weight.',
+  q:'how to use elliptical trainer proper form', bell:'none',
+  props:[{box:[-14,0,-40,28,6,80]}, {seg:[[0,6,40],[0,104,32]]}, {seg:[[-20,40,26],[-20,104,14]]}, {seg:[[20,40,26],[20,104,14]]}],
+  p:[ELL_A, ELL_B]}
 };
 
 /* Verified professional reference links (filled from research). */
@@ -1103,41 +1311,64 @@ const CARE_READS = [
   {title:'Easy chin tucks for neck pain', url:'https://www.spine-health.com/wellness/exercise/easy-chin-tucks-neck-pain', source:'Spine-health'}
 ];
 
+/* ex = the home list (dumbbells, a chair, the floor); gym = the apartment-gym list for the same day. The gym lists favour
+   supported positions (bench, seat, chest pad) and low spinal load for a back that sits all day, and end with an optional
+   cardio finisher. gymFocus replaces focus on Gym where the muscles differ. */
 const WORKOUTS = {
   push:{name:'Push Day', focus:'Chest · Shoulders · Triceps', c:'--push',
-        ex:['floorpress','shoulderpress','fly','lateral','ohext','kickback','pushup']},
+        ex:['floorpress','shoulderpress','fly','lateral','ohext','kickback','pushup'],
+        gym:['bbbench','inclinedb','seatedpress','cablelateral','pushdown','skullcrusher','inclinewalk']},
   pull:{name:'Pull Day', focus:'Hamstrings & glutes · Upper back · Biceps', c:'--pull',
-        ex:['rdl','row','onearmrow','revfly','curl','hammer']},
+        ex:['rdl','row','onearmrow','revfly','curl','hammer'],
+        gym:['latpull','cablerow','csrow','pullthrough','facepull','bbcurl','inclinewalk'], gymFocus:'Lats · Upper back · Rear delts · Hinge · Biceps'},
   legs:{name:'Legs + Core', focus:'Quads · Hamstrings · Glutes · Calves · Core', c:'--legs',
-        ex:['goblet','slrdl','bulgarian','bridge','calf','sideplank','deadbug']},
+        ex:['goblet','slrdl','bulgarian','bridge','calf','sideplank','deadbug'],
+        gym:['goblet','legcurl','legext','hipthrust','pallof','sideplank','inclinewalk'], gymFocus:'Quads · Hamstrings · Glutes · Core'},
   upperA:{name:'Upper Body A', focus:'Chest · Back · Shoulders · Arms', c:'--push',
-        ex:['row','floorpress','revfly','shoulderpress','curl','ohext']},
+        ex:['row','floorpress','revfly','shoulderpress','curl','ohext'],
+        gym:['latpull','dbbench','csrow','seatedpress','bbcurl','skullcrusher','inclinewalk']},
   lowerA:{name:'Lower Body A', focus:'Quads · Hamstrings · Glutes · Core', c:'--legs',
-        ex:['goblet','rdl','bulgarian','bridge','calf','plank']},
+        ex:['goblet','rdl','bulgarian','bridge','calf','plank'],
+        gym:['goblet','pullthrough','legext','legcurl','sideplank','inclinewalk']},
   upperB:{name:'Upper Body B', focus:'Back · Chest · Shoulders · Arms', c:'--pull',
-        ex:['onearmrow','squeeze','arnold','lateral','hammer','skullcrusher']},
+        ex:['onearmrow','squeeze','arnold','lateral','hammer','skullcrusher'],
+        gym:['cablerow','inclinedb','facepull','cablelateral','hammer','pushdown','inclinewalk']},
   lowerB:{name:'Lower Body B', focus:'Hamstrings · Quads · Glutes · Core', c:'--legs',
-        ex:['sumo','slrdl','stepup','calf','sideplank','deadbug']},
+        ex:['sumo','slrdl','stepup','calf','sideplank','deadbug'],
+        gym:['hipthrust','bulgarian','legcurl','calf','pallof','inclinewalk'], gymFocus:'Glutes · Quads · Hamstrings · Calves · Core'},
   fullA:{name:'Full Body A', focus:'Legs · Chest · Back · Shoulders · Arms · Core', c:'--push',
-        ex:['goblet','floorpress','row','lateral','curl','plank']},
+        ex:['goblet','floorpress','row','lateral','curl','plank'],
+        gym:['goblet','dbbench','latpull','cablelateral','bbcurl','pallof','inclinewalk']},
   fullB:{name:'Full Body B', focus:'Hinge · Shoulders · Back · Quads · Arms · Core', c:'--pull',
-        ex:['rdl','shoulderpress','onearmrow','stepup','ohext','sideplank']},
+        ex:['rdl','shoulderpress','onearmrow','stepup','ohext','sideplank'],
+        gym:['pullthrough','seatedpress','cablerow','legext','pushdown','sideplank','inclinewalk']},
   fullC:{name:'Full Body C', focus:'Hamstrings · Chest · Rear delts · Calves · Arms · Core', c:'--legs',
-        ex:['slrdl','fly','revfly','calf','hammer','deadbug']},
+        ex:['slrdl','fly','revfly','calf','hammer','deadbug'],
+        gym:['hipthrust','inclinedb','csrow','legcurl','facepull','deadbug','inclinewalk'], gymFocus:'Glutes · Chest · Back · Hamstrings · Rear delts · Core'},
   chest:{name:'Chest Day', focus:'Chest, every angle', c:'--push',
-        ex:['floorpress','squeeze','fly','pullover','pushup']},
+        ex:['floorpress','squeeze','fly','pullover','pushup'],
+        gym:['bbbench','inclinedb','fly','pushup','inclinewalk']},
   backday:{name:'Back Day', focus:'Hamstrings & glutes · Upper back · Lats · Traps', c:'--pull',
-        ex:['rdl','row','onearmrow','revfly','shrug','birddog']},
+        ex:['rdl','row','onearmrow','revfly','shrug','birddog'],
+        gym:['latpull','cablerow','csrow','pullthrough','facepull','birddog','inclinewalk'], gymFocus:'Lats · Upper back · Rear delts · Hinge'},
   legsday:{name:'Legs Day', focus:'Quads · Glutes · Hamstrings · Calves', c:'--legs',
-        ex:['goblet','sumo','slrdl','stepup','bulgarian','bridge','calf']},
+        ex:['goblet','sumo','slrdl','stepup','bulgarian','bridge','calf'],
+        gym:['goblet','legext','legcurl','bulgarian','hipthrust','calf','inclinewalk']},
   shouldersday:{name:'Shoulders + Abs', focus:'All three delts · Core', c:'--shoul',
-        ex:['shoulderpress','arnold','lateral','revfly','mcgillcurl','deadbug','plank']},
+        ex:['shoulderpress','arnold','lateral','revfly','mcgillcurl','deadbug','plank'],
+        gym:['seatedpress','cablelateral','facepull','lateral','pallof','mcgillcurl','inclinewalk']},
   armsday:{name:'Arms Day', focus:'Biceps · Triceps · Forearms', c:'--arms',
-        ex:['curl','hammer','concentration','ohext','skullcrusher','kickback','diamondpushup']},
+        ex:['curl','hammer','concentration','ohext','skullcrusher','kickback','diamondpushup'],
+        gym:['bbcurl','pushdown','hammer','skullcrusher','concentration','inclinewalk']},
   coreday:{name:'Core + Mobility', focus:'Abs · Obliques · Stability', c:'--core',
-        ex:['twist','deadbug','sideplank','birddog']},
-  rest:{name:'Rest Day', focus:'Recovery', c:'--restc', ex:[]}
+        ex:['twist','deadbug','sideplank','birddog'],
+        gym:['pallof','deadbug','sideplank','birddog','inclinewalk'], gymFocus:'Anti-rotation · Abs · Obliques · Stability'},
+  rest:{name:'Rest Day', focus:'Recovery', c:'--restc', ex:[], gym:[]}
 };
+/* Where you train. Stored in Drive as 'place'; never rename these two. */
+const PLACES = ['gym','home'];
+const PLACE_LABEL = {gym:'Gym', home:'Home'};
+const EQ_LABEL = {bench:'Gym · bench', barbell:'Gym · barbell', cable:'Gym · cable pulley', machine:'Gym · machine', cardio:'Gym · cardio machine'};
 /* Plans. Each muscle: ppl6 and ul4 twice a week, full3 two to three times, bro5 once. Keys are saved in Drive, so never rename them. */
 const SCHEDULES = {
   ppl6:  ['push','pull','legs','push','pull','legs','rest'],
@@ -1158,14 +1389,15 @@ const STRIP_LABEL = {push:'Push', pull:'Pull', legs:'Legs + Core', chest:'Chest'
   legsday:'Legs', shouldersday:'Delts + abs', armsday:'Arms', coreday:'Core', rest:'Rest',
   upperA:'Upper A', lowerA:'Lower A', upperB:'Upper B', lowerB:'Lower B', fullA:'Full A', fullB:'Full B', fullC:'Full C'};
 const LIB_GROUPS = [
-  ['Chest', '--push', 'Presses, flys, and push-up varieties', ['floorpress','squeeze','fly','pullover','pushup']],
-  ['Upper back', '--pull', 'Rows, flys, and trap work', ['row','onearmrow','revfly','shrug','renegade']],
-  ['Hinge & lower back', '--pull', 'Hip hinges (hamstrings and glutes do the work, the lower back holds still) and spinal-stability moves', ['rdl','slrdl','goodmorning','superman','birddog']],
-  ['Shoulders', '--shoul', 'Presses and raises for the front and side delts; the rear delts live under Upper back (reverse fly)', ['shoulderpress','arnold','lateral','frontraise']],
-  ['Biceps', '--arms', 'Curl varieties for biceps and forearms', ['curl','hammer','concentration','reversecurl']],
-  ['Triceps', '--arms', 'Extensions and close-grip pressing', ['ohext','skullcrusher','kickback','diamondpushup']],
-  ['Legs', '--legs', 'Squats, lunges, bridges and calves; the hinges are under Hinge & lower back', ['goblet','sumo','lunge','stepup','bulgarian','bridge','calf']],
-  ['Abs', '--core', 'Flexion, rotation, and anti-movement core work', ['crunch','twist','legraise','deadbug','plank','sideplank']],
+  ['Chest', '--push', 'Presses, flys, and push-up varieties; at the gym, bench and barbell presses', ['floorpress','squeeze','fly','pullover','pushup','dbbench','inclinedb','bbbench']],
+  ['Upper back', '--pull', 'Rows, pulldowns, flys, and trap work', ['row','onearmrow','revfly','shrug','renegade','latpull','cablerow','csrow','facepull']],
+  ['Hinge & lower back', '--pull', 'Hip hinges (hamstrings and glutes do the work, the lower back holds still) and spinal-stability moves', ['rdl','slrdl','goodmorning','superman','birddog','pullthrough']],
+  ['Shoulders', '--shoul', 'Presses and raises for the front and side delts; the rear delts live under Upper back (reverse fly, face pull)', ['shoulderpress','arnold','lateral','frontraise','seatedpress','cablelateral']],
+  ['Biceps', '--arms', 'Curl varieties for biceps and forearms', ['curl','hammer','concentration','reversecurl','bbcurl']],
+  ['Triceps', '--arms', 'Extensions, pushdowns and close-grip pressing', ['ohext','skullcrusher','kickback','diamondpushup','pushdown']],
+  ['Legs', '--legs', 'Squats, lunges, bridges, calves and the leg machines; the hinges are under Hinge & lower back', ['goblet','sumo','lunge','stepup','bulgarian','bridge','calf','legext','legcurl','hipthrust']],
+  ['Abs', '--core', 'Flexion, rotation, and anti-movement core work', ['crunch','twist','legraise','deadbug','plank','sideplank','pallof']],
+  ['Cardio', '--cardio', 'Treadmill, spin bike and elliptical: gym warm-ups, finishers and rest-day walks', ['inclinewalk','bike','elliptical']],
   ['Back care', '--care', 'Stretches, asanas, and spine-safe core for people who sit all day', ['pelvictilt','catcow','childpose','cobra','kneechest','supinetwist','figure4','hamstring','hipflexor','openbook','bwbridge','mcgillcurl','standext','doorway']]
 ];
 const MUSCLES = LIB_GROUPS.map(g=>g[0]);
@@ -1176,7 +1408,7 @@ const CARE = [
   {id:'reset', name:'Spine Reset', when:'Every day · about 15 minutes · at least half an hour after getting up (walk, shower, breakfast first), or when you get home. Not straight out of bed: the discs are fullest then and dislike sustained bending.',
    desc:'The core of the back-pain fix: eleven gentle floor moves that undo a day of sitting — free the hips, decompress the spine, wake up the glutes. Each run of bending moves is followed by one that arches the other way: Sphinx after Knee to Chest and Child\'s Pose, the hip-flexor stretch after Figure-4, the bridge at the end. Nothing here should hurt; if a move does, skip it today and come back to it next week. If you feel worse ten minutes later, do Sphinx instead.',
    ex:['pelvictilt','catcow','kneechest','childpose','cobra','figure4','hamstring','hipflexor','supinetwist','openbook','bwbridge']},
-  {id:'big3', name:'Core That Protects the Back', when:'Every day if you can, at least 3 times a week · about 12 minutes · after a workout or the Spine Reset, never straight out of bed. On the Push / Pull / Legs plan, side plank and dead bug are already in Legs + Core; on the other plans do the whole routine.',
+  {id:'big3', name:'Core That Protects the Back', when:'Every day if you can, at least 3 times a week · about 12 minutes · after a workout or the Spine Reset, never straight out of bed. On the Push / Pull / Legs plan, Legs + Core already has the side plank (and the dead bug at home); on the other plans do the whole routine.',
    desc:'Dr Stuart McGill\'s "Big 3" (curl-up, side plank, bird dog) plus the dead bug. They build endurance in the muscles that hold your spine still — which is what stops it being irritated by every chair and every lift.',
    ex:['mcgillcurl','sideplank','birddog','deadbug']},
   {id:'desk', name:'Desk Break', when:'Every 30–45 minutes of sitting · 90 seconds · no mat, no changing',
@@ -1204,7 +1436,19 @@ const SPINE = {
   bulgarian:'Keep the torso tall and the front shin near vertical. Hold a wall if balance makes you arch.',
   arnold:'Same rule as the shoulder press: ribs down and abs braced. If you catch yourself leaning back as the weight passes your face, sit with your back against a wall.',
   frontraise:'Ribs down, no hip bounce. If you have to lean back to finish the raise, the weight is too heavy.',
-  ohext:'Overhead load pulls the ribs up and the lower back into an arch. Brace your abs, or do it seated with your back supported.'
+  ohext:'Overhead load pulls the ribs up and the lower back into an arch. Brace your abs, or do it seated with your back supported.',
+  bbbench:'Keep your hips on the bench and your feet flat. Lifting the hips to squeeze out a rep turns the press into a back bend.',
+  latpull:'Sit tall with your thighs locked under the pad. Leaning far back and yanking swings the load through the lower back; 10–15° of lean is all you need.',
+  cablerow:'Reach forward with your arms, not by rounding your back, and do not rock back to start each pull. Soft knees take the strain off the lower back.',
+  csrow:'The friendliest row for a sore back: the bench holds your chest, so the lower back has nothing to do. The best swap for any bent-over row.',
+  pullthrough:'Light weight, slow reps. The cable teaches the hip hinge without a heavy weight in your hands; move on to the dumbbell RDL only once this feels easy and pain-free.',
+  seatedpress:'The back-safe way to press overhead: keep your whole back against the pad, and set the bench one notch below upright, not fully vertical.',
+  hipthrust:'Stop at a straight line from shoulders to knees, ribs down and chin tucked. Pushing the hips higher only bends the lower back.',
+  legcurl:'Sit with your back against the pad. On a lying station, keep your hips pressed into the bench; when they lift, the lower back arches.',
+  pallof:'One of the best back-protecting core moves, because the job is to stop a twist. Start with a light weight and stand closer to the tower to make it easier.',
+  inclinewalk:'Walking is one of the best things for a back that sits all day. Start on a low incline (2–4 %), walk tall, and let your arms swing.',
+  bike:'Sit upright with the handlebars as high as they go. If the saddle makes your back ache, use the elliptical or the treadmill instead.',
+  elliptical:'Stand tall over the pedals rather than leaning on the handles.'
 };
 
 
@@ -1269,7 +1513,26 @@ const EXM = {
   bwbridge:{p:['glutes'], s:['hamstrings','lowerback']},
   mcgillcurl:{p:['abs'], s:[]},
   standext:{p:['lowerback'], s:['hipflexors']},
-  doorway:{p:['chest','frontdelts'], s:[]}
+  doorway:{p:['chest','frontdelts'], s:[]},
+  bbbench:{p:['chest','triceps'], s:['frontdelts']},
+  dbbench:{p:['chest','triceps'], s:['frontdelts']},
+  inclinedb:{p:['chest','frontdelts'], s:['triceps']},
+  latpull:{p:['lats'], s:['biceps','upperback','reardelts']},
+  cablerow:{p:['lats','upperback'], s:['biceps','reardelts']},
+  csrow:{p:['upperback','lats'], s:['reardelts','biceps']},
+  facepull:{p:['reardelts','upperback'], s:['traps']},
+  pullthrough:{p:['glutes','hamstrings'], s:['lowerback']},
+  seatedpress:{p:['frontdelts','sidedelts'], s:['triceps']},
+  cablelateral:{p:['sidedelts'], s:['traps']},
+  bbcurl:{p:['biceps'], s:['forearms']},
+  pushdown:{p:['triceps'], s:[]},
+  legext:{p:['quads'], s:[]},
+  legcurl:{p:['hamstrings'], s:['calves']},
+  hipthrust:{p:['glutes'], s:['hamstrings','quads']},
+  pallof:{p:['abs','obliques'], s:['frontdelts']},
+  inclinewalk:{p:['glutes','calves'], s:['hamstrings','quads']},
+  bike:{p:['quads'], s:['glutes','hamstrings','calves']},
+  elliptical:{p:['quads','glutes'], s:['hamstrings','calves','chest','upperback']}
 };
 /* Body shapes on a 100 × 220 canvas: [muscle keys that light it up, kind, ...geometry]. */
 const MM_SHAPES = {
@@ -1335,13 +1598,20 @@ let complete = sGet('dd-complete',{});
 let customEx = sGet('dd-customex',{});   // {dayIdx:{add:[exId,...], remove:[exId,...]}}
 let logs = sGet('dd-log',{});            // {exId:[{d:'YYYY-MM-DD', v:'12 kg × 10'}]}
 let standEvery = sGet('dd-stand',0);     // minutes between stand-up reminders, 0 = off
+let place = sGet('dd-place','gym');      // where you train: 'gym' or 'home'
+if(!PLACES.includes(place)) place='gym';
 function todayKey(d){ d=d||new Date();
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function weekdayIdx(d){ d=d||new Date(); return (d.getDay()+6)%7; }
 function dateForWeekday(idx){ const now=new Date(); const d=new Date(now); d.setDate(now.getDate()+idx-weekdayIdx(now)); return d; }
 let selectedDay = weekdayIdx();
 let pickerFilter = 'all';
-function dayCustom(idx){ const c=customEx[idx]; return {add:(c&&Array.isArray(c.add)?c.add:[]), remove:(c&&Array.isArray(c.remove)?c.remove:[]), swap:(c&&c.swap&&typeof c.swap==='object'?c.swap:{})}; }
+/* Day edits are kept per place: home days under '0'..'6' (the keys they always had), gym days under 'g0'..'g6'. */
+function ck(idx){ return (place==='gym'?'g':'')+idx; }
+function baseList(type){ const w=WORKOUTS[type]; return (place==='gym' && w.gym ? w.gym : w.ex); }
+function focusOf(w){ return (place==='gym' && w.gymFocus) || w.focus; }
+function placeOK(id){ return place==='gym' || !EXR[id].eq; }   // Home leaves out what needs the gym
+function dayCustom(idx){ const c=customEx[ck(idx)]; return {add:(c&&Array.isArray(c.add)?c.add:[]), remove:(c&&Array.isArray(c.remove)?c.remove:[]), swap:(c&&c.swap&&typeof c.swap==='object'?c.swap:{})}; }
 /* Persistence seams. The build swaps each body for a Drive write; the source keeps localStorage. */
 function saveCustom(idx){ sSet('dd-customex', customEx); }
 function persistProgress(dk){ sSet('dd-progress',progress); }
@@ -1349,8 +1619,9 @@ function persistComplete(dk){ sSet('dd-complete',complete); }
 function persistLog(exId){ sSet('dd-log',logs); }
 function persistMode(){ sSet('dd-mode',mode); }
 function persistStand(min){ sSet('dd-stand',min); }
+function persistPlace(){ sSet('dd-place',place); }
 /* Data from Drive or a backup may be malformed or name an exercise that no longer exists: keep only what the views can use. */
-function cleanCustom(o){ const out={}; Object.keys(o||{}).forEach(k=>{ const c=o[k]; if(!c||typeof c!=='object'||!/^[0-6]$/.test(String(k))) return;
+function cleanCustom(o){ const out={}; Object.keys(o||{}).forEach(k=>{ const c=o[k]; if(!c||typeof c!=='object'||!/^g?[0-6]$/.test(String(k))) return;
   const add=(Array.isArray(c.add)?c.add:[]).filter(id=>EXR[id]), remove=(Array.isArray(c.remove)?c.remove:[]).filter(id=>EXR[id]), swap={};
   Object.keys(c.swap&&typeof c.swap==='object'?c.swap:{}).forEach(f=>{ if(EXR[f]&&EXR[c.swap[f]]) swap[f]=c.swap[f]; });
   if(add.length||remove.length||Object.keys(swap).length) out[k]={add, remove, swap}; }); return out; }
@@ -1359,15 +1630,15 @@ function cleanProgress(o){ const out={}; Object.keys(o||{}).forEach(dk=>{ const 
 function effectiveList(idx){
   const type = SCHEDULES[mode][idx];
   const cu = dayCustom(idx);
-  const base = (type==='rest' ? [] : WORKOUTS[type].ex.slice()).map(id=>cu.swap[id]||id);
+  const base = (type==='rest' ? [] : baseList(type).slice()).map(id=>cu.swap[id]||id);
   const list = base.filter(id=>EXR[id] && !cu.remove.includes(id));
   cu.add.forEach(id=>{ if(EXR[id] && !list.includes(id)) list.push(id); });
   return {type, list};
 }
 function commitCustom(idx, cu){
   const swap=cu.swap||{};
-  if(cu.add.length===0 && cu.remove.length===0 && Object.keys(swap).length===0) delete customEx[idx];
-  else customEx[idx]={add:cu.add, remove:cu.remove, swap};
+  if(cu.add.length===0 && cu.remove.length===0 && Object.keys(swap).length===0) delete customEx[ck(idx)];
+  else customEx[ck(idx)]={add:cu.add, remove:cu.remove, swap};
   saveCustom(idx);
   recomputeComplete(idx);
   renderToday(); renderStrip();
@@ -1403,7 +1674,14 @@ function recomputeComplete(dayIdx){
   if(fin!==was) persistComplete(dk);
   return fin;
 }
-function setMode(m){ if(!SCHEDULES[m]||m===mode) return; mode=m; persistMode(); for(let i=0;i<7;i++) recomputeComplete(i); renderStrip(); renderWeek(); renderToday(); }
+/* Switching plan or place changes the lists, so today and the days ahead are re-checked; a day already
+   trained keeps its tick, whatever it was trained with. */
+function recheckAhead(){ for(let i=weekdayIdx();i<7;i++) recomputeComplete(i); }
+function setMode(m){ if(!SCHEDULES[m]||m===mode) return; mode=m; persistMode(); recheckAhead(); renderStrip(); renderWeek(); renderToday(); }
+function setPlace(p){ if(!PLACES.includes(p)||p===place) return; place=p; persistPlace();   // saved first: every save re-reads the store
+  if(place==='home' && !homeGroup(pickerFilter)) pickerFilter='all';
+  recheckAhead(); renderStrip(); renderWeek(); renderToday(); }
+function homeGroup(m){ if(m==='all') return true; const g=LIB_GROUPS.find(x=>x[0]===m); return !!g && g[3].some(id=>!EXR[id].eq); }
 
 /* ============================================================
    3D renderer
@@ -1430,8 +1708,8 @@ const SEGS = [['neck','hipC'],['shL','shR'],['hipL','hipR'],
 const PT_KEYS = ['head','neck','hipC','shL','shR','hipL','hipR','elL','elR','wrL','wrR','knL','knR','anL','anR','toL','toR'];
 
 function precompute(ex){
-  const A = buildPose(ex.p[0], ex.bell, ex.bellAxis);
-  const B = buildPose(ex.p[1], ex.bell, ex.bellAxis);
+  const A = buildPose(ex.p[0], ex.bell, ex.bellAxis, ex.padSide);
+  const B = buildPose(ex.p[1], ex.bell, ex.bellAxis, ex.padSide);
   // auto center & radius over both frames
   let sx=0,sy=0,sz=0,cnt=0;
   const all=[];
@@ -1439,10 +1717,18 @@ function precompute(ex){
                      f.bells.forEach(b=>{ all.push(b[0],b[1]); }); });
   const c=[sx/cnt, sy/cnt, sz/cnt];
   let r=0; all.forEach(p=>{ r=Math.max(r, Math.hypot(p[0]-c[0], p[1]-c[1], p[2]-c[2])); });
-  (ex.props||[]).forEach(pr=>{ const b=pr.box;
-    r=Math.max(r, Math.hypot(b[0]-c[0],b[1]-c[1],b[2]-c[2]), Math.hypot(b[0]+b[3]-c[0],b[1]+b[4]-c[1],b[2]+b[5]-c[2])); });
+  propPoints(ex).forEach(p=>{ r=Math.max(r, Math.hypot(p[0]-c[0],p[1]-c[1],p[2]-c[2])); });
   r=Math.max(r,46);
   return {A,B,center:c,rad:r};
+}
+/* Props: box = a bench or seat [x,y,z,w,h,d]; seg = one line [a,b] (a pulley column, a frame tube);
+   quad = four corners of a flat pad, for the tilted back of an incline bench. The cable's pulley point counts too. */
+function boxCorners(b){ const [bx,by,bz,w,h,d]=b; return [[bx,by,bz],[bx+w,by,bz],[bx+w,by,bz+d],[bx,by,bz+d],[bx,by+h,bz],[bx+w,by+h,bz],[bx+w,by+h,bz+d],[bx,by+h,bz+d]]; }
+function propPoints(ex){
+  const out=[];
+  (ex.props||[]).forEach(pr=>{ if(pr.box) out.push(...boxCorners(pr.box)); else if(pr.seg) out.push(...pr.seg); else if(pr.quad) out.push(...pr.quad); });
+  if(ex.cable) out.push(ex.cable.at);
+  return out;
 }
 function lerp3(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
 
@@ -1517,19 +1803,31 @@ function draw(a, p){
     p1=proj([g,0,-66]); p2=proj([g,0,66]);
     ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y); ctx.stroke();
   }
-  // props (bench/chair): box edges
+  // props (bench, chair, machine frame): box edges, single lines, flat pads
   (ex.props||[]).forEach(pr=>{
-    const [bx,by,bz,w,h,d]=pr.box;
-    const v=[[bx,by,bz],[bx+w,by,bz],[bx+w,by,bz+d],[bx,by,bz+d],
-             [bx,by+h,bz],[bx+w,by+h,bz],[bx+w,by+h,bz+d],[bx,by+h,bz+d]].map(proj);
-    const E=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
     ctx.strokeStyle=COLORS.muted; ctx.globalAlpha=0.55; ctx.lineWidth=1.4;
-    E.forEach(e=>{ ctx.beginPath(); ctx.moveTo(v[e[0]].x,v[e[0]].y); ctx.lineTo(v[e[1]].x,v[e[1]].y); ctx.stroke(); });
+    if(pr.box){
+      const v=boxCorners(pr.box).map(proj);
+      const E=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+      E.forEach(e=>{ ctx.beginPath(); ctx.moveTo(v[e[0]].x,v[e[0]].y); ctx.lineTo(v[e[1]].x,v[e[1]].y); ctx.stroke(); });
+    }else if(pr.seg){
+      const a=proj(pr.seg[0]), b=proj(pr.seg[1]); ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    }else if(pr.quad){
+      const v=pr.quad.map(proj); ctx.beginPath(); ctx.moveTo(v[0].x,v[0].y); v.slice(1).forEach(q=>ctx.lineTo(q.x,q.y)); ctx.closePath(); ctx.stroke();
+    }
   });
   // interpolate pose
   const pts={};
   PT_KEYS.forEach(k=>{ pts[k]=lerp3(pre.A.pts[k], pre.B.pts[k], p); });
-  const bells = pre.A.bells.map((b,i)=>[lerp3(b[0], pre.B.bells[i][0], p), lerp3(b[1], pre.B.bells[i][1], p)]);
+  const bells = pre.A.bells.map((b,i)=>[lerp3(b[0], pre.B.bells[i][0], p), lerp3(b[1], pre.B.bells[i][1], p), b[2]||'db']);
+  // a cable runs from the pulley to the handle, or to both hands for a rope
+  if(ex.cable){
+    const at=proj(ex.cable.at), f=ex.cable.from;
+    const ends = f==='both'? [pts.wrL, pts.wrR] : f==='wristR'? [pts.wrR] : [mid3(pts.wrL, pts.wrR)];
+    ctx.strokeStyle=COLORS.muted; ctx.globalAlpha=0.8; ctx.lineWidth=1.3;
+    ends.forEach(e=>{ const q=proj(e); ctx.beginPath(); ctx.moveTo(at.x,at.y); ctx.lineTo(q.x,q.y); ctx.stroke(); });
+    ctx.beginPath(); ctx.arc(at.x, at.y, 3.2, 0, Math.PI*2); ctx.stroke();
+  }
   // depth-sorted strokes
   const items=[];
   SEGS.forEach(sg=>{
@@ -1540,7 +1838,7 @@ function draw(a, p){
   items.push({z:hp.z, kind:'head', p:hp});
   bells.forEach(b=>{
     const p1=proj(b[0]), p2=proj(b[1]);
-    items.push({z:(p1.z+p2.z)/2, kind:'bell', p1, p2});
+    items.push({z:(p1.z+p2.z)/2, kind:'bell', p1, p2, t:b[2]});
   });
   items.sort((u,v)=>u.z-v.z); // far first
   const zs=items.map(i=>i.z), zmin=Math.min(...zs), zmax=Math.max(...zs), zr=(zmax-zmin)||1;
@@ -1553,11 +1851,15 @@ function draw(a, p){
     }else if(it.kind==='head'){
       ctx.strokeStyle=COLORS.fig; ctx.lineWidth=3.2+1.2*t;
       ctx.beginPath(); ctx.arc(it.p.x,it.p.y, LEN.headR*it.p.s, 0, Math.PI*2); ctx.stroke();
+    }else if(it.t==='pad'){ // a machine's roller pad: thick and grey, it is the machine, not the weight
+      ctx.strokeStyle=COLORS.muted; ctx.lineWidth=4.2*it.p1.s;
+      ctx.beginPath(); ctx.moveTo(it.p1.x,it.p1.y); ctx.lineTo(it.p2.x,it.p2.y); ctx.stroke();
     }else{
       ctx.strokeStyle=COLORS.accent; ctx.lineWidth=2.6;
       ctx.beginPath(); ctx.moveTo(it.p1.x,it.p1.y); ctx.lineTo(it.p2.x,it.p2.y); ctx.stroke();
       ctx.fillStyle=COLORS.accent;
-      [it.p1,it.p2].forEach(pp=>{ ctx.beginPath(); ctx.arc(pp.x,pp.y, 3.4*pp.s, 0, Math.PI*2); ctx.fill(); });
+      const r = it.t==='plates'? 6 : it.t==='grip'? 1.6 : 3.4;   // plates on a barbell, a plain end on a handle or bar
+      [it.p1,it.p2].forEach(pp=>{ ctx.beginPath(); ctx.arc(pp.x,pp.y, r*pp.s, 0, Math.PI*2); ctx.fill(); });
     }
   });
   ctx.globalAlpha=1;
@@ -1600,6 +1902,9 @@ const SCREEN='<rect class="prop" x="88" y="24" width="18" height="26" rx="2"/><p
 const LAPTOP='<path class="prop" d="M76 60 H98 M78 60 L82 44 H100"/>';
 const BED='<rect class="propfill" x="6" y="94" width="108" height="8" rx="2"/>';
 const STAND={head:[60,20], neck:[60,30], hip:[60,62], legs:[[[60,84],[60,104],[70,104]]]};
+const ROWBENCH='<rect class="propfill" x="20" y="82" width="36" height="6" rx="2"/><path class="prop" d="M28 88 V104 M50 88 V104 M94 72 L96 102"/>';
+const PULLSEAT_P='<rect class="propfill" x="30" y="76" width="30" height="6" rx="2"/><path class="prop" d="M45 82 V104"/><rect class="propfill" x="58" y="62" width="16" height="5" rx="2"/>';
+const TREAD='<rect class="propfill" x="6" y="98" width="98" height="5" rx="2"/><path class="prop" d="M102 98 L108 40 M108 40 H96"/>';
 const SIT={neck:[48,36], hip:[46,70], legs:[[[66,72],[66,104],[76,104]]]};
 const DOS=[
  {title:'Lifting', pairs:[
@@ -1660,6 +1965,22 @@ const DOS=[
        cap:'On your side with a pillow between the knees, or on your back with one under the knees.', why:'Both keep the pelvis level and the lower back in its neutral curve for eight hours.'},
    dont:{fig:{head:[20,88], neck:[30,88], hip:[66,88], legs:[[[82,88],[98,88],[104,84]]], arms:[[[38,80],[26,72]]], props:[BED], mark:[48,86]},
        cap:'Sleep on your stomach.', why:'The lower back hangs in extension and the neck stays twisted to one side all night.'}}]},
+ {title:'At the gym', pairs:[
+  {t:'Seated cable row',
+   do:{fig:{head:[37,38], neck:[36,48], hip:[38,80], legs:[[[62,74],[86,86],[90,78]]], arms:[[[24,64],[46,68]]], props:[ROWBENCH, '<path class="prop" d="M48 68 L106 94"/><circle class="prop" cx="106" cy="94" r="3"/>', '<rect class="db" x="44" y="65" width="6" height="6" rx="2"/>']},
+       cap:'Sit tall, chest up, and pull the handle to your belly while the torso stays still.', why:'The back muscles move the elbows and the spine only holds its shape, so the lower back has nothing to do.'},
+   dont:{fig:{head:[72,50], neck:[63,54], hip:[38,80], bend:[42,52], legs:[[[62,74],[86,86],[90,78]]], arms:[[[74,64],[86,74]]], props:[ROWBENCH, '<path class="prop" d="M88 74 L106 94"/><circle class="prop" cx="106" cy="94" r="3"/>', '<rect class="db" x="84" y="71" width="6" height="6" rx="2"/>'], mark:[42,66]},
+       cap:'Round forward to reach the handle, then rock back to start the pull.', why:'Every rep then bends and straightens the lower back under load, which is exactly what a desk-sore back dislikes.'}},
+  {t:'Lat pulldown',
+   do:{fig:{head:[42,30], neck:[42,40], hip:[44,74], legs:[[[66,72],[68,100],[78,102]]], arms:[[[38,58],[50,40]]], props:[PULLSEAT_P, '<path class="prop" d="M51 37 V4"/>', '<rect class="db" x="46" y="36" width="10" height="5" rx="2"/>']},
+       cap:'Pull the bar to your upper chest, elbows down to your sides, with only a slight lean back.', why:'The lats do the pulling and the spine stays long. This is the one pull the home plan could never do.'},
+   dont:{fig:{head:[54,34], neck:[46,42], hip:[44,74], bend:[38,56], legs:[[[66,72],[68,100],[78,102]]], arms:[[[30,50],[34,32]]], props:[PULLSEAT_P, '<path class="prop" d="M35 29 V4"/>', '<rect class="db" x="30" y="28" width="10" height="5" rx="2"/>'], mark:[46,40]},
+       cap:'Pull the bar down behind your neck.', why:'The head has to duck forward out of the way and the shoulders work in their weakest position. Pulling to the chest trains the same muscles without either.'}},
+  {t:'Treadmill',
+   do:{fig:{head:[60,18], neck:[60,28], hip:[60,60], legs:[[[68,80],[76,98],[86,98]],[[52,82],[46,98],[56,98]]], arms:[[[54,46],[64,54]],[[68,44],[58,54]]], props:[TREAD]},
+       cap:'Walk tall at a pace you could talk through, arms swinging, hands free.', why:'Regular walking is gentle, rhythmic movement for the spine, and it has good evidence for keeping back pain from coming back.'},
+   dont:{fig:{head:[80,32], neck:[73,40], hip:[56,62], bend:[60,44], legs:[[[64,82],[62,98],[72,98]],[[50,84],[42,96],[52,98]]], arms:[[[88,46],[100,42]]], props:[TREAD], mark:[56,52]},
+       cap:'Crank up the incline and hang on to the console.', why:'Holding on hunches the back and lets your arms carry you. Lower the incline until you can walk hands-free.'}}]},
  {title:'Training decisions', pairs:[
   {t:'Making progress',
    do:{glyph:'+1 rep', cap:'Add a rep or two each week until every set hits the top of the range, then the smallest weight step.', why:'The Log box on each card tells you which of the two to do next time.'},
@@ -1719,6 +2040,7 @@ function restSeconds(ex){ const r=parseInt(ex.rest,10); return isNaN(r)? 0 : r; 
 function estMinutes(list){
   let s=0;
   list.forEach(id=>{ const ex=EXR[id]; if(!ex) return;
+    if(ex.mins){ s += ex.mins*60; return; }                  // cardio is its own minutes
     if(ex.rxLabel){ s += 65; return; }                       // a back-care dose is one timed block, not N sets
     const m=/^(\d+)\s*×/.exec(ex.sets); let sets=m? parseInt(m[1],10) : 1;
     if(/\/\s*side/i.test(ex.sets)) sets*=2;                   // 3 × 10 / side is six working sets
@@ -1742,7 +2064,7 @@ function exCardHTML(exId, idx, colorVar, dateKey, removable){
   const hold = hm ? parseInt(hm[1],10) : 0;
   const last = dateKey? logLast(exId, dateKey) : null;
   const hist = (logs[exId]||[]).slice(-5).reverse();
-  const showLog = dateKey && !ex.rxLabel;
+  const showLog = dateKey && (!ex.rxLabel || ex.mins);
   const compact = !!(dateKey && removable);                       // Today cards keep the essentials up front
   const pref = compact ? sGet('dd-more:'+exId, null) : null;
   const open = compact ? (pref===null ? (logs[exId]||[]).length<3 : !!pref) : true;
@@ -1752,6 +2074,7 @@ function exCardHTML(exId, idx, colorVar, dateKey, removable){
         <h3 class="ex-name">${esc(ex.name)}</h3>
         ${ex.alt? `<span class="ex-alt">${esc(ex.alt)}</span>`:''}
         <span class="chip">${esc(ex.mus)}</span>
+        ${ex.eq? `<span class="chip eqchip">${esc(EQ_LABEL[ex.eq]||'Gym')}</span>`:''}
         ${ex.opt? '<span class="opt-tag">optional finisher</span>':''}
         ${removable? `<button class="rmbtn" type="button" data-rm="${exId}" title="Remove ${escA(ex.name)} from ${escA(DAY_NAMES[selectedDay])}">Remove</button>`:''}
       </div>
@@ -1766,8 +2089,8 @@ function exCardHTML(exId, idx, colorVar, dateKey, removable){
       ${SPINE[exId]? `<p class="spine"><b>Sore back?</b> ${esc(SPINE[exId])}</p>`:''}`;
   const logHtml = showLog? `<div class="logwrap">
         <span class="lbl">Log</span>
-        <input class="loginp" data-log="${exId}" placeholder="12 kg each × 10" value="${escA(logToday(exId,dateKey))}" aria-label="Weight and reps used for ${escA(ex.name)}" maxlength="40">
-        ${last? `<span class="loglast">last: <b>${esc(last.v)}</b> · ${fmtDate(last.d)}</span>` : '<span class="loglast">first time — note the weight you used</span>'}
+        <input class="loginp" data-log="${exId}" placeholder="${escA(ex.ph || (ex.eq==='machine'||ex.eq==='cable'? 'plate 5 × 12' : ex.eq==='barbell'? '30 kg × 8' : '12 kg each × 10'))}" value="${escA(logToday(exId,dateKey))}" aria-label="Weight and reps used for ${escA(ex.name)}" maxlength="40">
+        ${last? `<span class="loglast">last: <b>${esc(last.v)}</b> · ${fmtDate(last.d)}</span>` : `<span class="loglast">first time — note ${ex.mins? 'the minutes and speed or level' : ex.eq==='machine'||ex.eq==='cable'? 'the plate the pin is in' : 'the weight you used'}</span>`}
         ${last && progressHint(ex,last)? `<span class="loghint">${esc(progressHint(ex,last))}</span>`:''}
         ${hist.length>1? `<details class="loghist"><summary>History</summary><ul>${hist.map(e=>`<li><b>${esc(e.v)}</b><span>${fmtDate(e.d)}</span></li>`).join('')}</ul></details>`:''}
       </div>`:'';
@@ -1776,6 +2099,7 @@ function exCardHTML(exId, idx, colorVar, dateKey, removable){
         ${dateKey? `<button class="donebtn" type="button" data-ex="${exId}" aria-pressed="${done?'true':'false'}">${done?'Done ✓':'Mark done'}</button>`:''}
         ${dateKey && rs? `<button class="restbtn" type="button" data-rest="${rs}" title="Start the rest timer">Rest ${rs} s ▶</button>`:''}
         ${dateKey && hold? `<button class="restbtn" type="button" data-rest="${hold}" title="Count the hold">Hold ${hold} s ▶</button>`:''}
+        ${dateKey && ex.mins? `<button class="restbtn" type="button" data-rest="${ex.mins*60}" title="Count the minutes on the timer bar">Time ${ex.mins} min ▶</button>`:''}
         ${removable? `<button class="swapbtn" type="button" data-swap="${exId}" title="Swap for another exercise from the same group">Swap ⇄</button>`:''}
         ${refLinks(exId)}
       </div>`;
@@ -1836,15 +2160,15 @@ function mountCardExtras(root, dk){
 function pickerHTML(dayIdx, currentList){
   const have = new Set(currentList);
   const filter = pickerFilter;
-  const candidates = Object.keys(EXR).filter(id=> !have.has(id) && (filter==='all' || EXR[id].mus===filter));
+  const candidates = Object.keys(EXR).filter(id=> !have.has(id) && placeOK(id) && (filter==='all' || EXR[id].mus===filter));
   candidates.sort((a,b)=> EXR[a].mus===EXR[b].mus ? EXR[a].name.localeCompare(EXR[b].name) : EXR[a].mus.localeCompare(EXR[b].mus));
   return `
     <div class="picker">
       <h2>Add an exercise</h2>
-      <p class="gsub">Keep the plan above and layer in your own picks — filter by muscle, then tap to add.</p>
+      <p class="gsub">Keep the plan above and layer in your own picks — filter by muscle, then tap to add.${place==='home'? ' On Home, exercises that need the gym are left out.':''}</p>
       <div class="pickerchips" role="group" aria-label="Filter by muscle">
         <button class="pchip" data-f="all" aria-pressed="${filter==='all'}">All</button>
-        ${MUSCLES.map(m=>`<button class="pchip" data-f="${esc(m)}" aria-pressed="${filter===m}">${esc(m)}</button>`).join('')}
+        ${MUSCLES.filter(m=>place==='gym'||homeGroup(m)).map(m=>`<button class="pchip" data-f="${esc(m)}" aria-pressed="${filter===m}">${esc(m)}</button>`).join('')}
       </div>
       <div class="pickergrid">
         ${candidates.length? candidates.map(id=>`
@@ -1916,12 +2240,12 @@ function renderToday(){
   const jumpBtn = isRealToday? '' : `<button class="jumpbtn" type="button" id="jumptoday">Jump to today →</button>`;
   const todayPill = isRealToday? '<span class="todaypill">Today</span>' : '';
 
-  const isFlare = list.length>0 && list.every(id=>EXR[id].rxLabel);
+  const isFlare = list.length>0 && list.every(id=>EXR[id].mus==='Back care');
   const isCustomSession = type==='rest' && list.length>0;
   const headerColor = isFlare ? '--care' : type==='rest' ? (isCustomSession? '--core':'--restc') : wo.c;
   const headerName = isFlare ? 'Spine Reset' : isCustomSession? 'Custom Session' : (type==='rest'? 'Rest Day' : wo.name);
   const nameHtml = esc(headerName).replace(' ', ' <span class="accent">')+'</span>';
-  const focusPart = isFlare ? ' · flare-up day, the workout waits' : type!=='rest' ? ' · '+esc(wo.focus) : '';
+  const focusPart = isFlare ? ' · flare-up day, the workout waits' : type!=='rest' ? ' · '+esc(focusOf(wo)) : '';
   const estPart = list.length? ` · ≈ ${estMinutes(list)} min` : '';
   const sub = `${esc(DAY_NAMES[dayIdx])}${todayPill} · ${dateLabel}${focusPart} · ${list.length} exercise${list.length===1?'':'s'}${estPart}${list.length? ` · <span id="subdone">${doneCountText(dk,list)}</span>`:''}`;
   const rp = isFlare? null : sameTypeInfo(dayIdx);
@@ -1945,10 +2269,10 @@ function renderToday(){
       <div class="restcard">
         <h2>${isNaturalRest? 'Recover':'Nothing scheduled'}</h2>
         <p>${isNaturalRest
-          ? 'No dumbbells scheduled — muscles grow while they recover, not while they work.'
+          ? 'No lifting scheduled — muscles grow while they recover, not while they work.'
           : `You removed every exercise from ${esc(DAY_NAMES[dayIdx])}. Add some below, or reset to the default ${esc(wo.name)}.`}</p>
         ${isNaturalRest? `<ul>
-            <li>Take a 20–30 minute walk.</li>
+            <li>${place==='gym'? 'Walk 20–30 minutes on the treadmill at an easy pace you could talk through (incline 0–4 %), or outside. Walking is the best everyday medicine for a back that sits all day.' : 'Take a 20–30 minute walk.'}</li>
             <li>Do the <b>Spine Reset</b> from the Back care tab — 15 minutes on the floor is the best thing you can do for a stiff back today.</li>
             <li>Played badminton or cricket? That was your session. Aim for 7–9 hours of sleep and eat enough protein (~1.6 g per kg of bodyweight).</li>
           </ul>
@@ -1969,7 +2293,7 @@ function renderToday(){
       <details class="warm" id="warmbox"${sGet('dd-warm',true)?' open':''}>
         <summary><h2>Warm-up first · 5 minutes</h2></summary>
         <ol>
-          <li>60 seconds of marching or jumping jacks to raise your heart rate</li>
+          <li>${place==='gym'? '5 minutes easy on the elliptical or spin bike (sit tall, handlebars high), or a brisk treadmill walk' : '60 seconds of marching or jumping jacks to raise your heart rate'}</li>
           <li>${warmBullet}</li>
           <li>Do the first set of the first one or two exercises light — about half your working weight</li>
         </ol>
@@ -2008,7 +2332,7 @@ function renderToday(){
   });
   root.querySelectorAll('.swapbtn').forEach(b=>b.addEventListener('click', ()=>{
     const from=b.getAttribute('data-swap'); const card=b.closest('.ex-card'); const old=card.querySelector('.swapsel'); if(old){ old.remove(); return; }
-    const grp=LIB_GROUPS.find(g=>g[3].includes(from)); const cands=(grp?grp[3]:[]).filter(id=>id!==from && !list.includes(id));
+    const grp=LIB_GROUPS.find(g=>g[3].includes(from)); const cands=(grp?grp[3]:[]).filter(id=>id!==from && !list.includes(id) && placeOK(id));
     const sel=document.createElement('select'); sel.className='swapsel'; sel.setAttribute('aria-label','Swap '+EXR[from].name+' for');
     sel.innerHTML='<option value="">Swap for…</option>'+cands.map(id=>`<option value="${id}">${esc(EXR[id].name)}</option>`).join('');
     sel.addEventListener('change', ()=>{ if(sel.value) swapOnDay(dayIdx, from, sel.value); });
@@ -2017,7 +2341,7 @@ function renderToday(){
   const jt=document.getElementById('jumptoday');
   if(jt) jt.addEventListener('click', ()=>{ selectedDay=wd; renderToday(); renderStrip(); });
   const rb=document.getElementById('resetday');
-  if(rb) rb.addEventListener('click', ()=>{ delete customEx[dayIdx]; saveCustom(dayIdx); recomputeComplete(dayIdx); renderToday(); renderStrip(); });
+  if(rb) rb.addEventListener('click', ()=>{ delete customEx[ck(dayIdx)]; saveCustom(dayIdx); recomputeComplete(dayIdx); renderToday(); renderStrip(); });
   const fb=document.getElementById('flarebtn');
   if(fb) fb.addEventListener('click', ()=>{ commitCustom(dayIdx, {add:CARE[0].ex.slice(), remove:list.slice(), swap:{}}); toast(`${DAY_NAMES[dayIdx]} is now the Spine Reset. Reset the day when your back settles.`); });
   const wb=document.getElementById('warmbox'); if(wb) wb.addEventListener('toggle', ()=>sSet('dd-warm', wb.open));
@@ -2044,6 +2368,11 @@ function renderWeek(){
       <div class="sub">This week: ${doneDays.length} of ${sessions} sessions done${streak? ` · streak: ${streak} session${streak===1?'':'s'}`:''}</div></div>
       ${trained.length? muscleMapHTML(tm.p, tm.s, 'Trained this week') : ''}
     </div>
+    <div class="modegroup" role="group" aria-label="Where you train">
+      <span class="lab">Where:</span>
+      <button class="modebtn" type="button" data-place="gym" aria-pressed="${place==='gym'}">Apartment gym</button>
+      <button class="modebtn" type="button" data-place="home" aria-pressed="${place==='home'}">Home dumbbells</button>
+    </div>
     <div class="modegroup" role="group" aria-label="Plan mode">
       <span class="lab">Plan:</span>
       ${Object.keys(SCHEDULES).map(m=>`<button class="modebtn" type="button" data-mode="${m}" aria-pressed="${mode===m}">${MODE_LABELS[m]}</button>`).join('')}
@@ -2052,13 +2381,13 @@ function renderWeek(){
       ${days.map(({t,i,list,dk})=>{
         const wo=WORKOUTS[t]; const isToday=i===wd; const isDone=list.length>0&&complete[dk]; const cu=dayCustom(i);
         const edited=cu.add.length||cu.remove.length||Object.keys(cu.swap).length;
-        const isFlare=list.length>0&&list.every(id=>EXR[id].rxLabel); const custom=t==='rest'&&list.length>0;
+        const isFlare=list.length>0&&list.every(id=>EXR[id].mus==='Back care'); const custom=t==='rest'&&list.length>0;
         const color=isFlare?'--care':custom?'--core':wo.c;
-        const title=isFlare?'Spine Reset (flare-up day)':custom?'Custom Session':t==='rest'?'Recovery — walk & stretch':esc(wo.name)+' — '+esc(wo.focus);
+        const title=isFlare?'Spine Reset (flare-up day)':custom?'Custom Session':t==='rest'?'Recovery — walk & stretch':esc(wo.name)+' — '+esc(focusOf(wo));
         return `<div class="wk-card ${isToday?'today':''}" style="--tc:var(${color})" data-day="${i}">
           <h3><span class="dot"></span><button type="button" class="wkgo" data-day="${i}" aria-label="Open ${DAY_NAMES[i]}: ${escA(isFlare?'Spine Reset':custom?'Custom session':t==='rest'?'Rest':wo.name)}${isDone?', done':''}${isToday?', today':''}">${DAY_NAMES[i]}</button>${isDone?' <span class="wkdone">✓</span>':''}${isToday?' · today':''}${list.length?mmMini(listMuscles(list)):''}</h3>
           <div class="focus">${title}</div>
-          ${list.length?'<ul>'+list.map(id=>'<li>'+esc(EXR[id].name)+(wo.ex.includes(id)?'':' <span class="added" title="not in the base plan">+</span>')+'</li>').join('')+'</ul>':''}
+          ${list.length?'<ul>'+list.map(id=>'<li>'+esc(EXR[id].name)+(baseList(t).includes(id)?'':' <span class="added" title="not in the base plan">+</span>')+'</li>').join('')+'</ul>':''}
           ${edited?'<div class="edited">edited · reset from the Today tab</div>':''}
         </div>`;
       }).join('')}
@@ -2067,8 +2396,10 @@ function renderWeek(){
     <b>Upper / Lower</b> keeps the twice-a-week rhythm in four sessions of 40–55 minutes and leaves Wednesday, Saturday and Sunday free: use it in weeks with
     badminton or cricket, or when your back is flaring up. <b>Full body</b> is the three-session option, most muscles two or three times a week.
     <b>One body part per day</b> trains each muscle once a week with 13–16 sets in one go; keep it only if you strongly prefer it.
-    Progress carries over if you switch. <b>Sport rule:</b> a match counts as a leg day, so no Legs the day before and no overhead pressing on match day. With a Saturday match on the Upper / Lower plan, the match is Friday's Lower session: skip it or move it to Sunday.</p>`;
-  root.querySelectorAll('.modebtn').forEach(btn=>btn.addEventListener('click', ()=>setMode(btn.getAttribute('data-mode'))));
+    Progress carries over if you switch. <b>Gym or Home</b> only changes which exercises fill each day; the plan stays the same, and each place keeps its own day edits.
+    <b>Starting from no exercise with a sore back?</b> Use Full body or Upper / Lower for the first six weeks. <b>Sport rule:</b> a match counts as a leg day, so no Legs the day before and no overhead pressing on match day. With a Saturday match on the Upper / Lower plan, the match is Friday's Lower session: skip it or move it to Sunday.</p>`;
+  root.querySelectorAll('.modebtn[data-mode]').forEach(btn=>btn.addEventListener('click', ()=>setMode(btn.getAttribute('data-mode'))));
+  root.querySelectorAll('.modebtn[data-place]').forEach(btn=>btn.addEventListener('click', ()=>setPlace(btn.getAttribute('data-place'))));
   const go=el=>{ selectedDay=parseInt(el.getAttribute('data-day'),10); renderStrip(); showView('today'); };
   root.querySelectorAll('.wkgo').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); go(b); }));
   root.querySelectorAll('.wk-card').forEach(card=>card.addEventListener('click', ()=>go(card)));
@@ -2080,7 +2411,7 @@ function renderLibrary(){
   root.innerHTML=`
     <div class="dayhead">
       <h1>All <span class="accent">Exercises</span></h1>
-      <div class="sub">Dedicated section per body part — every variety in the plan. Swap any exercise for another from the same group.</div>
+      <div class="sub">Dedicated section per body part — every variety in the plan. Swap any exercise for another from the same group. Cards marked <b>Gym</b> need the apartment gym; everything else works at home too.</div>
     </div>
     ${LIB_GROUPS.map(([title,cvar,sub,ids])=>`
       <div class="lib-group" style="--tc:var(${cvar})">
@@ -2102,7 +2433,8 @@ function renderGuide(){
       <h2>Reading the 3D demonstrations</h2>
       <p>Every exercise card has a 3D figure performing the movement on loop. <b>Drag it with your finger or mouse to rotate
       around the figure</b> — check the side view for back position on hinges and squats, and the front view for elbow and
-      knee paths. The orange pieces are the dumbbells (bodyweight and stretch cards have none). The ¾ / front / side buttons jump to those angles.</p>
+      knee paths. The orange pieces are the weight you hold: dumbbells, the barbell with its plates, or a cable handle. Grey lines are
+      the bench, the machine, and the cable running to its pulley. Bodyweight and stretch cards have none. The ¾ / front / side buttons jump to those angles.</p>
       <p>The figure shows the movement path; it can't see <i>your</i> body. So for each new exercise: watch the linked
       professional guide once, start with a light weight for the first week, and occasionally film yourself from the side —
       comparing your video to the demonstration is the fastest form fix there is.</p>
@@ -2116,6 +2448,28 @@ function renderGuide(){
       </ul>
       <p>Pick one on the Week tab. <b>Swapping varieties:</b> any exercise can be replaced by another from the same muscle
       group with the <b>Swap</b> button on its card, same sets and reps. Rotate varieties every 4–6 weeks to keep progressing.</p>
+
+      <h2>Training at the gym</h2>
+      <p>The <b>Gym / Home</b> buttons above the week switch every plan between the apartment gym and the dumbbells at home. The plan
+      and its days stay the same: Gym fills each day with bench, cable, machine and barbell exercises, Home with the dumbbell ones. Each
+      place keeps its own day edits (Remove, Swap, Add), and your ticks and weight logs carry over. On a day you can't get to the gym, tap Home.</p>
+      <p><b>Starting from no exercise, with a back that is sore from sitting:</b></p>
+      <ul>
+        <li>Pick <b>Full body</b> (3 days) or <b>Upper / Lower</b> (4 days) for the first six weeks. Push / Pull / Legs can come later.</li>
+        <li>Weeks 1–2: two sets of each exercise, with a weight you could lift at least three more times. Add the third set from week 3.</li>
+        <li>Walk most days: the treadmill card at the end of a session, or 20–30 minutes on a rest day. Keep doing the Spine Reset daily.</li>
+      </ul>
+      <p><b>Setting up a machine.</b> Line the joint that moves up with the machine's pivot (your knee with the leg-extension pivot), lock your
+      thighs under the pad on the pulldown, and push the pin all the way into the stack. Start on the lightest plates and go up one plate
+      at a time. Log the pin, for example <i>plate 5 × 12</i>.</p>
+      <p><b>The cable pulley</b> slides up and down its column to numbered holes: highest for the rope pushdown, about face height for the
+      face pull, chest height for the Pallof press, lowest for the pull-through and the cable lateral raise.</p>
+      <p><b>Barbell bench press on your own:</b> set the hooks so you can lift the bar off with nearly straight arms, leave the collars off,
+      and stop every set two or three reps before failure. If a rep ever stalls, lower the bar to your chest, roll it down to your hips and
+      sit up, or tip the plates off one side at a time.</p>
+      <p><b>Left out on purpose:</b> barbell squats (there is no squat rack), deadlifts from the floor, barbell rows and good mornings. They
+      are not needed here, and they are the lifts most likely to set off a back that sits all day. The chest-supported row, the cable
+      pull-through and the hip thrust train the same muscles while the back holds still.</p>
 
       <h2>Picking the right weight</h2>
       <p>Choose a weight where you could do <b>2–3 more reps</b> than the target before form breaks. If the target is 8–12
@@ -2161,8 +2515,9 @@ function renderGuide(){
 
 function renderPlanBar(){
   const bar=document.getElementById('planbar'); if(!bar) return;
-  bar.innerHTML=`<span class="lab">Plan</span>${Object.keys(SCHEDULES).map(m=>`<button type="button" class="pbtn" data-mode="${m}" aria-pressed="${mode===m}" title="${escA(MODE_LABELS[m])}">${esc(MODE_SHORT[m])}</button>`).join('')}<button type="button" class="pbtn more" data-goto="week">what they mean →</button>`;
+  bar.innerHTML=`<span class="lab">At</span>${PLACES.map(p=>`<button type="button" class="pbtn" data-place="${p}" aria-pressed="${place===p}" title="${p==='gym'?'Train at the apartment gym: bench, cables, machines, barbell':'Train with the dumbbells at home'}">${PLACE_LABEL[p]}</button>`).join('')}<span class="gap" aria-hidden="true"></span><span class="lab">Plan</span>${Object.keys(SCHEDULES).map(m=>`<button type="button" class="pbtn" data-mode="${m}" aria-pressed="${mode===m}" title="${escA(MODE_LABELS[m])}">${esc(MODE_SHORT[m])}</button>`).join('')}<button type="button" class="pbtn more" data-goto="week">what they mean →</button>`;
   bar.querySelectorAll('.pbtn[data-mode]').forEach(b=>b.addEventListener('click', ()=>setMode(b.getAttribute('data-mode'))));
+  bar.querySelectorAll('.pbtn[data-place]').forEach(b=>b.addEventListener('click', ()=>setPlace(b.getAttribute('data-place'))));
   bar.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click', ()=>showView(b.getAttribute('data-goto'))));
 }
 function renderStrip(){

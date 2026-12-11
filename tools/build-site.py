@@ -148,19 +148,19 @@ wr('docs/strongroom.html', wrap(sr))
 dj = rd('site/dumbbell-dojo.html')
 dj = with_nav(dj, '</head><body>')
 dj = rep(dj, '<title>Dumbbell Dojo</title>', '<title>Dumbbell Dojo</title>\n<script src="config.js"></script>\n<script src="drive-sync.js"></script>')
-dj = rep(dj, '<div class="tagline">home strength · a pair of dumbbells · every muscle, every variety</div>',
-         '<div class="tagline">home strength · a pair of dumbbells · every muscle, every variety</div>\n    <div id="sync"></div>')
+dj = rep(dj, '<div class="tagline">home dumbbells or the apartment gym · every muscle, every variety</div>',
+         '<div class="tagline">home dumbbells or the apartment gym · every muscle, every variety</div>\n    <div id="sync"></div>')
 old_store = dj[dj.index('/* ---------- storage (safe) ---------- */'):dj.index('function todayKey(d){')]
 dj = dj.replace(old_store, r"""/* ---------- storage: one JSON file in Google Drive, cached in this browser ---------- */
 function sGet(k, fb){ try{ const v = localStorage.getItem(k); return v===null? fb : JSON.parse(v); }catch(e){ return fb; } }
 function sSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
-let mode='ppl6', progress={}, complete={}, customEx={}, logs={}, standEvery=0;
+let mode='ppl6', place='gym', progress={}, complete={}, customEx={}, logs={}, standEvery=0;
 const STORE = DriveStore.open({file:'dumbbell-dojo.json', cacheKey:'dd.doc', empty:()=>({v:1, app:'dumbbell-dojo', items:{}}),
   onChange:(doc, src)=>{ const prevStand=standEvery; hydrate(); if(src==='remote' && BOOTED){ renderStrip(); safeRenderToday(); renderWeek(); renderCare(); if(standEvery!==prevStand) applyStand(standEvery, true); } }});
 let BOOTED=false;
 function itemVal(k, fb){ const it=STORE.doc.items[k]; return (it && !it.deleted && it.v!==undefined) ? it.v : fb; }
 function collect(prefix){ const out={}; Object.keys(STORE.doc.items).forEach(k=>{ if(k.startsWith(prefix)){ const it=STORE.doc.items[k]; if(it && !it.deleted && it.v!==undefined) out[k.slice(prefix.length)]=it.v; } }); return out; }
-function hydrate(){ mode=itemVal('mode','ppl6'); if(!SCHEDULES[mode]) mode='ppl6'; progress=cleanProgress(collect('progress:')); complete=collect('complete:'); customEx=cleanCustom(collect('customex:')); logs=cleanLogs(collect('log:')); const st=+itemVal('stand',0); standEvery=[0,30,45,60].includes(st)? st : 0; }
+function hydrate(){ mode=itemVal('mode','ppl6'); if(!SCHEDULES[mode]) mode='ppl6'; place=itemVal('place','gym'); if(!PLACES.includes(place)) place='gym'; progress=cleanProgress(collect('progress:')); complete=collect('complete:'); customEx=cleanCustom(collect('customex:')); logs=cleanLogs(collect('log:')); const st=+itemVal('stand',0); standEvery=[0,30,45,60].includes(st)? st : 0; }
 function saveKey(k, v){ STORE.mutate(d=>{ d.items[k] = (v===undefined||v===null) ? {id:k, deleted:true, updatedAt:Date.now()} : {id:k, v:v, updatedAt:Date.now()}; }); }
 /* Backups. A v2 file carries every item with its timestamp and its tombstones, so a merge can keep whichever side is newer;
    a v1 file (mode, progress, log, ...) is stamped with its export date. how='merge' keeps the newer of file and Drive per key;
@@ -173,14 +173,15 @@ function readBackup(o){
   else if(o.format==='dumbbell-dojo-export' || ('mode' in o) || o.progress || o.log || o.logs || o.complete || o.customex || o.customEx){
     const stamp=Date.parse(o.exportedAt)||Date.now(); items={};
     const put=(k,v)=>{ items[k]={id:k, v:v, updatedAt:stamp}; };
-    if(o.mode) put('mode', o.mode); if(o.stand!=null) put('stand', o.stand);
+    if(o.mode) put('mode', o.mode); if(o.stand!=null) put('stand', o.stand); if(o.place) put('place', o.place);
     Object.entries(o.progress||{}).forEach(([k,v])=>put('progress:'+k, v)); Object.entries(o.complete||{}).forEach(([k,v])=>put('complete:'+k, v));
     Object.entries(o.customex||o.customEx||{}).forEach(([k,v])=>put('customex:'+k, v)); Object.entries(o.log||o.logs||{}).forEach(([k,v])=>put('log:'+k, v));
   } else return {err:'not-dojo', app:String(o.app||o.format||'')};
   const clean={};
   Object.keys(items).forEach(k=>{ const it=items[k]; if(!it||typeof it!=='object') return;
-    if(!(k==='mode'||k==='stand'||/^(progress|complete|customex|log):/.test(k))) return;
+    if(!(k==='mode'||k==='stand'||k==='place'||/^(progress|complete|customex|log):/.test(k))) return;
     if(k==='mode' && !it.deleted && !SCHEDULES[it.v]) return;
+    if(k==='place' && !it.deleted && !PLACES.includes(it.v)) return;
     if(k==='stand' && !it.deleted && ![0,30,45,60].includes(+it.v)) return;
     clean[k]= it.deleted? {id:k, deleted:true, updatedAt:+it.updatedAt||Date.now()} : {id:k, v:it.v, updatedAt:+it.updatedAt||Date.now()}; });
   return {items:clean};
@@ -200,19 +201,20 @@ function importDojo(o, how){
 }
 function exportDojo(){ return {format:'dumbbell-dojo-export', v:2, exportedAt:new Date().toISOString(), app:'dumbbell-dojo', items:STORE.doc.items}; }
 (function migrateOld(){ if(Object.keys(STORE.doc.items).length) return;
-  const o={mode:sGet('dd-mode',null), progress:sGet('dd-progress',null), complete:sGet('dd-complete',null), customex:sGet('dd-customex',null), log:sGet('dd-log',null), stand:sGet('dd-stand',null)};
+  const o={mode:sGet('dd-mode',null), place:sGet('dd-place',null), progress:sGet('dd-progress',null), complete:sGet('dd-complete',null), customex:sGet('dd-customex',null), log:sGet('dd-log',null), stand:sGet('dd-stand',null)};
   if(o.mode || o.progress || o.log || o.complete || o.customex) importDojo(o, 'merge'); })();
 hydrate();
 """)
 # persistence seams: the source keeps localStorage, the site writes one Drive item per key
-dj = rep(dj, "function saveCustom(idx){ sSet('dd-customex', customEx); }", "function saveCustom(idx){ saveKey('customex:'+idx, customEx[idx]||null); }")
+dj = rep(dj, "function saveCustom(idx){ sSet('dd-customex', customEx); }", "function saveCustom(idx){ saveKey('customex:'+ck(idx), customEx[ck(idx)]||null); }")
 dj = rep(dj, "function persistProgress(dk){ sSet('dd-progress',progress); }", "function persistProgress(dk){ saveKey('progress:'+dk, progress[dk]||null); }")
 dj = rep(dj, "function persistComplete(dk){ sSet('dd-complete',complete); }", "function persistComplete(dk){ saveKey('complete:'+dk, complete[dk]||null); }")
 dj = rep(dj, "function persistLog(exId){ sSet('dd-log',logs); }", "function persistLog(exId){ saveKey('log:'+exId, logs[exId]||null); }")
 dj = rep(dj, "function persistMode(){ sSet('dd-mode',mode); }", "function persistMode(){ saveKey('mode',mode); }")
 dj = rep(dj, "function persistStand(min){ sSet('dd-stand',min); }", "function persistStand(min){ saveKey('stand',min); }")
+dj = rep(dj, "function persistPlace(){ sSet('dd-place',place); }", "function persistPlace(){ saveKey('place',place); }")
 dj = rep(dj, "heart condition, or any medical concern, check with a doctor before starting. Progress data lives only in this browser\n      on this device.</p>",
-         "heart condition, or any medical concern, check with a doctor before starting.</p>\n      <h2>Your data</h2>\n      <p>Ticks, logs, plan choice and custom days are saved to <b>Personal Apps/dumbbell-dojo.json</b> in your Google Drive when you are signed in (top of the page). An open tab keeps working offline and saves to Drive when back online. Every device you sign in from sees the same log.</p>\n      <p class=\"ex-actions\"><button class=\"tbtn\" id=\"ddExport\" type=\"button\">Download my data (JSON)</button> <button class=\"tbtn\" id=\"ddMergeBtn\" type=\"button\">Merge a backup</button> <button class=\"tbtn\" id=\"ddReplaceBtn\" type=\"button\">Replace everything with a backup</button><input type=\"file\" id=\"ddImport\" accept=\".json,application/json\" hidden><input type=\"file\" id=\"ddReplace\" accept=\".json,application/json\" hidden></p>\n      <p class=\"loglast\">Merge keeps whichever is newer, the file or Drive, key by key; it cannot undo a deletion made after the backup. Replace makes the file the truth on every device: anything not in it is removed.</p>\n      <p id=\"ddConfirm\" hidden></p><p class=\"loglast\" id=\"ddImportMsg\"></p>")
+         "heart condition, or any medical concern, check with a doctor before starting.</p>\n      <h2>Your data</h2>\n      <p>Ticks, logs, plan choice, Gym or Home, and custom days are saved to <b>Personal Apps/dumbbell-dojo.json</b> in your Google Drive when you are signed in (top of the page). An open tab keeps working offline and saves to Drive when back online. Every device you sign in from sees the same log.</p>\n      <p class=\"ex-actions\"><button class=\"tbtn\" id=\"ddExport\" type=\"button\">Download my data (JSON)</button> <button class=\"tbtn\" id=\"ddMergeBtn\" type=\"button\">Merge a backup</button> <button class=\"tbtn\" id=\"ddReplaceBtn\" type=\"button\">Replace everything with a backup</button><input type=\"file\" id=\"ddImport\" accept=\".json,application/json\" hidden><input type=\"file\" id=\"ddReplace\" accept=\".json,application/json\" hidden></p>\n      <p class=\"loglast\">Merge keeps whichever is newer, the file or Drive, key by key; it cannot undo a deletion made after the backup. Replace makes the file the truth on every device: anything not in it is removed.</p>\n      <p id=\"ddConfirm\" hidden></p><p class=\"loglast\" id=\"ddImportMsg\"></p>")
 dj = rep(dj, "    </div>`;\n}\n\nfunction renderPlanBar(){", r"""    </div>`;
   const ex=document.getElementById('ddExport'); if(ex) ex.addEventListener('click', ()=>{
     const blob=new Blob([JSON.stringify(exportDojo(),null,2)],{type:'application/json'}); const a=document.createElement('a');

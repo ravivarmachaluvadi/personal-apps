@@ -1,0 +1,413 @@
+"""Dumbbell Dojo checker: the Home / Gym switch, per-place day edits, cardio cards and the 3D figures,
+driven in headless Chrome, signed out, on a fixed date (Wednesday 16 Dec 2026, so Monday is in the past).
+
+  python tools/check-dumbbell-dojo.py              # docs/dumbbell-dojo.html (built), then site/dumbbell-dojo.html
+  python tools/check-dumbbell-dojo.py --headed     # watch it
+  python tools/check-dumbbell-dojo.py --sheet DIR  # also write a contact sheet of every gym exercise's 3D figure
+
+Nothing here can reach Google: the page is never signed in and every request that leaves the local server is
+aborted; any host other than Google Fonts is reported as a failure. docs/ keeps its data in the Drive store's
+local cache (localStorage 'dd.doc'); site/ keeps the older one-key-per-thing localStorage. stored() reads either.
+
+Exit code 0 means every check passed; each failure is printed with the section it came from.
+"""
+import base64, datetime, functools, http.server, os, re, socket, sys, threading, urllib.parse
+from playwright.sync_api import sync_playwright
+
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HEADED = '--headed' in sys.argv
+SHEET = sys.argv[sys.argv.index('--sheet') + 1] if '--sheet' in sys.argv else None
+PAGE = 'dumbbell-dojo.html'
+FAILS, PASSES = [], [0]
+SECTION = ['']
+T0 = datetime.datetime(2026, 12, 16, 9, 0, 0)  # a Wednesday morning: weekday index 2
+MON, WED, SUN = 0, 2, 6
+
+# the gym exercises this change adds; their ids are stored in Drive, so the list is also a never-rename list
+GYM_IDS = ['bbbench', 'dbbench', 'inclinedb', 'latpull', 'cablerow', 'csrow', 'facepull', 'pullthrough',
+           'seatedpress', 'cablelateral', 'bbcurl', 'pushdown', 'legext', 'legcurl', 'hipthrust', 'pallof']
+CARDIO_IDS = ['inclinewalk', 'bike', 'elliptical']
+GYM_LISTS = {
+    'push': ['bbbench', 'inclinedb', 'seatedpress', 'cablelateral', 'pushdown', 'skullcrusher', 'inclinewalk'],
+    'pull': ['latpull', 'cablerow', 'csrow', 'pullthrough', 'facepull', 'bbcurl', 'inclinewalk'],
+    'legs': ['goblet', 'legcurl', 'legext', 'hipthrust', 'pallof', 'sideplank', 'inclinewalk'],
+}
+HOME_LEGS = ['goblet', 'slrdl', 'bulgarian', 'bridge', 'calf', 'sideplank', 'deadbug']
+
+
+def check(cond, msg):
+    if cond:
+        PASSES[0] += 1
+    else:
+        FAILS.append('[%s] %s' % (SECTION[0], msg))
+        print('  FAIL', msg)
+    return cond
+
+
+def run_section(name, fn, *a):
+    SECTION[0] = name
+    print('-', name)
+    try:
+        fn(*a)
+    except Exception as e:
+        check(False, 'crashed: %s: %s' % (type(e).__name__, str(e).splitlines()[0][:300] if str(e) else ''))
+
+
+def serve(directory):
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    handler = functools.partial(Quiet, directory=directory)
+    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', port), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, 'http://127.0.0.1:%d/' % port
+
+
+STORED_JS = """()=>{
+  const raw=localStorage.getItem('dd.doc');
+  if(raw){ const items=(JSON.parse(raw).doc||{}).items||{}; const o={}; for(const k in items){ const it=items[k]; if(it&&!it.deleted) o[k]=it.v; } return o; }
+  const g=k=>{ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }; const o={};
+  if(g('dd-place')!=null) o.place=g('dd-place'); if(g('dd-mode')!=null) o.mode=g('dd-mode');
+  const cu=g('dd-customex')||{}; for(const k in cu) o['customex:'+k]=cu[k];
+  const cp=g('dd-complete')||{}; for(const k in cp) o['complete:'+k]=cp[k];
+  return o; }"""
+
+
+class Session:
+    """One fresh browser context (empty localStorage) on a fixed date; everything off the local server is aborted."""
+
+    def __init__(self, browser, base, label, viewport=(1280, 800), reduced=False):
+        self.blocked, self.errors = [], []
+        self.label = label
+        self.ctx = browser.new_context(viewport={'width': viewport[0], 'height': viewport[1]},
+                                       reduced_motion='reduce' if reduced else 'no-preference')
+        self.ctx.route('**/*', self.route)
+        self.page = self.ctx.new_page()
+        self.page.set_default_timeout(8000)
+        self.page.on('pageerror', lambda e: self.errors.append('pageerror: ' + str(e)))
+        self.page.on('console', self.console)
+        self.page.clock.install(time=T0)
+        self.base = base
+
+    def console(self, msg):
+        if msg.type == 'error' and not re.search(r'Failed to load resource|net::ERR_|ServiceWorker|bad HTTP response code', msg.text):
+            self.errors.append('console: ' + msg.text[:300])
+
+    def route(self, route, req):
+        u = urllib.parse.urlsplit(req.url)
+        if (u.hostname or '') in ('127.0.0.1', 'localhost') or u.scheme in ('data', 'blob'):
+            return route.continue_()
+        if not re.match(r'https://fonts\.(googleapis|gstatic)\.com/', req.url):
+            self.blocked.append(req.url)
+        return route.abort()
+
+    def finish(self):
+        SECTION[0] += ': browser'
+        for e in self.errors:
+            check(False, 'browser error: ' + e)
+        check(not self.blocked, 'no request to an unexpected host: %s' % self.blocked[:3])
+        self.ctx.close()
+
+    # ---- helpers
+    def open(self):
+        self.page.goto(self.base + PAGE)
+        self.page.locator('#view-today .dayhead').wait_for()
+
+    def reload(self):
+        self.page.wait_for_timeout(150)
+        self.page.reload()
+        self.page.locator('#view-today .dayhead').wait_for()
+
+    def ev(self, js, arg=None):
+        return self.page.evaluate(js, arg) if arg is not None else self.page.evaluate(js)
+
+    def today_ids(self):
+        return self.ev("[...document.querySelectorAll('#view-today .exlist .ex-card')].map(c=>c.dataset.exid)")
+
+    def heading(self):
+        return ' '.join(self.ev("document.querySelector('#view-today .dayhead h1').textContent").split())
+
+    def stored(self):
+        return self.ev(STORED_JS)
+
+    def pick_day(self, idx):
+        self.page.locator('#weekstrip .daychip[data-day="%d"]' % idx).click()
+
+    def place_btn(self, where, scope='#planbar'):
+        return self.page.locator('%s [data-place="%s"]' % (scope, where))
+
+    def set_place(self, where):
+        self.place_btn(where).click()
+
+    def tick_all(self, skip_opt=True):
+        ids = self.ev("""(skip)=>[...document.querySelectorAll('#view-today .donebtn')].filter(b=>!(skip&&EXR[b.dataset.ex].opt)).map(b=>b.dataset.ex)""", skip_opt)
+        for i in ids:
+            self.page.locator('#view-today .donebtn[data-ex="%s"]' % i).click()
+        return ids
+
+    def dk(self, idx):
+        return (T0.date() + datetime.timedelta(days=idx - WED)).isoformat()
+
+
+# ------------------------------------------------------------------ the checks
+def data_integrity(s):
+    s.open()
+    r = s.ev("""()=>{
+      const out={missing:[], noGym:[], noMap:[], groups:{}, musMismatch:[], eqHome:[], noEq:[], cardioBad:[], lastNotCardio:[]};
+      Object.keys(WORKOUTS).forEach(t=>{ const w=WORKOUTS[t]; if(t==='rest') return;
+        (w.ex||[]).concat(w.gym||[]).forEach(id=>{ if(!EXR[id]) out.missing.push(t+':'+id); });
+        if(!Array.isArray(w.gym)||!w.gym.length) out.noGym.push(t);
+        else { const last=w.gym[w.gym.length-1]; if(!EXR[last]||EXR[last].mus!=='Cardio') out.lastNotCardio.push(t+':'+last); } });
+      Object.keys(EXR).forEach(id=>{ if(!EXM[id]) out.noMap.push(id); });
+      LIB_GROUPS.forEach(([title,cv,sub,ids])=>ids.forEach(id=>{ (out.groups[id]=out.groups[id]||[]).push(title); if(EXR[id]&&EXR[id].mus!==title) out.musMismatch.push(id+' is '+EXR[id].mus+' in '+title); }));
+      out.ungrouped=Object.keys(EXR).filter(id=>!out.groups[id]); out.twice=Object.keys(out.groups).filter(id=>out.groups[id].length>1);
+      out.ids=Object.keys(EXR); out.eq=Object.fromEntries(Object.keys(EXR).map(id=>[id, EXR[id].eq||'']));
+      out.cardio=Object.fromEntries(Object.keys(EXR).filter(id=>EXR[id].mus==='Cardio').map(id=>[id,{opt:!!EXR[id].opt, mins:EXR[id].mins||0, sets:EXR[id].sets}]));
+      return out; }""")
+    check(not r['missing'], 'every exercise named in a plan exists (%s)' % r['missing'][:5])
+    check(not r['noGym'], 'every workout has a gym list (%s)' % r['noGym'])
+    check(not r['lastNotCardio'], 'every gym list ends with a cardio finisher (%s)' % r['lastNotCardio'])
+    check(not r['noMap'], 'every exercise has a muscle map (%s)' % r['noMap'][:5])
+    check(not r['ungrouped'], 'every exercise is in an All exercises group (%s)' % r['ungrouped'][:5])
+    check(not r['twice'], 'no exercise is in two groups (%s)' % r['twice'][:5])
+    check(not r['musMismatch'], "an exercise's group is the one its picker filter uses (%s)" % r['musMismatch'][:3])
+    for i in GYM_IDS + CARDIO_IDS:
+        check(i in r['ids'], 'gym exercise %s exists' % i)
+        check(bool(r['eq'].get(i)), '%s is tagged with its gym equipment (eq)' % i)
+    home = [i for i in r['ids'] if i not in GYM_IDS + CARDIO_IDS]
+    check(len(home) == 54, 'the 54 home and back-care exercises are all still there (%d)' % len(home))
+    check(not [i for i in home if r['eq'].get(i)], 'no home exercise is tagged as gym-only')
+    for i in CARDIO_IDS:
+        c = r['cardio'].get(i)
+        check(c is not None, '%s is in the Cardio group' % i)
+        if c:
+            check(c['opt'], '%s is optional, so it never blocks a finished session' % i)
+            check(c['mins'] > 0, '%s has a duration in minutes (%r)' % (i, c['mins']))
+    lists = s.ev("Object.fromEntries(Object.keys(WORKOUTS).map(t=>[t,WORKOUTS[t].gym||null]))")
+    for t, want in GYM_LISTS.items():
+        check(lists.get(t) == want, 'gym %s list is %s (%s)' % (t, want, lists.get(t)))
+    check(s.ev("WORKOUTS.legs.ex.join()") == ','.join(HOME_LEGS), 'the home Legs + Core list is unchanged')
+
+
+def place_switch(s):
+    s.open()
+    check(s.ev('place') == 'gym', 'a fresh page starts on Gym (%r)' % s.ev('typeof place!=="undefined"?place:null'))
+    check(s.place_btn('gym').count() == 1 and s.place_btn('home').count() == 1, 'the plan bar has Gym and Home buttons')
+    check(s.place_btn('gym').get_attribute('aria-pressed') == 'true', 'Gym is pressed')
+    check(s.today_ids() == GYM_LISTS['legs'], 'Wednesday on Gym is the gym Legs list (%s)' % s.today_ids())
+    warm = s.ev("(document.querySelector('#warmbox')||{}).textContent||''")
+    check(re.search(r'elliptical|bike', warm, re.I) is not None, 'the gym warm-up starts on the elliptical or bike')
+    s.set_place('home')
+    check(s.ev('place') == 'home', 'Home switches the place')
+    check(s.today_ids() == HOME_LEGS, 'Wednesday on Home is the home Legs list (%s)' % s.today_ids())
+    check(s.place_btn('home').get_attribute('aria-pressed') == 'true', 'Home is pressed')
+    check(s.stored().get('place') == 'home', 'the choice is saved (%r)' % s.stored().get('place'))
+    s.reload()
+    check(s.ev('place') == 'home' and s.today_ids() == HOME_LEGS, 'and survives a reload')
+    s.page.locator('.tab[data-view="week"]').click()
+    check(s.place_btn('home', '#view-week').count() == 1, 'the Week tab has the switch too')
+    s.place_btn('gym', '#view-week').click()
+    check(s.ev('place') == 'gym', 'the Week tab switch works')
+    added = s.ev("document.querySelectorAll('#view-week .wk-card .added').length")
+    check(added == 0, 'gym-list exercises are not marked "+ not in the base plan" on the Week tab (%d)' % added)
+    wed = s.ev("document.querySelector('#view-week .wk-card[data-day=\"2\"]').textContent")
+    check('Leg Extension' in wed, 'the Week card for Wednesday lists the gym exercises')
+
+
+def per_place_edits(s):
+    s.open()
+    s.page.locator('#view-today .rmbtn[data-rm="legext"]').click()
+    check('legext' not in s.today_ids(), 'Remove takes Leg Extension off the gym Wednesday')
+    st = s.stored()
+    check((st.get('customex:g2') or {}).get('remove') == ['legext'], 'the gym edit is saved under customex:g2 (%r)' % st.get('customex:g2'))
+    check('customex:2' not in st, 'and not under the home key customex:2')
+    s.set_place('home')
+    check(s.today_ids() == HOME_LEGS, 'the home Wednesday is untouched (%s)' % s.today_ids())
+    s.page.locator('#view-today .rmbtn[data-rm="calf"]').click()
+    check('calf' not in s.today_ids(), 'a home edit works on Home')
+    check((s.stored().get('customex:2') or {}).get('remove') == ['calf'], 'and is saved under customex:2')
+    s.set_place('gym')
+    ids = s.today_ids()
+    check('legext' not in ids and 'calf' not in ids and 'goblet' in ids, 'back on Gym the gym edit is still there (%s)' % ids)
+    s.page.locator('#resetday').click()
+    check(s.today_ids() == GYM_LISTS['legs'], 'Reset restores the gym list')
+    s.set_place('home')
+    check('calf' not in s.today_ids(), 'and leaves the home edit alone')
+
+
+def past_days_keep_done(s):
+    s.open()
+    s.pick_day(MON)
+    check(s.today_ids() == GYM_LISTS['push'], 'Monday on Gym is the gym Push list (%s)' % s.today_ids())
+    s.tick_all()
+    mon = s.dk(MON)
+    check(s.stored().get('complete:' + mon), 'ticking every lift (not the optional walk) completes Monday')
+    check(s.ev("document.querySelector('#summary').classList.contains('show')"), 'the session summary shows without the walk')
+    s.set_place('home')
+    check(s.stored().get('complete:' + mon), "switching to Home keeps Monday's completion")
+    check(s.ev("document.querySelector('#weekstrip .daychip[data-day=\"0\"] .done')") is not None, 'the strip still shows Monday done')
+    s.page.locator('#planbar .pbtn[data-mode="full3"]').click()
+    check(s.stored().get('complete:' + mon), "switching plan keeps Monday's completion too")
+
+
+def picker_and_swap(s):
+    s.open()
+    s.set_place('home')
+    s.pick_day(MON)
+    s.page.locator('#pickwrap > summary').click()
+    adds = s.ev("[...document.querySelectorAll('#view-today .paddbtn')].map(b=>b.dataset.add)")
+    gymish = [a for a in adds if s.ev('(id)=>!!EXR[id].eq', a)]
+    check(adds and not gymish, 'on Home the picker offers no gym-only exercise (%s)' % gymish[:4])
+    s.page.locator('#view-today .swapbtn[data-swap="floorpress"]').click()
+    opts = s.ev("[...document.querySelectorAll('#view-today .swapsel option')].map(o=>o.value).filter(Boolean)")
+    check(opts and not [o for o in opts if o in GYM_IDS], 'on Home, Swap offers no gym-only chest exercise (%s)' % opts)
+    s.set_place('gym')
+    s.page.locator('#pickwrap > summary').click() if not s.ev("document.querySelector('#pickwrap').open") else None
+    adds = s.ev("[...document.querySelectorAll('#view-today .paddbtn')].map(b=>b.dataset.add)")
+    check('latpull' in adds and 'floorpress' in adds, 'on Gym the picker offers gym and dumbbell exercises')
+    s.page.locator('#view-today .swapbtn[data-swap="inclinedb"]').click()
+    opts = s.ev("[...document.querySelectorAll('#view-today .swapsel option')].map(o=>o.value).filter(Boolean)")
+    check('dbbench' in opts and 'floorpress' in opts, 'on Gym, Swap offers the DB bench press and the floor press (%s)' % opts)
+
+
+def cardio_cards(s):
+    s.open()
+    card = s.page.locator('#view-today .ex-card[data-exid="inclinewalk"]')
+    check(card.count() == 1, 'the gym Wednesday ends with the incline walk')
+    check(card.locator('.opt-tag').count() == 1, 'it is marked optional')
+    ph = card.locator('.loginp').get_attribute('placeholder') if card.locator('.loginp').count() else ''
+    check('min' in (ph or ''), 'it has a Log box for minutes (%r)' % ph)
+    btn = card.locator('.restbtn[data-rest]')
+    check(btn.count() == 1 and 'min' in btn.inner_text(), 'it has a time button (%r)' % (btn.inner_text() if btn.count() else ''))
+    if btn.count():
+        btn.click()
+        check(s.ev("document.getElementById('tdisplay').textContent") == '15:00', 'the time button starts a 15:00 countdown (%r)'
+              % s.ev("document.getElementById('tdisplay').textContent"))
+    est = s.ev("document.querySelector('#view-today .dayhead .sub').textContent")
+    check(re.search(r'≈ \d+ min', est) is not None, 'the session still shows an estimate (%r)' % est)
+    s.pick_day(SUN)
+    check(s.today_ids() == [], 'Sunday is a rest day')
+    rest = s.ev("document.querySelector('#view-today .restcard').textContent")
+    check('treadmill' in rest.lower(), 'the gym rest day suggests a treadmill walk')
+    s.page.locator('#pickwrap > summary').click()
+    s.page.locator('#view-today .paddbtn[data-add="elliptical"]').click()
+    check(s.today_ids() == ['elliptical'], 'an elliptical-only Sunday can be added')
+    check('Spine Reset' not in s.heading(), 'a cardio-only day is not called a Spine Reset (%r)' % s.heading())
+
+
+def flare_up(s):
+    s.open()
+    s.page.locator('#flarebtn').click()
+    check('Spine' in s.heading(), 'Sore back today turns the gym Wednesday into the Spine Reset (%r)' % s.heading())
+    ids = s.today_ids()
+    check(ids == s.ev('CARE[0].ex'), 'the list is the Spine Reset moves')
+    check('customex:g2' in s.stored(), 'saved as a gym edit')
+
+
+def backups(s):
+    s.open()
+    if not s.ev("typeof importDojo==='function'"):
+        check(True, 'site/ has no backup code')
+        return
+    r = s.ev("""()=>importDojo({mode:'ul4', customex:{0:{add:[],remove:['floorpress'],swap:{}}}, exportedAt:'2026-09-01T00:00:00Z'}, 'merge')""")
+    check(r and not r.get('err'), 'an old v1 backup still merges (%r)' % r)
+    check((s.stored().get('customex:0') or {}).get('remove') == ['floorpress'], 'its home day edit lands under customex:0')
+    r = s.ev("""()=>importDojo({format:'dumbbell-dojo-export', v:2, items:{place:{id:'place', v:'home', updatedAt:Date.now()+1000}, 'customex:g1':{id:'customex:g1', v:{add:['bike'],remove:[],swap:{}}, updatedAt:Date.now()+1000}}}, 'merge')""")
+    check(r and r.get('n') == 2, 'a v2 backup with place and a gym edit imports both (%r)' % r)
+    check(s.ev('place') == 'home', 'the imported place is used')
+    bad = s.ev("""()=>importDojo({format:'dumbbell-dojo-export', v:2, items:{place:{id:'place', v:'moon', updatedAt:Date.now()+5000}}}, 'merge')""")
+    check(s.ev('place') == 'home', 'an invalid place in a backup is ignored (%r)' % bad)
+
+
+def figures(s):
+    s.open()
+    s.page.locator('.tab[data-view="library"]').click()
+    ids = GYM_IDS + CARDIO_IDS
+    res = s.ev("""(ids)=>ids.map(id=>{ const box=document.querySelector('#view-library [data-anim="'+id+'"]');
+        if(!box) return [id,'no card'];
+        if(!box.dataset.made){ box.dataset.made='1'; makeAnim(id, box); }
+        const a=anims.find(x=>x.ex===EXR[id]); if(!a) return [id,'no anim'];
+        draw(a, 0); const d0=a.ctx.getImageData(0,0,a.canvas.width,a.canvas.height).data;
+        draw(a, 1); const d1=a.ctx.getImageData(0,0,a.canvas.width,a.canvas.height).data;
+        let n=0, diff=0; for(let i=3;i<d1.length;i+=4){ if(d1[i]>0) n++; if(d0[i]!==d1[i]) diff++; }
+        return [id, n, diff]; })""", ids)
+    for row in res:
+        if isinstance(row[1], str):
+            check(False, '%s: %s' % (row[0], row[1]))
+            continue
+        check(row[1] > 1500, '%s draws a figure (%d inked pixels)' % (row[0], row[1]))
+        check(row[2] > 50, '%s moves between its two keyframes (%d pixels differ)' % (row[0], row[2]))
+    chips = s.ev("[...document.querySelectorAll('#view-library .ex-card[data-exid=\"latpull\"] .eqchip')].map(c=>c.textContent)")
+    check(chips and 'Gym' in chips[0], 'a gym exercise card carries a Gym chip (%s)' % chips)
+    if SHEET:
+        os.makedirs(SHEET, exist_ok=True)
+        url = s.ev("""(ids)=>{ const W=230,H=214, views=[[0.55,0.26],[1.5,0.26],[0.06,0.26]], c=document.createElement('canvas');
+            c.width=W*views.length*2; c.height=(H+18)*ids.length; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
+            ids.forEach((id,r)=>{ const a=anims.find(x=>x.ex===EXR[id]); if(!a) return; g.fillStyle='#000'; g.font='13px sans-serif'; g.fillText(id+' · '+EXR[id].name, 4, r*(H+18)+13);
+              views.forEach(([yaw,pitch],v)=>{ [0,1].forEach(k=>{ a.yaw=yaw; a.pitch=a.ex.ly?0.5:pitch; draw(a,k); g.drawImage(a.canvas,0,0,a.canvas.width,a.canvas.height,(v*2+k)*W,r*(H+18)+18,W,H); }); }); });
+            return c.toDataURL('image/png'); }""", ids)
+        path = os.path.join(SHEET, 'dojo-gym-figures.png')
+        with open(path, 'wb') as f:
+            f.write(base64.b64decode(url.split(',', 1)[1]))
+        print('  contact sheet:', path)
+
+
+def layout_phone(s):
+    s.open()
+    w = s.ev('innerWidth')
+    sw = s.ev('document.documentElement.scrollWidth')
+    check(sw <= w, 'Today fits %d px without sideways scroll (%d)' % (w, sw))
+    for p in ('gym', 'home'):
+        b = s.place_btn(p).bounding_box()
+        check(b is not None and b['x'] >= 0 and b['x'] + b['width'] <= w, 'the %s button is on screen (%s)' % (p, b))
+    s.page.locator('.tab[data-view="library"]').click()
+    sw = s.ev('document.documentElement.scrollWidth')
+    check(sw <= w, 'All exercises fits %d px (%d)' % (w, sw))
+
+
+SECTIONS = (('data', data_integrity, None), ('Home / Gym switch', place_switch, None),
+            ('day edits per place', per_place_edits, None), ('past days keep their tick', past_days_keep_done, None),
+            ('picker and swap', picker_and_swap, None), ('cardio cards', cardio_cards, None),
+            ('flare-up', flare_up, None), ('backups', backups, None), ('3D figures', figures, None),
+            ('layout 390px', layout_phone, (390, 844)))
+
+
+def run_target(browser, label, directory):
+    if not os.path.exists(os.path.join(directory, PAGE)):
+        SECTION[0] = label
+        check(False, '%s does not exist' % os.path.join(os.path.basename(directory), PAGE))
+        return
+    httpd, base = serve(directory)
+    try:
+        print('==', label)
+        for name, fn, vp in SECTIONS:
+            s = Session(browser, base, label, viewport=vp or (1280, 800))
+            try:
+                run_section('%s %s' % (label, name), fn, s)
+            finally:
+                s.finish()
+    finally:
+        httpd.shutdown()
+
+
+def main():
+    only = [a.split('=', 1)[1] for a in sys.argv if a.startswith('--only=')]
+    global SECTIONS
+    if only:
+        SECTIONS = tuple(x for x in SECTIONS if any(o.lower() in x[0].lower() for o in only))
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel='chrome', headless=not HEADED)
+        run_target(browser, 'docs/', os.path.join(ROOT, 'docs'))
+        run_target(browser, 'site/', os.path.join(ROOT, 'site'))
+        browser.close()
+    print('\n%d checks passed, %d failed' % (PASSES[0], len(FAILS)))
+    for x in FAILS:
+        print('  ' + x)
+    sys.exit(1 if FAILS else 0)
+
+
+if __name__ == '__main__':
+    main()

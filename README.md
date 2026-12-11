@@ -426,6 +426,21 @@ all three.
 - **Rendering**: All exercises, Back care and Do & Don't render on first visit. Today's 3D canvases are built at once (`mountAnims(root, true)`);
   everywhere else a card's canvas is built when it scrolls into view, and the animation loop stops when nothing is visible.
 - **Do & Don't tab**: `DOS` holds the pairs and `figSVG` draws the side-view figures from a few joint coordinates.
+- **Gym or Home** (added 2026-12-11): the `place` key (`gym`, the default, or `home`) picks which list fills each day:
+  `WORKOUTS[type].gym` or `WORKOUTS[type].ex`. The plans and schedules are the same for both. Day edits are kept per place:
+  home edits stay under `customex:0`..`6`, gym edits go under `customex:g0`..`g6`, so removing a move at the gym never changes
+  the home day. Switching plan or place re-checks completion for today and later days only, so a day already trained keeps its tick.
+- **Gym exercises** carry `eq` (`bench`, `barbell`, `cable`, `machine`, `cardio`): Home leaves them out of Add and Swap, and their
+  cards show a "Gym ·" chip. Their IDs are stored in Drive, so never rename them: `bbbench`, `dbbench`, `inclinedb`, `latpull`,
+  `cablerow`, `csrow`, `facepull`, `pullthrough`, `seatedpress`, `cablelateral`, `bbcurl`, `pushdown`, `legext`, `legcurl`,
+  `hipthrust`, `pallof`, `inclinewalk`, `bike`, `elliptical`.
+- **Cardio cards** (`inclinewalk`, `bike`, `elliptical`) are optional (`opt`), count `mins` in the session estimate, have a Log box
+  and a "Time N min" button on the rest timer. Every gym list ends with the incline walk.
+- **3D props**: a prop is a `box`, a `seg` (one line) or a `quad` (a flat pad). `cable:{at, from}` draws the cable from the hands
+  to the pulley. Bells are `wrists`, `bar` (plates), `latbar`, `handle`, `handleR` or `ankles` (a machine's roller pad).
+- **Checker**: `python tools/check-dumbbell-dojo.py` runs the Gym/Home switch, per-place day edits, past-day ticks, Add and Swap
+  filtering, cardio cards, backups and every new 3D figure on both `docs/` and `site/`. `--sheet DIR` saves a picture of every
+  new figure from three angles; look at it after changing a pose.
 
 ## Hack Shelf: find it again, copy it, keep it fresh
 
