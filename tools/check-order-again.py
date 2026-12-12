@@ -265,7 +265,12 @@ def places_and_dishes(browser, base):
             check([(r['name'], r['verdict']) for r in rows] == [('Boneless Chicken Biryani', 'must'), ('Chicken Biryani', 'good')], 'biryani: the ★ one first, then the good one: %s' % rows)
             check(rows and 'Meghana Foods' in rows[0]['place'] and 'Koramangala' in rows[0]['place'], 'each says where: %r' % (rows and rows[0]['place']))
             p.locator('#list li.drow').first.click()
-            check(s.view() == 'placeView' and p.locator('#pvName').text_content() == 'Meghana Foods', 'a dish row opens its place')
+            # On 12 Dec 2026 this failed in about half the runs, then in none of the next 19; the cause was not found
+            # (Playwright's click already returns after the page's hashchange handler has drawn the place). So it waits
+            # briefly, and on a failure says what was on screen, so the next failure shows why.
+            opened = lambda: s.view() == 'placeView' and p.locator('#pvName').text_content() == 'Meghana Foods'
+            check(wait_until(opened, 3), 'a dish row opens its place (saw view %r, name %r, address %r)'
+                  % (s.view(), p.locator('#pvName').text_content(), p.evaluate('location.hash')))
 
             s.go('')
             s.tab('places')
