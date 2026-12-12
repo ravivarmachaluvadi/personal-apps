@@ -506,8 +506,15 @@ input[type=text],input[type=number],select{font:15px Lexend,system-ui,sans-serif
      It belongs to the cell on screen (day, session, round, asana) and counts to a clock time, not by
      counting ticks, so a phone that stalls the page still shows the right time on return. Time up rings
      and ticks nothing. Done ticks and moves on, and the timer stops on the next asana's length: it waits
-     for Start, so you get into the next pose first. Per device and never saved: only each asana's length is. */
+     for Start, so you get into the next pose first. Per device: a running, paused or finished hold is kept in this
+     browser (asanarounds.hold, never in Drive), so going to another app and coming back finds it where it was; only
+     each asana's length is synced. */
   var T={key:'',id:'',name:'',sec:DEFAULT_SEC,state:'idle',endAt:0,leftMs:0,beep:4},tickT=null,ringT=null;
+  var HOLD_KEY='asanarounds.hold';
+  function saveHold(){
+    if(T.state==='idle'||!T.key){lsSet(HOLD_KEY,null);return;}
+    lsSet(HOLD_KEY,JSON.stringify({key:T.key,id:T.id,name:T.name,sec:T.sec,state:T.state,endAt:T.endAt,leftMs:T.leftMs}));
+  }
   var SOUND_KEY='asanarounds.sound';
   function fmtSec(s){s=Math.max(0,s);return Math.floor(s/60)+':'+pad(s%60);}
   function curCell(){
@@ -562,15 +569,15 @@ input[type=text],input[type=number],select{font:15px Lexend,system-ui,sans-serif
   }
 
   function stopTick(){if(tickT){clearInterval(tickT);tickT=null;}}
-  function clearTimer(){stopTick();stopRing();T.state='idle';T.beep=4;wake(false);}
+  function clearTimer(){stopTick();stopRing();T.state='idle';T.beep=4;wake(false);saveHold();}
   function startTimer(){
     var c=curCell();if(!c)return;
     ensureAudio();clearTimer();
     T.key=c.key;T.id=c.id;T.name=c.name;T.sec=c.sec;T.state='run';T.endAt=Date.now()+c.sec*1000;
-    tickT=setInterval(tick,200);wake(true);paintClock();
+    tickT=setInterval(tick,200);wake(true);saveHold();paintClock();
   }
-  function pauseTimer(){T.leftMs=Math.max(0,T.endAt-Date.now());stopTick();T.state='paused';wake(false);paintClock();}
-  function resumeTimer(){T.endAt=Date.now()+T.leftMs;T.state='run';stopTick();tickT=setInterval(tick,200);wake(true);paintClock();}
+  function pauseTimer(){T.leftMs=Math.max(0,T.endAt-Date.now());stopTick();T.state='paused';wake(false);saveHold();paintClock();}
+  function resumeTimer(){T.endAt=Date.now()+T.leftMs;T.state='run';stopTick();tickT=setInterval(tick,200);wake(true);saveHold();paintClock();}
   function resetTimer(){clearTimer();var c=curCell();if(c)T.sec=c.sec;paintClock();}
   function tick(){
     if(T.state!=='run')return;
@@ -580,7 +587,28 @@ input[type=text],input[type=number],select{font:15px Lexend,system-ui,sans-serif
     if(s<=3&&s<T.beep){T.beep=s;blip();}
     paintClock();
   }
-  function timeUp(){stopTick();T.state='up';paintClock();ring();note('Time up · '+T.name+' — tap Done');}
+  function timeUp(){stopTick();T.state='up';saveHold();paintClock();ring();note('Time up · '+T.name+' — tap Done');}
+  /* on opening the page: a hold kept from before comes back only if its asana is still the one on screen for that
+     session today (it then also keeps the page on that session). Still counting: it carries on to the same end time.
+     Paused: it stays paused. Ended while the page was closed: Time up, ringing only if that was at most 2 minutes
+     ago (a Time up that already rang here does not ring again); more than 30 minutes ago it is dropped. */
+  function restoreHold(){
+    var h=null;try{h=JSON.parse(lsGet(HOLD_KEY,''));}catch(e){}
+    if(!h||typeof h!=='object'||typeof h.key!=='string'){lsSet(HOLD_KEY,null);return;}
+    var bits=h.key.split(':'),p=bits[1];
+    if(bits[0]!==DAY||!PARTS.hasOwnProperty(p)){lsSet(HOLD_KEY,null);return;}
+    var was=VIEW;VIEW=p;var c=curCell();
+    if(!c||c.key!==h.key){VIEW=was;lsSet(HOLD_KEY,null);return;}
+    var sec=Math.min(600,Math.max(5,+h.sec||c.sec)),now=Date.now(),end=+h.endAt||0;
+    T.key=c.key;T.id=c.id;T.name=c.name;T.sec=sec;T.beep=4;
+    if(h.state==='paused'){T.state='paused';T.leftMs=Math.min(sec*1000,Math.max(0,+h.leftMs||0));return;}
+    if(h.state==='run'&&end>now){T.state='run';T.endAt=end;tickT=setInterval(tick,200);wake(true);return;}
+    if((h.state==='run'||h.state==='up')&&end&&now-end<=1800000){
+      T.state='up';T.endAt=end;wake(true);
+      if(h.state==='run'&&now-end<=120000)ring();
+      note(h.state==='run'?'Time ran out while this page was closed · '+T.name+' — tap Done':'Time up · '+T.name+' — tap Done');return;}
+    VIEW=was;T.key='';T.state='idle';lsSet(HOLD_KEY,null);
+  }
 
   /* the digits, bar, button and tab title: cheap enough for every tick */
   function paintClock(){
@@ -614,10 +642,10 @@ input[type=text],input[type=number],select{font:15px Lexend,system-ui,sans-serif
     setPoseSec(c.id,sec);
     if(was==='run')startTimer();else resetTimer();
   }
-  /* the strip at the top (app-nav.js) asks before leaving while this is set: the hold timer lives only in this page,
-     so leaving loses it (the ticks are in the Drive store and are not) */
-  window.APPNAV_GUARD=function(){if(T.state!=='run'&&T.state!=='paused')return '';
-    return 'The hold timer for '+T.name+' is '+(T.state==='run'?'running':'paused')+'. If you leave this page the countdown is lost; your ticks are saved.';};
+  /* the strip at the top (app-nav.js) asks before leaving while a hold counts: the countdown is kept and carries on,
+     but away from this page nothing can ring when it ends. A paused hold is kept as it is, so leaving costs nothing */
+  window.APPNAV_GUARD=function(){if(T.state!=='run')return '';
+    return 'The hold timer for '+T.name+' is running. Nothing can ring while you are away; the countdown keeps going and is here when you come back.';};
   function onTimerGo(){VIEW=viewPart();ensureAudio();stopRing();if(T.state==='run')pauseTimer();else if(T.state==='paused')resumeTimer();else startTimer();}
   function openCustom(){
     var row=$('#tCustom'),open=row.hidden,c=curCell(),sec=c?c.sec:T.sec;
@@ -843,6 +871,7 @@ input[type=text],input[type=number],select{font:15px Lexend,system-ui,sans-serif
   paintTheme();
   paintSound();
   compactOld();
+  restoreHold();
   renderAll();
   BOOTED=true;
 })();

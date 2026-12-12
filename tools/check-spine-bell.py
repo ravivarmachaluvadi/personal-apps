@@ -267,6 +267,69 @@ def snooze_still_works(s):
     check(s.stood() == 0, 'no stand-up yet (%d)' % s.stood())
 
 
+# iPhone Safari stand-ins (as in check-asana-rounds.py): navigator.audioSession, a handle on the page's audio context
+# so a check can put it in Safari's "interrupted" state, and a count of resume() calls
+AUDIO_INIT = """(()=>{window.__resumes=0;var C=window.AudioContext||window.webkitAudioContext;
+  if(!navigator.audioSession)Object.defineProperty(navigator,'audioSession',{value:{type:'auto'},configurable:true});
+  if(C){var rs=C.prototype.resume;C.prototype.resume=function(){window.__resumes++;return rs.apply(this,arguments);};
+    var W=function(x){var c=x===undefined?new C():new C(x);window.__ac=c;return c;};W.prototype=C.prototype;
+    window.AudioContext=W;try{delete window.webkitAudioContext;}catch(e){}}})()"""
+
+
+def iphone_sound(s):
+    """The bell on an iPhone: Ring on silent (on by default here) asks for the 'playback' session, which the silent
+    switch does not mute; a context Safari left "interrupted" is woken on a tap, on return and before the bell."""
+    p = s.page
+    p.add_init_script(AUDIO_INIT)
+    s.open()
+
+    def kind():
+        return p.evaluate('navigator.audioSession.type')
+
+    def resumes():
+        return p.evaluate('window.__resumes')
+
+    def interrupt(on=True):
+        p.evaluate("""on => on ? Object.defineProperty(window.__ac,'state',{get:()=>'interrupted',configurable:true})
+                               : delete window.__ac.state""", on)
+
+    sw = p.locator('#silentTg .sw')
+    check(s.shown('#silentTg'), 'Ring on silent shows where the browser has audio sessions (Safari)')
+    check('pauses music' in s.txt('#silentTg'), 'and says it pauses music (%r)' % s.txt('#silentTg'))
+    check(sw.get_attribute('aria-checked') == 'true', 'it is on at first')
+    check(kind() == 'auto', 'nothing is asked for before a tap (%r)' % kind())
+    s.click('#primaryBtn')
+    check(kind() == 'playback', "Start work asks for the 'playback' session (%r)" % kind())
+    interrupt()
+    r = resumes()
+    s.click('#digits')
+    check(resumes() > r, 'a tap while a block runs wakes an "interrupted" context (%d)' % (resumes() - r))
+    r = resumes()
+    p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    check(resumes() > r, 'coming back to the page wakes it too (%d)' % (resumes() - r))
+    r, t = resumes(), s.tones()
+    s.jump(30 * MIN + 500)
+    check(s.mode() == 'work-done', 'the work bell is due (%r)' % s.mode())
+    check(resumes() > r, 'the bell wakes an "interrupted" context first (%d)' % (resumes() - r))
+    check(s.tones() > t, 'and plays (%d tones)' % (s.tones() - t))
+    s.click('#primaryBtn')
+    s.click('#resetBtn')
+    interrupt(False)
+
+    sw.click()
+    check(sw.get_attribute('aria-checked') == 'false', 'the switch turns off')
+    check(kind() == 'auto', 'off gives the session back, so music from another app can play (%r)' % kind())
+    s.reload()
+    check(p.locator('#silentTg .sw').get_attribute('aria-checked') == 'false', 'off is kept after a reload')
+    s.click('#primaryBtn')
+    check(kind() == 'auto', 'off, Start work leaves the session alone (%r)' % kind())
+    s.click('#resetBtn')
+    interrupt()
+    r = resumes()
+    s.click('#digits')
+    check(resumes() == r, 'with nothing running a tap leaves the sound alone (%d)' % (resumes() - r))
+
+
 def layout(s):
     s.open()
     w = s.page.evaluate('innerWidth')
@@ -278,6 +341,8 @@ def layout(s):
             .filter(b=>{var r=b.getBoundingClientRect();return r.left<0||r.right>w;}).map(b=>b.id)""", w)
         check(not out, '%s: every button is on screen (%s)' % (what, out))
 
+    has = s.page.evaluate("'audioSession' in navigator")
+    check(s.shown('#silentTg') == has, 'Ring on silent shows only where there are audio sessions (%s here)' % has)
     fits('idle, four buttons')
     s.click('#primaryBtn')
     s.jump(30 * MIN + 500)
@@ -295,6 +360,7 @@ def run_target(browser, label, directory):
         print('==', label)
         for name, fn, vp in (('idle buttons', idle_buttons, None), ('a break on its own', solo_break, None),
                              ('work, then a break you start', work_then_wait, None), ('snooze', snooze_still_works, None),
+                             ('iPhone sound', iphone_sound, None),
                              ('layout 390px', layout, (390, 844))):
             s = Session(browser, base, viewport=vp or (1280, 800))
             try:

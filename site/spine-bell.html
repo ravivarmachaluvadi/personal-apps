@@ -263,6 +263,7 @@ footer strong{color:var(--danger)}
         <div class="tg"><div class="l"><span class="inl">Eye reminder every <input id="fEye" type="number" inputmode="numeric" min="5" max="60" value="20"> min</span><span>Soft ping while you work: look 20 feet away for 20 seconds. Counts across blocks, so short blocks still get it.</span></div><button class="sw" role="switch" aria-checked="true" data-key="eye" aria-label="Eye reminder"></button></div>
         <div class="tg"><div class="l"><span class="inl">Water reminder every <input id="fWater" type="number" inputmode="numeric" min="10" max="180" value="45"> min</span><span>Soft ping while you work, counted across blocks. Tap Done to count the glass.</span></div><button class="sw" role="switch" aria-checked="true" data-key="water" aria-label="Water reminder"></button></div>
         <div class="tg"><div class="l">Keep the screen awake<span>Phones pause a page that is not on screen, so the bell cannot ring from the background. Leave this page open and face up.</span></div><button class="sw" role="switch" aria-checked="true" data-key="wake" aria-label="Keep screen awake"></button></div>
+        <div class="tg" id="silentTg" hidden><div class="l">Ring on silent<span>iPhone: the bell rings even with the silent switch on, like the Clock app's timer. It pauses music playing from another app while a countdown runs.</span></div><button class="sw" role="switch" aria-checked="true" data-key="silentRing" aria-label="Ring on silent"></button></div>
         <div class="tg"><div class="l">Vibrate on phone<span>Works even when the phone is on silent (Android).</span></div><button class="sw" role="switch" aria-checked="true" data-key="vibrate" aria-label="Vibrate"></button></div>
         <div class="tg"><div class="l">Auto-start the next work block<span>Off means you tap “Back to work” yourself.</span></div><button class="sw" role="switch" aria-checked="false" data-key="autoWork" aria-label="Auto-start next work block"></button></div>
         <div class="tg" id="clockTg" hidden><div class="l">Also set the phone's Clock timer<span>Android only. When a countdown starts here, the phone's own Clock app gets the same timer, so it rings even if you switch apps or lock the screen. Pausing here does not pause the Clock.</span></div><button class="sw" role="switch" aria-checked="false" data-key="clockToo" aria-label="Also set the phone's Clock timer"></button></div>
@@ -340,7 +341,7 @@ footer strong{color:var(--danger)}
   var $=function(s){return document.querySelector(s);};
   var KEY={settings:'spinebell.settings',run:'spinebell.run',days:'spinebell.days',dev:'spinebell.dev',today:'spinebell.today',tab:'spinebell.tab'};
   var PRESETS={back:{work:30,brk:3,lng:10,every:4},pomo:{work:25,brk:5,lng:15,every:4},deep:{work:50,brk:10,lng:20,every:3}};
-  var DEF={preset:'back',work:30,brk:3,lng:10,every:4,repeatAlarm:true,wake:true,vibrate:true,autoWork:false,volume:70,eye:true,eyeEvery:20,water:true,waterEvery:45,timerMin:15,timerUntil:'',clockToo:false};
+  var DEF={preset:'back',work:30,brk:3,lng:10,every:4,repeatAlarm:true,wake:true,vibrate:true,autoWork:false,volume:70,eye:true,eyeEvery:20,water:true,waterEvery:45,timerMin:15,timerUntil:'',clockToo:false,silentRing:true};
   var IS_ANDROID=/Android/i.test(navigator.userAgent),IS_MOBILE=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent),QUICK=[5,10,15,20,30,45,60];
   var STRETCHES=[
     {n:'Walk it off',h:'Stand up and walk 30 steps. Get water, look out a window. Walking unloads the discs that sitting compresses.',t:60},
@@ -413,7 +414,21 @@ footer strong{color:var(--danger)}
 
   /* ---------- audio ---------- */
   var AC=null,alarmTimer=null,alarmUntil=0;
-  function ensureAudio(){try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();}if(AC.state==='suspended'){AC.resume();}}catch(e){}}
+  /* iPhone: Safari gives web audio the "ambient" session, which the ring/silent switch mutes, and after a locked screen,
+     a call or another app's sound it leaves the context "interrupted", not "suspended", so anything but running is
+     resumed. "Ring on silent" (Rhythm, per device, on by default) asks for the "playback" session instead, like the
+     Clock app's timer (iOS 17 and later); iOS then pauses music from another app. Off, the session is left alone
+     (put back to auto if this page had set playback). */
+  function ensureAudio(){try{
+    var as=navigator.audioSession;
+    if(as){if(S.silentRing){if(as.type!=='playback')as.type='playback';}else if(as.type==='playback')as.type='auto';}
+    if(AC&&AC.state==='closed')AC=null;
+    if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C();}
+    if(AC&&AC.state!=='running'){var r=AC.resume();if(r&&r.catch)r.catch(function(){});}
+  }catch(e){}}
+  /* a tap while a countdown runs or the bell rings wakes the sound inside the tap, where iPhone Safari allows it;
+     otherwise taps leave it alone */
+  function wakeAudio(){if(AC&&S.volume>0&&(isRunning()||alarmTimer))ensureAudio();}
   function tone(f,t0,dur,g){var o=AC.createOscillator(),o2=AC.createOscillator(),gn=AC.createGain();o.type='sine';o.frequency.value=f;o2.type='triangle';o2.frequency.value=f*2;var g2=AC.createGain();g2.gain.value=.18;gn.gain.setValueAtTime(0,t0);gn.gain.linearRampToValueAtTime(g,t0+.012);gn.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(gn);o2.connect(g2);g2.connect(gn);gn.connect(AC.destination);o.start(t0);o2.start(t0);o.stop(t0+dur+.05);o2.stop(t0+dur+.05);}
   function chime(kind){ensureAudio();if(!AC)return;var v=(S.volume/100)*.7;if(v<=0)return;var t=AC.currentTime+.02;var seq;
     if(kind==='work-done')seq=[523,659,784,1047,784,1047];else if(kind==='break-done')seq=[784,659,523,392];else if(kind==='eye'){seq=[880,1108];v*=.45;}else{seq=[659,880];v*=.45;}
@@ -517,14 +532,14 @@ footer strong{color:var(--danger)}
   Object.keys(fields).forEach(function(k){fields[k].addEventListener('change',function(){var v=parseInt(fields[k].value,10);var min=parseInt(fields[k].min,10),max=parseInt(fields[k].max,10);if(isNaN(v))v=S[k];v=Math.min(max,Math.max(min,v));S[k]=v;fields[k].value=v;
     if(k==='work'||k==='brk'||k==='lng'||k==='every'){S.preset='custom';Object.keys(PRESETS).forEach(function(p){var q=PRESETS[p];if(q.work===S.work&&q.brk===S.brk&&q.lng===S.lng&&q.every===S.every)S.preset=p;});}
     if(k==='eyeEvery'){R.eyeAt=Date.now()+v*60000;persistRun();}if(k==='waterEvery'){R.waterAt=Date.now()+v*60000;persistRun();}save(KEY.settings,S);renderSettings();if(R.mode==='idle'||R.mode==='break-ready'){render();}renderMicro();});});
-  document.querySelectorAll('.sw').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.key;S[k]=!S[k];save(KEY.settings,S);b.setAttribute('aria-checked',String(S[k]));if(k==='wake'){wake(isRunning());}if(k==='repeatAlarm'&&!S.repeatAlarm){stopAlarm();}if((k==='eye'||k==='water')&&!S[k]&&micro.kind===k){hideToast();}if(k==='eye'&&S.eye){R.eyeAt=Date.now()+S.eyeEvery*60000;persistRun();}if(k==='water'&&S.water){R.waterAt=Date.now()+S.waterEvery*60000;persistRun();}renderMicro();});});
+  document.querySelectorAll('.sw').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.key;S[k]=!S[k];save(KEY.settings,S);b.setAttribute('aria-checked',String(S[k]));if(k==='wake'){wake(isRunning());}if(k==='repeatAlarm'&&!S.repeatAlarm){stopAlarm();}if(k==='silentRing'&&AC){ensureAudio();}if((k==='eye'||k==='water')&&!S[k]&&micro.kind===k){hideToast();}if(k==='eye'&&S.eye){R.eyeAt=Date.now()+S.eyeEvery*60000;persistRun();}if(k==='water'&&S.water){R.waterAt=Date.now()+S.waterEvery*60000;persistRun();}renderMicro();});});
   $('#vol').addEventListener('input',function(e){S.volume=parseInt(e.target.value,10);save(KEY.settings,S);});
   var tmin=$('#fTimerMin'),tuntil=$('#fTimerUntil');
   tmin.addEventListener('change',function(){var v=parseInt(tmin.value,10);if(isNaN(v))v=S.timerMin;v=Math.min(720,Math.max(1,v));S.timerMin=v;S.timerUntil='';save(KEY.settings,S);renderSettings();if(R.mode==='idle')render();});
   tuntil.addEventListener('change',function(){S.timerUntil=/^\d{2}:\d{2}$/.test(tuntil.value)?tuntil.value:'';save(KEY.settings,S);renderSettings();if(R.mode==='idle')render();});
   (function buildQuick(){var box=$('#qmins');QUICK.forEach(function(m){var b=document.createElement('button');b.type='button';b.className='qmin';b.textContent=m+' min';b.dataset.min=String(m);b.addEventListener('click',function(){S.timerMin=m;S.timerUntil='';save(KEY.settings,S);renderSettings();if(R.mode==='idle')render();});box.appendChild(b);});})();
   function renderSettings(){document.querySelectorAll('.pill[data-preset]').forEach(function(b){b.classList.toggle('on',b.dataset.preset===S.preset);});Object.keys(fields).forEach(function(k){fields[k].value=S[k];});document.querySelectorAll('.sw').forEach(function(b){b.setAttribute('aria-checked',String(!!S[b.dataset.key]));});$('#vol').value=S.volume;
-    var tm=S.preset==='timer';$('#cycleFields').hidden=tm;$('#timerFields').hidden=!tm;tmin.value=S.timerMin;tuntil.value=S.timerUntil||'';document.querySelectorAll('.qmin').forEach(function(b){b.classList.toggle('on',!S.timerUntil&&+b.dataset.min===S.timerMin);});$('#clockTg').hidden=!IS_ANDROID;}
+    var tm=S.preset==='timer';$('#cycleFields').hidden=tm;$('#timerFields').hidden=!tm;tmin.value=S.timerMin;tuntil.value=S.timerUntil||'';document.querySelectorAll('.qmin').forEach(function(b){b.classList.toggle('on',!S.timerUntil&&+b.dataset.min===S.timerMin);});$('#clockTg').hidden=!IS_ANDROID;$('#silentTg').hidden=!('audioSession' in navigator);}
 
   /* ---------- tabs ---------- */
   function showTab(name){document.querySelectorAll('.tab').forEach(function(t){t.setAttribute('aria-selected',String(t.dataset.tab===name));});['timer','diary','trends'].forEach(function(n){$('#panel-'+n).hidden=n!==name;});try{localStorage.setItem(KEY.tab,name);}catch(e){}if(name==='trends')renderCharts();if(name==='diary')renderDiary();}
@@ -670,7 +685,8 @@ footer strong{color:var(--danger)}
   initSync();
   setInterval(tick,250);
   setInterval(function(){if(R.mode==='work-done'||R.mode==='break-done'||R.mode==='timer-done'){titleFlip=!titleFlip;document.title=titleFlip?(R.mode==='work-done'?'▲ STAND UP':R.mode==='timer-done'?'▲ TIME IS UP':'▲ BACK TO WORK'):'Spine Bell';}},1000);
-  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){tick();if(isRunning())wake(true);}});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){wakeAudio();tick();if(isRunning())wake(true);}});
+  ['touchend','click'].forEach(function(ev){document.addEventListener(ev,wakeAudio,true);});
   window.addEventListener('focus',function(){tick();});
   var lastDay=dayKey();
   setInterval(function(){if(dayKey()!==lastDay){var old=lastDay;lastDay=dayKey();dd.max=lastDay;dd.min=dayOffset(-30);if(diaryDay===old||diaryDay<dd.min)diaryDay=lastDay;renderToday();renderDiary();renderCharts();}},60000);

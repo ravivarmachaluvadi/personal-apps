@@ -1,4 +1,4 @@
-/* app-nav.js — the strip across the top of every Personal Apps page: Home, the eleven apps, then Games.
+/* app-nav.js — the strip across the top of every Personal Apps page: Home, the twelve apps, then Games.
  *
  * tools/build-site.py puts <script src="app-nav.js"></script> right after each app page's <body>, and Home has
  * it by hand, so the strip is in place before the page's own content is parsed and nothing jumps on load.
@@ -17,6 +17,14 @@
  * with that sentence: Stay (already chosen; Esc and a tap outside do the same), Open in a new tab (browser tab
  * only; installed, a new tab would drop you out of the app) or Leave anyway. Ctrl+click never asks: it keeps this
  * page open.
+ *
+ * Keys (laptop): Alt+0 is Home and Alt+1 to Alt+9 the first nine apps in the strip's order, the same as a click on
+ * the strip (so the question above and the save still happen; on Home in a browser tab it opens a new tab, like
+ * Home's links). They do nothing while you type in a box, while a dialog is open, with Ctrl, Shift or Cmd held,
+ * or when the page has already used the key (it called preventDefault: Keycap Atlas's drill does).
+ *
+ * This file also registers sw.js on every page (the cache that lets the installed app open with no signal), and
+ * marks <html data-installed> in the installed app, so Home can hide its "Install it on a phone" card.
  *
  * The page list below must match Home's app cards (file, order, icon); the build refuses to ship them apart.
  * window.APPNAV_TEST_INSTALLED === true (set by tools/check-nav.py) counts as installed: Chrome cannot fake
@@ -53,6 +61,13 @@
     try { return ['standalone', 'window-controls-overlay', 'fullscreen'].some(function (m) { return window.matchMedia('(display-mode: ' + m + ')').matches; }); }
     catch (e) { return false; }
   })();
+  if (INSTALLED) document.documentElement.setAttribute('data-installed', '');
+
+  /* the offline cache (sw.js); registered once the page has loaded, so it never competes with the page itself */
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    var reg = function () { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} };
+    if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
+  }
 
   /* items are padded 5 px a side with no gap between them (9 px until Sign Desk made eleven apps, then 7 px with a
      2 px gap until Order Again made twelve): at 1280 px every name then fits, with about 33 px to spare in Chrome on
@@ -101,9 +116,10 @@
     p.setAttribute('d', d); s.appendChild(p); return s;
   }
   function text(cls, t) { var s = document.createElement('span'); s.className = cls; s.textContent = t; return s; }
-  function item(href, name, short, icon, current) {
+  function item(href, name, short, icon, current, key) {
     var a = document.createElement('a');
-    a.className = 'appnav-item'; a.href = href; a.setAttribute('aria-label', name); a.title = name;
+    a.className = 'appnav-item'; a.href = href; a.setAttribute('aria-label', name); a.title = key ? name + ' (Alt+' + key + ')' : name;
+    if (key) a.setAttribute('aria-keyshortcuts', 'Alt+' + key);
     if (current) a.setAttribute('aria-current', 'page');
     if (typeof icon === 'string') { var i = text('appnav-ic', icon); i.setAttribute('aria-hidden', 'true'); a.appendChild(i); } else a.appendChild(icon);
     a.appendChild(text('appnav-t', short));
@@ -188,8 +204,14 @@
     back.appendChild(svg(ICON.back));
     back.addEventListener('click', function () { maybeLeave('', function () { history.back(); }); });
     fixed.appendChild(back);
-    fixed.appendChild(item('./', 'Home', 'Home', svg(ICON.home), ON_HOME));
-    PAGES.forEach(function (pg) { list.appendChild(item(pg.file, pg.name, pg.short, pg.icon, pg.file === FILE)); });
+    var keyed = {};
+    var home = item('./', 'Home', 'Home', svg(ICON.home), ON_HOME, '0');
+    keyed['0'] = home; fixed.appendChild(home);
+    PAGES.forEach(function (pg, i) {
+      var k = i < 9 ? String(i + 1) : '', a = item(pg.file, pg.name, pg.short, pg.icon, pg.file === FILE, k);
+      if (k) keyed[k] = a;
+      list.appendChild(a);
+    });
     list.appendChild(item(ON_HOME ? '#games' : './#games', 'Games', 'Games', '🎮', false));
 
     inner.appendChild(fixed); inner.appendChild(list); nav.appendChild(inner);
@@ -229,6 +251,21 @@
     window.addEventListener('pageshow', showBack);
     fit();
     showBack();
+
+    /* Alt+0 Home, Alt+1..9 the first nine apps: what a plain click on that strip item does. On window, in the bubble
+       phase, so a page that uses the key itself gets it first and calls preventDefault. e.code, not e.key, so a Mac's
+       Option+digit characters do not matter */
+    window.addEventListener('keydown', function (ev) {
+      if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.defaultPrevented || ev.repeat) return;
+      var m = /^(?:Digit|Numpad)([0-9])$/.exec(ev.code || ''); if (!m) return;
+      var a = keyed[m[1]]; if (!a) return;
+      var t = ev.target, tag = t && t.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+      if (document.querySelector('dialog[open]')) return;
+      ev.preventDefault();
+      if (a.target === '_blank') { window.open(a.href, '_blank', 'noopener'); return; }
+      follow(a, { button: 0, defaultPrevented: false, preventDefault: function () {} });
+    });
 
     /* installed, Home's own same-site links stay in the app window too, and save first like the strip */
     if (ON_HOME && INSTALLED) {

@@ -299,6 +299,7 @@ def browser_tab_flow(browser, base):
             np_.close()
             cards = ev(p, "()=>[...document.querySelectorAll('#apps a.app')].map(a=>a.target)")
             check(cards and all(t == '_blank' for t in cards), 'Home\'s app cards still open new tabs in a browser tab')
+            check(p.locator('#installCard').is_visible(), 'in a browser tab Home shows how to install it')
 
         def home_from_app():
             s.open('spine-bell.html')
@@ -341,6 +342,7 @@ def installed_flow(browser, base):
         try:
             def same_window():
                 s.open('index.html')
+                check(p.locator('#installCard').is_hidden(), 'installed, Home no longer shows how to install it')
                 st = ev(p, STRIP)
                 check(not st['back']['shown'], 'the first page has no Back arrow (nowhere to go back to)')
                 check(all(t == ['', ''] for t in st['targets']), 'installed, strip links on Home have no target (%s)' % st['targets'])
@@ -437,13 +439,15 @@ def guard_flow(browser, base):
             try:
                 def asana():
                     s.open('asana-rounds.html')
+                    p.locator('#tPresets .chip[data-sec="60"]').click()   # a minute: still counting when we come back
                     p.locator('#tGo').click()
                     p.wait_for_function("document.querySelector('#timer').dataset.state==='run'")
                     p.locator('nav.appnav a.appnav-item[href="drop-tray.html"]').click()
                     p.locator('dialog.appnav-dlg').wait_for(state='visible', timeout=3000)
                     d = ev(p, DIALOG)
                     check(p.url.endswith('/asana-rounds.html'), 'with the hold timer running, the strip asks instead of leaving (%s)' % p.url)
-                    check('lost' in d['text'] and 'ticks are saved' in d['text'], 'it says the countdown is lost and the ticks are not (%r)' % d['text'])
+                    check('ring' in d['text'] and 'keeps going' in d['text'] and 'lost' not in d['text'],
+                          'it says nothing can ring away from it, and the countdown keeps going (%r)' % d['text'])
                     check(d['buttons'] == ['Stay', 'Open in a new tab', 'Leave anyway'], 'in a browser tab: Stay, Open in a new tab, Leave anyway (%s)' % d['buttons'])
                     check(d['focus'] == 'Stay', 'Stay is the button already chosen, so Enter keeps the timer (%r)' % d['focus'])
                     check(d['inside'], 'the question fits on screen at %d px' % w)
@@ -472,7 +476,15 @@ def guard_flow(browser, base):
                     p.wait_for_url('**/drop-tray.html')
                     check(True, 'Leave anyway goes')
                     s.open('asana-rounds.html')
-                    check(asana_state(p) == 'idle', 'back in Asana Rounds the countdown is gone, as the question said (%s)' % asana_state(p))
+                    check(asana_state(p) == 'run', 'back in Asana Rounds the hold is still running, as the question said (%s)' % asana_state(p))
+                    p.locator('#tGo').click()
+                    p.wait_for_function("document.querySelector('#timer').dataset.state==='paused'")
+                    p.locator('nav.appnav a.appnav-item[href="drop-tray.html"]').click()
+                    p.wait_for_url('**/drop-tray.html')
+                    check(True, 'a paused hold does not ask: it is kept as it is')
+                    s.open('asana-rounds.html')
+                    check(asana_state(p) == 'paused', 'and it is still paused on return (%s)' % asana_state(p))
+                    p.locator('#tReset').click()
                     p.locator('nav.appnav a.appnav-item[href="drop-tray.html"]').click()
                     p.wait_for_url('**/drop-tray.html')
                     check(True, 'with no timer running, the strip goes without asking')
@@ -501,6 +513,89 @@ def guard_flow(browser, base):
                 check(not s.blocked, 'no request to an unexpected host: %s' % s.blocked[:3])
             finally:
                 s.close()
+
+
+# ------------------------------------------------------------------ Alt+0 Home, Alt+1..9 the first nine apps
+def keys_flow(browser, base):
+    s = Session(browser, base)
+    p = s.page
+
+    def still(path, what):
+        p.wait_for_timeout(400)
+        check(p.url.endswith(path) and len(s.ctx.pages) == 1, '%s (%s, %d tabs)' % (what, p.url, len(s.ctx.pages)))
+
+    try:
+        def tooltips():
+            s.open('event-log.html')
+            t = ev(p, """()=>[...document.querySelectorAll('nav.appnav a.appnav-item')].map(a=>[a.getAttribute('href'),a.title,a.getAttribute('aria-keyshortcuts')])""")
+            want = [['./', 'Home (Alt+0)', 'Alt+0']] + [[f, None, 'Alt+%d' % (i + 1)] for i, f in enumerate(ORDER[:9])]
+            got = [[h, (ti if h == './' else None), k] for h, ti, k in t[:10]]
+            check(got == want, 'Home is Alt+0 and the first nine apps Alt+1 to Alt+9, in strip order (%s)' % got)
+            check(all(k is None for _, _, k in t[10:]), 'the rest have no key (%s)' % [x[0] for x in t[10:] if x[2]])
+            check(t[1][1].endswith('(Alt+1)'), 'the tooltip names the key (%r)' % t[1][1])
+
+        def app_to_app():
+            s.open('event-log.html')
+            p.keyboard.press('Alt+1')
+            p.wait_for_url('**/' + ORDER[0])
+            check(len(s.ctx.pages) == 1, 'Alt+1 opens the first app in the same tab (%d tabs)' % len(s.ctx.pages))
+            p.keyboard.press('Alt+0')
+            p.wait_for_url(s.base)
+            check(True, 'Alt+0 goes Home')
+            with s.ctx.expect_page() as newp:
+                p.keyboard.press('Alt+2')
+            np_ = newp.value
+            s.watch(np_)
+            np_.wait_for_load_state()
+            check(np_.url.endswith('/' + ORDER[1]) and p.url.rstrip('/') == s.base.rstrip('/'),
+                  'on Home in a browser tab, Alt+2 opens the app in a new tab like the cards, and Home stays (%s)' % np_.url)
+            np_.close()
+
+        def not_while_typing():
+            s.open('index.html')
+            p.locator('#todoText').focus()
+            p.keyboard.press('Alt+3')
+            still('/', 'typing in a box, Alt+3 does nothing')
+            p.locator('#todoText').evaluate('e=>e.blur()')
+            p.keyboard.press('Control+Alt+3')
+            still('/', 'Ctrl+Alt (AltGr on some keyboards) does nothing')
+            p.keyboard.press('Shift+Alt+3')
+            still('/', 'Shift+Alt does nothing')
+
+        def page_first():
+            s.open('event-log.html')
+            ev(p, "()=>document.addEventListener('keydown',e=>{if(e.altKey&&e.code==='Digit1')e.preventDefault();})")
+            p.keyboard.press('Alt+1')
+            still('/event-log.html', 'a key the page has used itself (preventDefault) is left to the page')
+            ev(p, "()=>{var d=document.createElement('dialog');d.id='kdlg';d.textContent='x';document.body.appendChild(d);d.show();}")
+            p.keyboard.press('Alt+2')
+            still('/event-log.html', 'with a dialog open (Keycap Atlas\'s drill is one), the keys do nothing')
+
+        def current():
+            s.open('asana-rounds.html')
+            p.keyboard.press('Alt+1')
+            still('/asana-rounds.html', 'Alt+1 on the first app stays on it')
+
+        def asks():
+            s.open('asana-rounds.html')
+            p.locator('#tGo').click()
+            p.wait_for_function("document.querySelector('#timer').dataset.state==='run'")
+            p.keyboard.press('Alt+2')
+            p.locator('dialog.appnav-dlg').wait_for(state='visible', timeout=3000)
+            check(p.url.endswith('/asana-rounds.html'), 'with a hold running, Alt+2 asks first, like the strip (%s)' % p.url)
+            p.keyboard.press('Escape')
+            check(asana_state(p) == 'run', 'Esc keeps you here with the timer running')
+            p.locator('#tReset').click()
+
+        for name, fn in (('tooltips', tooltips), ('app to app', app_to_app), ('not while typing', not_while_typing),
+                         ('the page first', page_first), ('current app', current), ('a running timer', asks)):
+            run_section('keys: ' + name, fn)
+        SECTION[0] = 'keys'
+        for e in s.errors:
+            check(False, 'browser error: ' + e)
+        check(not s.blocked, 'no request to an unexpected host: %s' % s.blocked[:3])
+    finally:
+        s.close()
 
 
 # ------------------------------------------------------------------ a change made just before switching reaches Drive
@@ -563,6 +658,8 @@ def main():
             bf.close()
             print('== ask before leaving a running timer')
             guard_flow(browser, base)
+            print('== keys')
+            keys_flow(browser, base)
             save_flow(browser, base)
             browser.close()
     finally:

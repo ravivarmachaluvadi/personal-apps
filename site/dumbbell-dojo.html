@@ -312,6 +312,10 @@
   .tvol{display:inline-flex; align-items:center; gap:6px; margin-left:auto}
   .tvol input{width:84px; accent-color:var(--accent)}
   @media (max-width:520px){ .tvol input{width:64px} }
+  .tvol{flex-wrap:wrap}
+  .tsilent{display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); cursor:pointer; min-height:36px}
+  .tsilent[hidden]{display:none}
+  .tvol .tsilent input{width:18px; height:18px; margin:0}
   @media (max-width:520px){ .tlabel{display:none} .tdisplay{min-width:72px; font-size:26px} .tbtn{padding:8px 10px; font-size:13px} .timerbar{padding:8px 10px; gap:6px} }
 
   /* ---- back care, logging, reminders ---- */
@@ -436,7 +440,7 @@
   <button class="tbtn stop" id="tstop" type="button">Stop</button>
   <a class="tclock" id="tclock" href="#" hidden>Clock app ↗</a>
   <button class="tbtn gear" id="tgear" type="button" aria-label="Bell settings" aria-expanded="false" aria-controls="tsettings">⚙</button>
-  <span class="tvol" id="tsettings" role="group" aria-label="Bell settings" hidden><input type="range" id="tvol" min="0" max="100" value="70" aria-label="Bell volume"><button class="tbtn" id="ttest" type="button">Test bell</button><button class="tbtn" id="talerts" type="button">Alerts</button></span>
+  <span class="tvol" id="tsettings" role="group" aria-label="Bell settings" hidden><input type="range" id="tvol" min="0" max="100" value="70" aria-label="Bell volume"><button class="tbtn" id="ttest" type="button">Test bell</button><button class="tbtn" id="talerts" type="button">Alerts</button><label class="tsilent" id="tsilentrow" hidden><input type="checkbox" id="tsilent"> Ring on silent (pauses music)</label></span>
 </div>
 
 <script>
@@ -2571,7 +2575,23 @@ let timerEnd=0, timerInt=null, barOver=false, currentView='today';
 const tdisplay=document.getElementById('tdisplay'), tstatus=document.getElementById('tstatus');
 const IS_ANDROID=/Android/i.test(navigator.userAgent), IS_MOBILE=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 let AC=null, bellVol=sGet('dd-vol',70), bellRep=null, bellCount=0, wl=null;
-function ensureAudio(){ try{ if(!AC){ const Ctx=window.AudioContext||window.webkitAudioContext; AC=new Ctx(); } if(AC.state==='suspended') AC.resume(); }catch(e){} }
+/* iPhone: Safari gives web audio the "ambient" session, which the ring/silent switch mutes, and after a locked
+   screen, a call or another app's sound it leaves the context "interrupted", not "suspended", so anything but
+   running is resumed. "Ring on silent" (per device, off by default) asks for the "playback" session instead,
+   like the Clock app's timer (iOS 17 and later): the bell then rings on silent, but iOS pauses music playing
+   from another app, which is why it stays off unless chosen. Off, the session is left alone (put back to auto
+   if this page had set playback). */
+let silentRing=!!sGet('dd-silentring',false);
+function ensureAudio(){ try{
+  const as=navigator.audioSession;
+  if(as){ if(silentRing){ if(as.type!=='playback') as.type='playback'; } else if(as.type==='playback') as.type='auto'; }
+  if(AC&&AC.state==='closed') AC=null;
+  if(!AC){ const Ctx=window.AudioContext||window.webkitAudioContext; if(Ctx) AC=new Ctx(); }
+  if(AC&&AC.state!=='running'){ const r=AC.resume(); if(r&&r.catch) r.catch(()=>{}); }
+}catch(e){} }
+/* a tap while a rest runs or rings (or the stand reminder counts) wakes the sound inside the tap, where iPhone
+   Safari allows it; otherwise taps leave it alone */
+function wakeAudio(){ if(AC && bellVol>0 && (timerInt||bellRep||barOver||standInt)) ensureAudio(); }
 function tone(f,t0,dur,g){
   const o=AC.createOscillator(), o2=AC.createOscillator(), gn=AC.createGain(), g2=AC.createGain();
   o.type='sine'; o.frequency.value=f; o2.type='triangle'; o2.frequency.value=f*2; g2.gain.value=0.18;
@@ -2605,9 +2625,14 @@ clockLink.addEventListener('click', ()=>{ if(timerInt) clockLink.href=intentUrl(
 document.getElementById('tvol').value=bellVol;
 document.getElementById('tvol').addEventListener('input', e=>{ bellVol=parseInt(e.target.value,10)||0; sSet('dd-vol',bellVol); });
 document.getElementById('ttest').addEventListener('click', ()=>{ ensureAudio(); beep(); });
+/* the switch only means something where Safari offers audio sessions (iPhone, iPad, Mac Safari 17+) */
+if('audioSession' in navigator) document.getElementById('tsilentrow').hidden=false;
+document.getElementById('tsilent').checked=silentRing;
+document.getElementById('tsilent').addEventListener('change', e=>{ silentRing=e.target.checked; sSet('dd-silentring',silentRing); if(AC) ensureAudio(); });
+['touchend','click'].forEach(ev=>document.addEventListener(ev, wakeAudio, true));
 document.getElementById('tgear').addEventListener('click', ()=>{ const st=document.getElementById('tsettings'); st.hidden=!st.hidden; document.getElementById('tgear').setAttribute('aria-expanded', String(!st.hidden)); setBarPadding(); });
 document.getElementById('timerbar').addEventListener('click', e=>{ stopRinging(); if(barOver && !e.target.closest('button,a,input')) clearOver(); });
-document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible'){ if(timerInt||standInt) wake(true); if(timerInt) tickRest(); } });
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible'){ wakeAudio(); if(timerInt||standInt) wake(true); if(timerInt) tickRest(); } });
 function fmt(ms){ const s=Math.max(0,Math.ceil(ms/1000)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 function clearOver(){ barOver=false; tdisplay.classList.remove('over'); if(!timerInt) tdisplay.textContent='--:--'; document.title='Dumbbell Dojo'; try{ sessionStorage.removeItem('dd-rest-end'); }catch(e){} updateBar(); }
 function stopTimer(msg){ clearInterval(timerInt); timerInt=null; tdisplay.classList.remove('running'); tdisplay.textContent=msg||'--:--'; updateClockLink(); }

@@ -243,7 +243,7 @@ function renderPlanBar(){""")
 dj = rep(dj, "/* ---------- boot ---------- */\nrenderStrip(); renderToday(); renderWeek(); renderLibrary(); renderGuide(); renderCare(); showView('today');",
          "/* ---------- boot ---------- */\nDriveStore.mountStatus(document.getElementById('sync'), STORE);\n[renderStrip, renderWeek, renderGuide].forEach(f=>{ try{ f(); }catch(e){ console.error(e); } }); showView('today'); BOOTED=true;")
 chk = dj
-for ok in ["sSet('dd-vol'", "sSet('dd-more:'", "sSet('dd-warm'", "sSet('dd-standnext'"]:
+for ok in ["sSet('dd-vol'", "sSet('dd-more:'", "sSet('dd-warm'", "sSet('dd-standnext'", "sSet('dd-silentring'"]:
     chk = chk.replace(ok, '')
 assert "sSet('dd-" not in chk, 'stale sSet'
 wr('docs/dumbbell-dojo.html', dj)
@@ -528,6 +528,21 @@ for _f in [f for f, _, _ in _nav_pages] + ['index.html']:
     _pg = rd('docs/' + _f)
     assert _pg.count(NAV) == 1, 'docs/%s must load app-nav.js exactly once (found %d)' % (_f, _pg.count(NAV))
     assert re.search(r'<body[^>]*>\n' + re.escape(NAV), _pg), 'docs/%s must load app-nav.js right after <body>' % _f
+assert "navigator.serviceWorker.register('sw.js')" in _nav, 'app-nav.js must register sw.js on every page (the offline cache)'
+
+# ---------------------------------------------------------------- the offline cache (docs/sw.js)
+# What the worker fetches when it installs: every name must exist, and every app on the strip must be in it, or the
+# installed app could not open that app with no signal until it had been opened once online.
+_sw = rd('docs/sw.js')
+_m = re.search(r'var PRECACHE = \[(.*?)\];', _sw, re.S)
+assert _m, 'anchor not found: PRECACHE in sw.js'
+_pre = re.findall(r"'([^']+)'", _m.group(1))
+for _u in _pre:
+    if _u != './':
+        assert os.path.isfile(os.path.join(DOCS, *_u.split('/'))), 'sw.js PRECACHE names a missing file: ' + _u
+_missing = [f for f, _, _ in _nav_pages if f not in _pre] + [f for f in ('./', 'index.html', 'app-nav.js', 'drive-sync.js', 'config.js') if f not in _pre]
+assert not _missing, 'sw.js PRECACHE must include every app and the shared files: missing ' + ', '.join(_missing)
+assert "url.origin !== self.location.origin" in _sw, 'sw.js must leave other sites (Google sign-in, Drive) alone'
 
 # ---------------------------------------------------------------- starter data
 docs = []

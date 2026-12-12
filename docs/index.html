@@ -114,6 +114,8 @@ ul.rows small{display:block;color:var(--muted);font-size:14px}
   #todoDue{max-width:none}
   #todoForm .btn{flex:1 1 90px}
 }
+/* installed already (app-nav.js marks <html data-installed>): the how-to-install card has nothing left to say */
+html[data-installed] #installCard{display:none}
 </style>
 </head>
 <body>
@@ -203,7 +205,7 @@ ul.rows small{display:block;color:var(--muted);font-size:14px}
     <p><a href="river-rapids/river-rapids.html" target="_blank" rel="noopener">River Rapids</a> · <a href="sky-rings/sky-rings.html" target="_blank" rel="noopener">Sky Rings</a> · <a href="sound-safari/sound-safari.html" target="_blank" rel="noopener">Sound Safari</a> · <a href="vroom-valley/vroom-valley.html" target="_blank" rel="noopener">Vroom Valley</a> · <a href="word-racer/word-racer.html" target="_blank" rel="noopener">Word Racer</a></p>
   </section>
 
-  <section class="card">
+  <section class="card" id="installCard">
     <h2>Install it on a phone</h2>
     <ol>
       <li>Open this page in Chrome and tap <b>Continue with Google</b> once.</li>
@@ -214,7 +216,7 @@ ul.rows small{display:block;color:var(--muted);font-size:14px}
 
   <section class="card">
     <h2>How the data moves</h2>
-    <p>Each app keeps its data as one JSON file in <b>My Drive → Personal Apps</b>; the to-do list above is <code>home.json</code>. The browser keeps a copy so pages open instantly and work offline. Changes are saved to Drive a second or two after you make them, and your other devices pick them up within about a minute, or the moment you come back to the page.</p>
+    <p>Each app keeps its data as one JSON file in <b>My Drive → Personal Apps</b>; the to-do list above is <code>home.json</code>. The browser keeps a copy so pages open instantly, and once a device has opened the site, the apps open on it even with no signal; what you change then goes up when you are back online and signed in. Changes are saved to Drive a second or two after you make them, and your other devices pick them up within about a minute, or the moment you come back to the page.</p>
     <p>Until you sign in on a device, its to-dos stay in that browser only. On a work laptop you can use every link without signing in.</p>
     <p>The vault file holds only ciphertext. Your master password never leaves the device.</p>
   </section>

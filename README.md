@@ -35,6 +35,8 @@ holds the one setting you must fill in (the Google OAuth client ID).
 - Each page keeps one JSON document: `{ v, items: { id: { ..., updatedAt } } }`.
 - The browser caches the document in `localStorage` and remembers whether it has unsaved changes, so pages open
   instantly and work offline. Nothing is lost if you are signed out; it is uploaded on the next sign-in.
+- The pages themselves open with no signal too, once a device has opened the site online: `docs/sw.js` keeps a
+  copy of every page (see [Opening with no signal](#opening-with-no-signal)).
 - A change is uploaded about 1.5 s after you make it. Before uploading, the page checks whether the Drive file
   changed since it last looked; if so it merges first (newest `updatedAt` wins per item, deletions are
   tombstones) and then writes. Other devices pick changes up within about 90 s, or immediately when the page is
@@ -105,8 +107,8 @@ On a phone: open the site, sign in, and use *Install app* (see [Home](#home-toda
 
 What makes it installable: `docs/manifest.webmanifest` (name *Personal Apps*, short name *Home*, standalone),
 the icons in `docs/icons/` (192, 512 and a maskable 512, drawn by `python tools/make-icons.py`), and Home
-registering the existing `docs/sw.js`. `sw.js` still caches nothing, so every page loads from the network as
-before.
+registering `docs/sw.js` (every page registers it too, through `app-nav.js`). Once installed, Home hides its
+*Install it on a phone* card: `app-nav.js` marks `<html data-installed>` in the installed app.
 
 ### Testing
 
@@ -149,9 +151,17 @@ out of it) and **Leave anyway**. Ctrl+click never asks, because it keeps the pag
 | Page | Asks while | What it says leaving costs |
 |---|---|---|
 | Spine Bell | a work block, break or timer is running (not paused) | Nothing can ring while you are away. The run is saved, so the time keeps counting, and on return a block that ended says *Timer ended while this page was closed* (it does not ring then) |
-| Asana Rounds | the hold timer is running or paused | The countdown is lost: it lives only in the page, so on return the timer starts over. The ticks are saved and are not lost |
+| Asana Rounds | the hold timer is running (not paused) | Nothing can ring while you are away. The hold is kept in this browser (`asanarounds.hold`), so the countdown keeps going and is there on return; a hold that ended meanwhile shows *Time up*. A paused hold is kept as it is, so leaving it asks nothing |
 
 The phone's own Back gesture does not ask; only the strip and the Back arrow do.
+
+**Keys on the laptop.** **Alt+0** is Home and **Alt+1** to **Alt+9** the first nine apps, in the strip's order
+(Asana Rounds is Alt+1); each strip item's tooltip names its key. A key does what a plain click on that strip item
+does, so a running timer still asks first and a waiting change is still saved; on Home in a browser tab it opens a
+new tab, like Home's links. The keys do nothing while you type in a box, while a dialog is open (Keycap Atlas's
+drill, Flow Lens's pop-ups), with Ctrl, Shift or Cmd held (Ctrl+Alt is AltGr on some keyboards), or when the page
+has already used the key itself. They match the key's position (`e.code`), so a Mac's Option characters do not
+matter.
 
 **Worth knowing.** Leaving Strongroom locks the vault. An upload still running in Drop Tray or Shoebox is cut off
 if you switch away. The games keep their full screen and have no strip.
@@ -180,8 +190,38 @@ Before leaving a running timer, in both themes at both widths: Asana Rounds and 
 the question fits, reads at 4.5:1 and has Stay chosen; Esc, Stay and Open in a new tab keep the timer running;
 Ctrl+click does not ask; Leave anyway goes; and what each says is checked against what really happens on return
 (Asana's countdown gone, Spine Bell's block still counting). Installed, Back asks too, with no new-tab button.
+Asana Rounds' hold is checked to still be running on return, and a paused one to leave without asking. The keys:
+Alt+0 and Alt+1..9 in strip order with their tooltips, same tab from an app and a new tab from Home, nothing while
+typing, with Ctrl or Shift, with a dialog open or when the page used the key, and the question with a timer
+running. Home's install card shows in a browser tab and is hidden in the installed app.
 Finally, with the fake Google Drive from `check-drop-tray.py`, a change made just before tapping Home must be in
 Drive before Home opens. `NAV_SHOTS=<folder>` saves a screenshot of every page.
+
+## Opening with no signal
+
+The apps keep their data in the browser and upload it on the next sign-in, and since Dec 2026 the pages themselves
+open with no signal too (a gym basement, a bus), on any device that has opened the site online once.
+`docs/sw.js` does it; every page registers it through `app-nav.js` once the page has loaded.
+
+| What | How |
+|---|---|
+| Saved in advance | When the worker installs: Home, the twelve apps, Steady Pace, Flow Lens, `app-nav.js`, `drive-sync.js`, `config.js`, `sign.js`, the manifest, the icons and the Keycap Atlas starter set (`PRECACHE`; the build checks every name exists and every app is in it) |
+| Saved on first use | Anything else on the site (Flow Lens's 5 MB Mermaid, the games), the first time it is opened online |
+| Online | Network first: you always get the newest version, and the saved copy is refreshed with it |
+| No answer | The saved copy, if the network fails or says nothing for 4 seconds; that slow answer still refreshes the copy when it comes. For 30 seconds after, a page's scripts and files take the saved copy at once, so they do not each wait 4 seconds again; opening a page always tries the network first |
+| Never saved | A page never opened on this device and not saved in advance shows *No connection*, with a link Home |
+| Other sites | Never touched: Google sign-in, the Drive API and fonts go out exactly as before |
+
+Sign-in and Shoebox need the network by nature; with no signal every other app works on its browser copy and shows
+*changes waiting* until it can upload. Changing `sw.js` (any byte) makes browsers install it again, which saves
+the `PRECACHE` list afresh; a new cache name (`CACHE`) also deletes the old copies.
+
+**Testing.** `python tools/check-offline.py` (about 20 seconds) serves a copy of `docs/` it can switch off: opened
+once online, then with the server off, Home, every app, Steady Pace and Flow Lens must open with their strip and
+the same title, with no page error; a to-do added with no signal must survive a reload; a never-opened game must
+show *No connection*; with the server back and a page changed on it, the changed page must open (and become the
+saved copy); and with a server that answers only after 15 seconds, a page must still open within 6. Run against
+the old worker (no fetch handler) it fails 6 of 9 checks.
 
 ## Steady Pace: a page to read
 
@@ -298,8 +338,23 @@ the browser keeps drawing dark-scheme controls (Dumbbell Dojo's day names were w
   opens the phone's own Clock with the same timer, which rings from anywhere. The Rhythm toggle *Also set the
   phone's Clock timer* does this automatically on every start. Both use the standard `SET_TIMER` intent; they
   need a Clock app that supports it (Google Clock and Samsung Clock do). Untested on real hardware so far.
-- **Notifications**: `docs/sw.js` is a tiny service worker that exists only so Android Chrome can show the
-  Spine Bell and Tally Board banners (Android refuses page-level notifications). It caches nothing.
+- **Notifications**: Android Chrome shows the Spine Bell, Tally Board, Dumbbell Dojo and Event Log banners
+  through `docs/sw.js` (Android refuses page-level notifications).
+- **iPhone sound**: Safari gives web audio the "ambient" session, which the ring/silent switch mutes, and after a
+  locked screen, a call or another app's sound it leaves the sound "interrupted". All three timers (Asana Rounds,
+  Spine Bell, Dumbbell Dojo's rest bell) wake interrupted sound on a tap, on return to the page and before the bell.
+  Ringing **with the silent switch on** needs the "playback" session (iOS 17 and later), which also pauses music
+  playing from another app, so it is a choice:
+
+  | Page | Rings on silent | Where to change it |
+  |---|---|---|
+  | Asana Rounds | always (confirmed on the iPhone, Dec 2026) | not changeable |
+  | Spine Bell | yes by default | Rhythm → *Ring on silent* (`silentRing` in `spinebell.settings`) |
+  | Dumbbell Dojo | no by default, so gym music keeps playing | the rest bar's ⚙ → *Ring on silent (pauses music)* (`dd-silentring`) |
+
+  Both switches are per device and show only where the browser has audio sessions (Safari). Off, the page never
+  touches the session (and gives it back if it had asked for playback), so the bell is heard only with the silent
+  switch off, over the music.
 - **Just a timer**: the fourth Rhythm preset in Spine Bell is a plain countdown, either N minutes or "ring at"
   a clock time, one bell and no break cycle. The clock time is one-off; the next start uses the minutes.
 - **Breaks start when you start them**: tapping the work bell only stops it. Spine Bell then waits on
@@ -423,6 +478,9 @@ all three.
   deletions.
 - **Rest timer**: the countdown survives a reload (`sessionStorage`), "GO!" stays until tapped, a notification goes through `sw.js`
   when Alerts are enabled, and on Android a link hands the countdown to the Clock app. The bar follows a running rest onto other tabs.
+  On an iPhone the bell rings on silent only with ⚙ → *Ring on silent (pauses music)* on (`dd-silentring`, per device, off by
+  default because the gym music plays from the same phone); see [Timers and reminders on a phone](#timers-and-reminders-on-a-phone).
+  `tools/check-dumbbell-dojo.py --only=rest` checks it.
 - **Rendering**: All exercises, Back care and Do & Don't render on first visit. Today's 3D canvases are built at once (`mountAnims(root, true)`);
   everywhere else a card's canvas is built when it scrolls into view, and the animation loop stops when nothing is visible.
 - **Do & Don't tab**: `DOS` holds the pairs and `figSVG` draws the side-view figures from a few joint coordinates.
@@ -590,9 +648,20 @@ The now card has a countdown for the asana on screen. **Each asana keeps its own
 
 A locked phone or a page in the background cannot ring: phone browsers pause the page. The time stays right and
 the chime plays when you come back. (Dumbbell Dojo's notifications and Android Clock hand-off are not used here.)
-Leaving the page is different: the hold timer is kept only in the open page, so going to another app loses it.
-The strip at the top therefore asks first while it runs or is paused (`window.APPNAV_GUARD`; see
-[Moving between apps](#moving-between-apps-the-strip-home-and-back)).
+Leaving the page and coming back finds the hold where it was. It is kept in this browser (`asanarounds.hold` in
+`localStorage`, never in Drive) and comes back only if its asana is still the one on screen for that session today
+(it then also keeps the page on that session):
+
+| Kept as | On return |
+|---|---|
+| Running | Carries on to the same end time |
+| Paused | Still paused at the same time left |
+| Ran out while the page was closed | *Time up*, with "Time ran out while this page was closed"; it rings only if that was at most 2 minutes ago, and a hold that ended more than 30 minutes ago is dropped |
+| Time up, already rung | *Time up* again, without ringing |
+
+Undo, Reset, Done, a grid tap, the other session and a new day forget it, as they stop the timer. The strip at the
+top still asks before leaving while a hold runs, because nothing can ring while you are away
+(`window.APPNAV_GUARD`; see [Moving between apps](#moving-between-apps-the-strip-home-and-back)).
 
 ### Data shape
 
@@ -615,7 +684,8 @@ reloads, a pretend next day (`asanarounds.faketoday` in `localStorage`; a banner
 the routine editor, Start over, the theme switch, the phone (390 px) and laptop layouts in both themes with text
 contrast, and the two-device merge run on the page's own merge code. The hold timer runs on Playwright's fake
 clock (time moves only when the checker moves it): lengths per asana, pause, the last-3-seconds beeps, time up
-ticking nothing, the chime stopping, Done leaving the next hold to wait for Start, Reset, Undo, Custom's range,
+ticking nothing, the chime stopping, Done leaving the next hold to wait for Start, Reset, Undo, the hold kept
+through a reload (running, paused, ended 1, 5 and 40 minutes before, another asana on screen), Custom's range,
 the editor's dropdowns, muting, and the end of a session. Headless Chrome plays no sound, so the checker counts
 the tones the page schedules and the vibrations it asks for.
 Every run happens at a fixed time on a fixed day (8 am, 9 am for the timer), because the hour decides the
@@ -928,7 +998,8 @@ the old `Documents/FromClaude/FromClaude/Personal` folder and are linked from th
 
 - `docs/` — the site. `tools/build-site.py` regenerates the twelve pages from the sources below (and adds the
   strip's script to each); run it after editing any source. It leaves `docs/data/keycap-atlas.json` alone unless the gitignored `seed/export/` folder
-  is present. `docs/sw.js` is the notification service worker (not built, edit in place).
+  is present. `docs/sw.js` is the service worker: the offline copies and the notifications (not built, edit in
+  place; see [Opening with no signal](#opening-with-no-signal)).
 - `keycap-atlas.html`, `strongroom.html` — page sources (artifact-style fragments; the build adds the storage layer
   and the HTML skeleton).
 - `site/dumbbell-dojo.html`, `site/tally-board.html`, `site/spine-bell.html` — page sources (originally exported
@@ -968,6 +1039,7 @@ the old `Documents/FromClaude/FromClaude/Personal` folder and are linked from th
   right after `<body>` on the twelve app pages and checks that every page loads it exactly once, that its app list
   matches Home's cards and that it uses no markup-string API.
 - `tools/check-nav.py` — the strip's checker (see *Testing* in Moving between apps).
+- `tools/check-offline.py` — the offline checker (see [Opening with no signal](#opening-with-no-signal)).
 - `docs/manifest.webmanifest`, `docs/icons/` — what makes the site installable; `tools/make-icons.py` redraws
   the icons.
 - `tools/check-launcher.py` — Home's checker (see *Testing* in the Home section).

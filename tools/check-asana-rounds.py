@@ -476,6 +476,73 @@ def timer_flow(browser, base, label):
         check(state() == 'run' and left() == '0:45', 'picking 0:45 while running restarts at 0:45 (%r, %r)' % (state(), left()))
         p.locator('#tReset').click()
 
+    def kept():
+        # the hold is kept in this browser (asanarounds.hold), so leaving the page and coming back (a reload here)
+        # finds it where it was
+        def saved():
+            return p.evaluate("JSON.parse(localStorage.getItem('asanarounds.hold')||'null')")
+
+        def ended(ago_ms):
+            # the page was closed while the hold ran and it ended ago_ms before the page opened again
+            p.evaluate("""ms=>{var h=JSON.parse(localStorage.getItem('asanarounds.hold'));h.state='run';h.endAt=Date.now()-ms;
+                                localStorage.setItem('asanarounds.hold',JSON.stringify(h));}""", ago_ms)
+
+        check(saved() is None, 'nothing is kept while the timer is stopped (%r)' % saved())
+        p.locator('#tGo').click()
+        run(10000)
+        check(left() == '0:35', 'a 0:45 hold reads 0:35 after 10 s (%r)' % left())
+        sv = saved() or {}
+        check(sv.get('state') == 'run' and sv.get('key', '').endswith(':leftfold') and sv.get('sec') == 45,
+              'the running hold is kept in this browser (%r)' % sv)
+        g = p.evaluate('window.APPNAV_GUARD()')
+        check('keeps going' in g and 'lost' not in g, 'the strip still asks while it runs, and says the countdown is kept (%r)' % g)
+        reopen()
+        check(state() == 'run' and left() == '0:35', 'after a reload the hold is still running at 0:35 (%r, %r)' % (state(), left()))
+        check('0:35' in p.title(), 'and the tab title counts again (%r)' % p.title())
+        run(5000)
+        check(left() == '0:30', 'and it keeps counting to the same end (%r)' % left())
+        p.locator('#tGo').click()
+        check(p.evaluate('window.APPNAV_GUARD()') == '', 'a paused hold does not ask before leaving: nothing is lost')
+        reopen()
+        check(state() == 'paused' and left() == '0:30', 'a paused hold stays paused through a reload (%r, %r)' % (state(), left()))
+        run(5000)
+        check(left() == '0:30', 'still 0:30 five seconds later (%r)' % left())
+        p.locator('#tGo').click()
+        check(state() == 'run', 'and Resume runs it')
+
+        # the tone counter starts again at 0 with every page load
+        ended(60000)
+        reopen()
+        check(state() == 'up', 'a hold that ended 1 minute before coming back shows Time up (%r)' % state())
+        check(tones() >= 4, 'and rings, as it would have (%d tones)' % tones())
+        check('closed' in s.txt('#doneNote'), 'the note says it ran out while the page was closed (%r)' % s.txt('#doneNote'))
+        check(s.ticked() == 0, 'and ticks nothing (%d ticked)' % s.ticked())
+        p.locator('#tReset').click()
+
+        p.locator('#tGo').click()
+        ended(5 * 60000)
+        reopen()
+        check(state() == 'up' and tones() == 0, '5 minutes late: Time up without ringing (%r, %d tones)' % (state(), tones()))
+        p.locator('#tReset').click()
+        check(saved() is None, 'Reset forgets the kept hold (%r)' % saved())
+
+        p.locator('#tGo').click()
+        ended(40 * 60000)
+        reopen()
+        check(state() == 'idle' and left() == '0:45', 'over 30 minutes late it is dropped: stopped at the full length (%r, %r)' % (state(), left()))
+        check(saved() is None, 'and forgotten (%r)' % saved())
+
+        p.locator('#tGo').click()
+        p.evaluate("""()=>{var h=JSON.parse(localStorage.getItem('asanarounds.hold'));h.key=h.key.replace(/:1:([a-z0-9]+)$/,':2:$1');
+                          localStorage.setItem('asanarounds.hold',JSON.stringify(h));}""")
+        reopen()
+        check(state() == 'idle' and saved() is None, 'a hold for an asana that is not the one on screen is not brought back (%r)' % state())
+
+        p.locator('#tGo').click()
+        p.locator('#doneBtn').click()
+        check(saved() is None, 'Done forgets it as well (%r)' % saved())
+        p.locator('#undoBtn').click()
+
     def customs():
         custom('1', '20')
         check(left() == '1:20', 'Custom 1 min 20 s gives 1:20 (%r)' % left())
@@ -496,6 +563,10 @@ def timer_flow(browser, base, label):
         run(15000)
         check(tones() == t, 'tapping the timer silences the chime (%d more tones)' % (tones() - t))
         reopen()
+        # the finished hold is kept in this browser, so it is still Time up after the reload; it already rang
+        check(state() == 'up', 'a Time up is still there after a reload (%r)' % state())
+        check(tones() == 0, 'and it does not ring again: it rang before the reload (%d tones since)' % tones())
+        p.locator('#tReset').click()
         check(left() == '0:05', 'the custom length is kept after a reload (%r)' % left())
         custom('1', '20')
 
@@ -592,7 +663,7 @@ def timer_flow(browser, base, label):
                          ('timer: countdown and time up', countdown), ('timer: the ring stops', ring_stops),
                          ('timer: Done waits for Start', done_waits), ('timer: Undo stops it', undo_stops),
                          ('timer: Reset and Done', reset_and_done), ('timer: change while running', change_while_running),
-                         ('timer: custom', customs), ('timer: editor', editor), ('timer: sound off', sound),
+                         ('timer: kept across leaving', kept), ('timer: custom', customs), ('timer: editor', editor), ('timer: sound off', sound),
                          ('timer: iPhone sound', iphone), ('timer: session end', session_end)]:
             run_section(name, fn)
         SECTION[0] = label + ': timer browser'

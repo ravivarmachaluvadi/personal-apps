@@ -1,4 +1,5 @@
-"""Dumbbell Dojo checker: the Home / Gym switch, per-place day edits, cardio cards and the 3D figures,
+"""Dumbbell Dojo checker: the Home / Gym switch, per-place day edits, cardio cards, the 3D figures and the rest
+bell's sound on an iPhone (Ring on silent),
 driven in headless Chrome, signed out, on a fixed date (Wednesday 16 Dec 2026, so Monday is in the past).
 
   python tools/check-dumbbell-dojo.py              # docs/dumbbell-dojo.html (built), then site/dumbbell-dojo.html
@@ -355,6 +356,81 @@ def figures(s):
         print('  contact sheet:', path)
 
 
+# iPhone Safari stand-ins (as in check-asana-rounds.py): navigator.audioSession, a handle on the page's audio context
+# so a check can put it in Safari's "interrupted" state, and counters for resume() calls and the tones scheduled
+AUDIO_INIT = """(()=>{window.__tones=0;window.__resumes=0;var C=window.AudioContext||window.webkitAudioContext;
+  if(!navigator.audioSession)Object.defineProperty(navigator,'audioSession',{value:{type:'auto'},configurable:true});
+  if(C){var o=C.prototype.createOscillator;C.prototype.createOscillator=function(){window.__tones++;return o.apply(this,arguments);};
+    var rs=C.prototype.resume;C.prototype.resume=function(){window.__resumes++;return rs.apply(this,arguments);};
+    var W=function(x){var c=x===undefined?new C():new C(x);window.__ac=c;return c;};W.prototype=C.prototype;
+    window.AudioContext=W;try{delete window.webkitAudioContext;}catch(e){}}})()"""
+
+
+def rest_sound(s):
+    """The rest bell on an iPhone: the silent switch and Safari's "interrupted" audio, with music in mind.
+    Off (the default), the page never asks for the 'playback' session, so music from another app keeps playing;
+    on, it does, so the bell rings with the silent switch on."""
+    p = s.page
+    p.add_init_script(AUDIO_INIT)
+    s.open()
+
+    def kind():
+        return s.ev('navigator.audioSession.type')
+
+    def resumes():
+        return s.ev('window.__resumes')
+
+    def interrupt():
+        s.ev("Object.defineProperty(window.__ac,'state',{get:()=>'interrupted',configurable:true})")
+
+    p.locator('#tgear').click()
+    row, box = p.locator('#tsilentrow'), p.locator('#tsilent')
+    check(row.is_visible(), 'Ring on silent shows where the browser has audio sessions (Safari)')
+    check('pauses music' in row.inner_text(), 'and says it pauses music (%r)' % row.inner_text())
+    check(not box.is_checked(), 'it is off at first')
+    p.locator('#tgear').click()
+
+    p.locator('.timerbar .tbtn[data-sec="60"]').click()
+    check(kind() == 'auto', "switch off: starting a rest leaves the audio session alone, so music keeps playing (%r)" % kind())
+    check(s.ev('!!window.__ac'), 'starting a rest unlocks the sound inside the tap')
+    interrupt()
+    r = resumes()
+    p.locator('#tdisplay').click()
+    check(resumes() > r, 'a tap while a rest runs wakes an "interrupted" context (%d)' % (resumes() - r))
+    r = resumes()
+    s.ev("document.dispatchEvent(new Event('visibilitychange'))")
+    check(resumes() > r, 'coming back to the page wakes it too (%d)' % (resumes() - r))
+    r, t = resumes(), s.ev('window.__tones')
+    p.clock.run_for(61000)
+    check('GO' in s.ev("document.getElementById('tdisplay').textContent"), 'the rest ends with GO!')
+    check(resumes() > r, 'rest over wakes an "interrupted" context before the bell (%d)' % (resumes() - r))
+    check(s.ev('window.__tones') > t, 'and the bell is played (%d tones)' % (s.ev('window.__tones') - t))
+    p.locator('#tstop').click()
+    s.ev("delete window.__ac.state")
+    p.clock.run_for(20000)
+
+    interrupt()
+    r = resumes()
+    p.locator('#view-today .dayhead h1').click()
+    check(resumes() == r, 'with no rest going a tap leaves the sound alone (%d)' % (resumes() - r))
+    s.ev("delete window.__ac.state")
+
+    p.locator('#tgear').click()
+    box.check()
+    check(kind() == 'playback', "switch on: the page asks for the 'playback' session, which the silent switch does not mute (%r)" % kind())
+    check(s.ev("localStorage.getItem('dd-silentring')") == 'true', 'the choice is kept on this device')
+    s.reload()
+    p.locator('#tgear').click()
+    check(p.locator('#tsilent').is_checked(), 'and is still on after a reload')
+    check(kind() == 'auto', 'nothing is asked for before a tap (%r)' % kind())
+    p.locator('.timerbar .tbtn[data-sec="60"]').click()
+    check(kind() == 'playback', "on, starting a rest asks for 'playback' (%r)" % kind())
+    p.locator('#tsilent').uncheck()
+    check(kind() == 'auto', 'turning it off gives the session back, so music can play again (%r)' % kind())
+    check(s.ev("localStorage.getItem('dd-silentring')") == 'false', 'and that is kept too')
+    p.locator('#tstop').click()
+
+
 def layout_phone(s):
     s.open()
     w = s.ev('innerWidth')
@@ -363,6 +439,12 @@ def layout_phone(s):
     for p in ('gym', 'home'):
         b = s.place_btn(p).bounding_box()
         check(b is not None and b['x'] >= 0 and b['x'] + b['width'] <= w, 'the %s button is on screen (%s)' % (p, b))
+    s.page.locator('#tgear').click()
+    has = s.ev("'audioSession' in navigator")
+    check(s.page.locator('#tsilentrow').is_hidden() != has, 'Ring on silent shows only where there are audio sessions (%s here)' % has)
+    bar = s.page.locator('#timerbar').bounding_box()
+    check(bar is not None and bar['x'] >= 0 and bar['x'] + bar['width'] <= w, 'the rest bar with its settings open fits (%s)' % bar)
+    s.page.locator('#tgear').click()
     s.page.locator('.tab[data-view="library"]').click()
     sw = s.ev('document.documentElement.scrollWidth')
     check(sw <= w, 'All exercises fits %d px (%d)' % (w, sw))
@@ -372,6 +454,7 @@ SECTIONS = (('data', data_integrity, None), ('Home / Gym switch', place_switch, 
             ('day edits per place', per_place_edits, None), ('past days keep their tick', past_days_keep_done, None),
             ('picker and swap', picker_and_swap, None), ('cardio cards', cardio_cards, None),
             ('flare-up', flare_up, None), ('backups', backups, None), ('3D figures', figures, None),
+            ('rest bell sound', rest_sound, None), ('rest bell sound 390px', rest_sound, (390, 844)),
             ('layout 390px', layout_phone, (390, 844)))
 
 
