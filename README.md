@@ -169,6 +169,14 @@ if you switch away. The games keep their full screen and have no strip.
 **One list.** The twelve apps (file, name, icon) live in `app-nav.js`'s `PAGES`; the build refuses to ship it if it
 differs from Home's cards in file, order, name or icon, so adding an app means adding it in both places.
 
+**Tab icons.** Each app's browser tab shows the same emoji as its card on Home (🧘 Asana Rounds, 🔔 Spine Bell
+and so on). `tools/build-site.py` writes it into the page's `<head>` as a tiny SVG in a `data:` URL, drawn by the
+device's own emoji font, so there is no image file to keep, fetch or cache, and it shows offline too. It goes at
+the end of the first `<head>`, not after the `<title>`: Tally Board keeps its `<title>` in the body, and Chrome
+takes a tab icon only from `<head>`. Until 12 Dec 2026 only Home, Steady Pace and Flow Lens had one; every other
+tab showed the browser's blank page. The build refuses a page whose icon is missing or differs from its Home
+emoji, and `check-nav.py` draws each one at tab size.
+
 **Fitting into every page.** Every class the strip uses starts with `appnav-`, because pages have their own
 short class names (Dumbbell Dojo's `.more` put a dashed border and 18 px on the strip before that). The strip
 cancels any padding the page gives `<body>` (Dumbbell Dojo has 16 px) so it runs edge to edge; it re-measures

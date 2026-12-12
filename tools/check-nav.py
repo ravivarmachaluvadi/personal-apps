@@ -252,6 +252,36 @@ def links_flow(browser, base):
     run_section('links', links)
 
 
+# ------------------------------------------------------------------ each app's tab icon
+NAMES = re.findall(r'<a class="app" href="[^"]+\.html"[^>]*><div class="ic">[^<]+</div><b>([^<]+)</b>', _idx)
+
+# the page's tab icon, as Chrome sees it, drawn at tab size (32 px): how many pixels it paints
+TAB_ICON = r"""()=>new Promise(res=>{const l=[...document.querySelectorAll('link[rel~="icon"]')];
+  const out={n:l.length,inHead:l.length===1&&l[0].parentNode===document.head,title:document.title,href:l.length?l[0].href:''};
+  if(!l.length)return res(out);const i=new Image();i.onerror=()=>res(Object.assign(out,{loads:false}));
+  i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(i,0,0,32,32);
+    const d=x.getImageData(0,0,32,32).data;let n=0;for(let k=3;k<d.length;k+=4)if(d[k]>40)n++;res(Object.assign(out,{loads:true,painted:n}));};
+  i.src=out.href;})"""
+
+
+def tab_icons_flow(browser, base):
+    """Each app's browser tab shows its Home emoji and its name (build-site.py writes the icon into <head>)."""
+    s = Session(browser, base)
+    try:
+        def icons():
+            for f, icon, name in zip(APPS, ICONS, NAMES):
+                s.open(f)
+                t = ev(s.page, TAB_ICON)
+                check(t['n'] == 1 and t['inHead'], '%s: one tab icon, in <head> (%d found, in head %s)' % (f, t['n'], t['inHead']))
+                check(t['title'] == name, '%s: the tab says %r (%r)' % (f, name, t['title']))
+                svg = urllib.parse.unquote(t['href'].split(',', 1)[-1]) if t['href'].startswith('data:image/svg+xml,') else ''
+                check(svg.endswith('>' + icon + '</text></svg>'), "%s: the icon is Home's %s, with no file to fetch (%r)" % (f, icon, t['href'][:60]))
+                check(t.get('loads') and t.get('painted', 0) > 200, '%s: the icon draws at tab size (%s of 1024 pixels)' % (f, t.get('painted')))
+        run_section('tab icons', icons)
+    finally:
+        s.close()
+
+
 # ------------------------------------------------------------------ moving between pages
 def browser_tab_flow(browser, base):
     s = Session(browser, base)
@@ -649,6 +679,7 @@ def main():
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel='chrome', headless=not HEADED)
             links_flow(browser, base)
+            tab_icons_flow(browser, base)
             print('== every page')
             layout_flow(browser, base)
             print('== moving between pages')

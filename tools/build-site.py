@@ -23,9 +23,12 @@
 Every page also gets the strip across the top (docs/app-nav.js: Home, the twelve apps, Games), loaded right after
 <body> so it is in place before the page's own content.
 
+Each of the twelve apps also gets its tab icon: the emoji on its card on Home, drawn by the device's own emoji
+font inside a tiny SVG written into the page (a data: URL), so there is no file to fetch and it shows offline too.
+
 Every replacement asserts that its anchor text exists, so a drifted source fails loudly.
 """
-import json, os, glob, re, sys
+import json, os, glob, re, sys, urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, 'docs')
@@ -37,6 +40,13 @@ def rd(p):
 
 
 def wr(p, s):
+    f = p[len('docs/'):] if p.startswith('docs/') else ''
+    if f in TAB_EMOJI:
+        # One of the twelve apps: its tab shows its Home emoji. It goes at the end of the first <head>, not after the
+        # <title>: Tally Board closes its <head> on line 1 and keeps its <title> in the body, and Chrome only takes a
+        # tab icon from <head>.
+        assert '</head>' in s and 'rel="icon"' not in s, p + ': expected a <head> and no tab icon of its own'
+        s = s.replace('</head>', tab_icon(TAB_EMOJI[f]) + '</head>', 1)
     with open(os.path.join(ROOT, p), 'w', encoding='utf-8', newline='\n') as f:
         f.write(s)
 
@@ -44,6 +54,19 @@ def wr(p, s):
 def rep(s, old, new, count=1):
     assert old in s, 'anchor not found: ' + old[:80]
     return s.replace(old, new, count)
+
+
+# Home's twelve app cards (file, emoji, name): the strip in app-nav.js must match them, and so do the tab icons.
+CARD_RE = r'<a class="app" href="([^"]+)"[^>]*><div class="ic">([^<]+)</div><b>([^<]+)</b>'
+TAB_EMOJI = {f: i for f, i, _ in re.findall(CARD_RE, rd('docs/index.html'))}
+
+
+def tab_icon(emoji):
+    """The tab icon tag for one app: its Home emoji, centred in a 100x100 SVG, as a data: URL."""
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="50" font-size="88"'
+           ' text-anchor="middle" dominant-baseline="central"'
+           " font-family=\"'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif\">" + emoji + '</text></svg>')
+    return '<link rel="icon" href="data:image/svg+xml,' + urllib.parse.quote(svg, safe='/:=,') + '">'
 
 
 HEAD = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n'
@@ -520,7 +543,13 @@ assert not _dupes, 'duplicate function declarations in the launcher (the later o
 # One list of pages lives in app-nav.js; it must be Home's twelve cards, in the same order, with the same names and icons.
 _nav = rd('docs/app-nav.js')
 _nav_pages = re.findall(r"\{ file: '([^']+)', name: '([^']+)', short: '[^']+', icon: '([^']+)' \}", _nav)
-_cards = re.findall(r'<a class="app" href="([^"]+)"[^>]*><div class="ic">([^<]+)</div><b>([^<]+)</b>', _idx)
+_cards = re.findall(CARD_RE, _idx)
+assert len(_cards) == 12 and len(TAB_EMOJI) == 12, 'expected twelve app cards on Home (found %d)' % len(_cards)
+for _f, _i, _n in _cards:
+    _pg = rd('docs/' + _f)
+    _icons = re.findall(r'<link rel="(?:shortcut )?icon"[^>]*>', _pg)
+    assert _icons == [tab_icon(_i)], 'docs/%s must have exactly one tab icon, its Home emoji %s (found %s)' % (_f, _i, [x[:90] for x in _icons])
+    assert _pg.index(_icons[0]) < _pg.index('</head>') < _pg.index('<body'), 'docs/%s: the tab icon must be in <head>' % _f
 assert _nav_pages == [(f, n, i) for f, i, n in _cards], "app-nav.js pages must match Home's cards (file, order, name, icon):\n  strip: %s\n  Home:  %s" % (_nav_pages, [(f, n, i) for f, i, n in _cards])
 for _api in ('innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write'):
     assert _api not in _nav, 'app-nav.js must build the strip with createElement/textContent, never ' + _api
