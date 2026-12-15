@@ -502,10 +502,22 @@ all three.
   `hipthrust`, `pallof`, `inclinewalk`, `bike`, `elliptical`.
 - **Cardio cards** (`inclinewalk`, `bike`, `elliptical`) are optional (`opt`), count `mins` in the session estimate, have a Log box
   and a "Time N min" button on the rest timer. Every gym list ends with the incline walk.
+- **Warm-up and cool-down** (added 2026-12-15): two fold-out boxes on Today, `#warmbox` above the exercises and `#coolbox` under
+  the session summary. `flowSteps('warm'|'cool', type, list)` builds the steps from `FLOW`: each workout has a kind (`FLOW_KIND`:
+  upper, pull, lower, core, full) and each kind a short list. The warm-up opens with `FLOW_START` (elliptical at the gym, marching
+  at home) and ends with a light set of the day's first loaded lift, so it follows Remove and Swap. A rest day and a flare-up day
+  have neither box; a cardio-only day has only the cool-down.
+- **Warm-up ticks** sit in the same `progress:<date>` record as the exercise ticks, under `w:<step>` and `c:<step>`. They never count
+  towards the workout or the Spine Reset. A finished box folds itself; only folding it by hand is remembered (`dd-warm`, `dd-cool`,
+  per device). `estMinutes` adds both boxes to the session estimate.
+- **Warm-up moves** are the `Warm-up` group: `march`, `easywalk`, `armcircles`, `wallscap`, `bladesqueeze`, `hiphinge`, `bwsquat`.
+  Stored in Drive when ticked or added to a day, so never rename them. The other steps reuse Back care moves.
+- **More than two keyframes** in `p` play round in a loop (`march`, `armcircles`); two swing back and forth. `protract` on a pose
+  moves the shoulders forward or back, for the shoulder-blade moves.
 - **3D props**: a prop is a `box`, a `seg` (one line) or a `quad` (a flat pad). `cable:{at, from}` draws the cable from the hands
   to the pulley. Bells are `wrists`, `bar` (plates), `latbar`, `handle`, `handleR` or `ankles` (a machine's roller pad).
 - **Checker**: `python tools/check-dumbbell-dojo.py` runs the Gym/Home switch, per-place day edits, past-day ticks, Add and Swap
-  filtering, cardio cards, backups and every new 3D figure on both `docs/` and `site/`. `--sheet DIR` saves a picture of every
+  filtering, cardio cards, the warm-up and cool-down of every workout, backups and every new 3D figure on both `docs/` and `site/`. `--sheet DIR` saves a picture of every
   new figure from three angles; look at it after changing a pose.
 
 ## Hack Shelf: find it again, copy it, keep it fresh

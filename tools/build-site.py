@@ -266,7 +266,7 @@ function renderPlanBar(){""")
 dj = rep(dj, "/* ---------- boot ---------- */\nrenderStrip(); renderToday(); renderWeek(); renderLibrary(); renderGuide(); renderCare(); showView('today');",
          "/* ---------- boot ---------- */\nDriveStore.mountStatus(document.getElementById('sync'), STORE);\n[renderStrip, renderWeek, renderGuide].forEach(f=>{ try{ f(); }catch(e){ console.error(e); } }); showView('today'); BOOTED=true;")
 chk = dj
-for ok in ["sSet('dd-vol'", "sSet('dd-more:'", "sSet('dd-warm'", "sSet('dd-standnext'", "sSet('dd-silentring'"]:
+for ok in ["sSet('dd-vol'", "sSet('dd-more:'", "sSet('dd-warm'", "sSet('dd-cool'", "sSet('dd-standnext'", "sSet('dd-silentring'"]:
     chk = chk.replace(ok, '')
 assert "sSet('dd-" not in chk, 'stale sSet'
 wr('docs/dumbbell-dojo.html', dj)

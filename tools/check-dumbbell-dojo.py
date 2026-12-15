@@ -1,10 +1,10 @@
-"""Dumbbell Dojo checker: the Home / Gym switch, per-place day edits, cardio cards, the 3D figures and the rest
-bell's sound on an iPhone (Ring on silent),
+"""Dumbbell Dojo checker: the Home / Gym switch, per-place day edits, cardio cards, the warm-up and cool-down cards,
+the 3D figures and the rest bell's sound on an iPhone (Ring on silent),
 driven in headless Chrome, signed out, on a fixed date (Wednesday 16 Dec 2026, so Monday is in the past).
 
   python tools/check-dumbbell-dojo.py              # docs/dumbbell-dojo.html (built), then site/dumbbell-dojo.html
   python tools/check-dumbbell-dojo.py --headed     # watch it
-  python tools/check-dumbbell-dojo.py --sheet DIR  # also write a contact sheet of every gym exercise's 3D figure
+  python tools/check-dumbbell-dojo.py --sheet DIR  # also write a contact sheet of every gym and warm-up 3D figure
 
 Nothing here can reach Google: the page is never signed in and every request that leaves the local server is
 aborted; any host other than Google Fonts is reported as a failure. docs/ keeps its data in the Drive store's
@@ -29,6 +29,10 @@ MON, WED, SUN = 0, 2, 6
 GYM_IDS = ['bbbench', 'dbbench', 'inclinedb', 'latpull', 'cablerow', 'csrow', 'facepull', 'pullthrough',
            'seatedpress', 'cablelateral', 'bbcurl', 'pushdown', 'legext', 'legcurl', 'hipthrust', 'pallof']
 CARDIO_IDS = ['inclinewalk', 'bike', 'elliptical']
+# the bodyweight moves the warm-up and cool-down cards added; same rule, never rename them
+WARM_IDS = ['march', 'easywalk', 'armcircles', 'wallscap', 'bladesqueeze', 'hiphinge', 'bwsquat']
+GYM_LEGS_WARM = ['elliptical', 'catcow', 'hipflexor', 'bwbridge', 'bwsquat', 'light']
+GYM_LEGS_COOL = ['easywalk', 'figure4', 'hamstring', 'hipflexor']
 GYM_LISTS = {
     'push': ['bbbench', 'inclinedb', 'seatedpress', 'cablelateral', 'pushdown', 'skullcrusher', 'inclinewalk'],
     'pull': ['latpull', 'cablerow', 'csrow', 'pullthrough', 'facepull', 'bbcurl', 'inclinewalk'],
@@ -74,6 +78,7 @@ STORED_JS = """()=>{
   if(g('dd-place')!=null) o.place=g('dd-place'); if(g('dd-mode')!=null) o.mode=g('dd-mode');
   const cu=g('dd-customex')||{}; for(const k in cu) o['customex:'+k]=cu[k];
   const cp=g('dd-complete')||{}; for(const k in cp) o['complete:'+k]=cp[k];
+  const pr=g('dd-progress')||{}; for(const k in pr) o['progress:'+k]=pr[k];
   return o; }"""
 
 
@@ -149,6 +154,13 @@ class Session:
             self.page.locator('#view-today .donebtn[data-ex="%s"]' % i).click()
         return ids
 
+    def steps(self, box):
+        """the step keys shown in #warmbox or #coolbox, without their 'w:' / 'c:' prefix"""
+        return self.ev("(b)=>[...document.querySelectorAll(b+' .flow-card')].map(c=>c.dataset.step.slice(2))", box)
+
+    def tick_step(self, key):
+        self.page.locator('#view-today .flow-card[data-step="%s"] .flowtick' % key).click()
+
     def dk(self, idx):
         return (T0.date() + datetime.timedelta(days=idx - WED)).isoformat()
 
@@ -178,7 +190,11 @@ def data_integrity(s):
     for i in GYM_IDS + CARDIO_IDS:
         check(i in r['ids'], 'gym exercise %s exists' % i)
         check(bool(r['eq'].get(i)), '%s is tagged with its gym equipment (eq)' % i)
-    home = [i for i in r['ids'] if i not in GYM_IDS + CARDIO_IDS]
+    for i in WARM_IDS:
+        check(i in r['ids'], 'warm-up move %s exists' % i)
+        check(r['groups'].get(i) == ['Warm-up'], '%s is in the Warm-up group (%s)' % (i, r['groups'].get(i)))
+        check(not r['eq'].get(i), '%s needs no gym equipment' % i)
+    home = [i for i in r['ids'] if i not in GYM_IDS + CARDIO_IDS + WARM_IDS]
     check(len(home) == 54, 'the 54 home and back-care exercises are all still there (%d)' % len(home))
     check(not [i for i in home if r['eq'].get(i)], 'no home exercise is tagged as gym-only')
     for i in CARDIO_IDS:
@@ -199,8 +215,7 @@ def place_switch(s):
     check(s.place_btn('gym').count() == 1 and s.place_btn('home').count() == 1, 'the plan bar has Gym and Home buttons')
     check(s.place_btn('gym').get_attribute('aria-pressed') == 'true', 'Gym is pressed')
     check(s.today_ids() == GYM_LISTS['legs'], 'Wednesday on Gym is the gym Legs list (%s)' % s.today_ids())
-    warm = s.ev("(document.querySelector('#warmbox')||{}).textContent||''")
-    check(re.search(r'elliptical|bike', warm, re.I) is not None, 'the gym warm-up starts on the elliptical or bike')
+    check(s.steps('#warmbox')[:1] == ['elliptical'], 'the gym warm-up starts on the elliptical (%s)' % s.steps('#warmbox'))
     s.set_place('home')
     check(s.ev('place') == 'home', 'Home switches the place')
     check(s.today_ids() == HOME_LEGS, 'Wednesday on Home is the home Legs list (%s)' % s.today_ids())
@@ -299,6 +314,148 @@ def cardio_cards(s):
     check('Spine Reset' not in s.heading(), 'a cardio-only day is not called a Spine Reset (%r)' % s.heading())
 
 
+def flow_plans(s):
+    """Every workout, at both places, has a sensible warm-up and cool-down."""
+    s.open()
+    rows = s.ev("""()=>{ const out=[]; PLACES.forEach(p=>{ place=p; Object.keys(WORKOUTS).forEach(t=>{ if(t==='rest') return;
+        const list=baseList(t); ['warm','cool'].forEach(w=>{ const st=flowSteps(w,t,list);
+          out.push({p, t, w, keys:st.map(x=>x.key), bad:st.filter(x=>!EXR[x.id]||!x.dose||!(x.secs>0)).map(x=>x.key),
+            gymOnly:st.filter(x=>EXR[x.id]&&EXR[x.id].eq&&x.key!=='light').map(x=>x.key), mins:flowMinutes(st),
+            light:(st.find(x=>x.key==='light')||{}).id||null, first:list[0]}); }); }); }); place='gym'; return out; }""")
+    check(len(rows) == 2 * 2 * 16, 'all 16 workouts at 2 places have a warm-up and a cool-down (%d rows)' % len(rows))
+    for r in rows:
+        tag = '%s %s %s' % (r['p'], r['t'], r['w'])
+        check(not r['bad'], '%s: every step has a move, a dose and a length (%s)' % (tag, r['bad']))
+        check(len(set(r['keys'])) == len(r['keys']), '%s: no step is listed twice (%s)' % (tag, r['keys']))
+        if r['p'] == 'home':
+            check(not r['gymOnly'], '%s: nothing needs the gym (%s)' % (tag, r['gymOnly']))
+        if r['w'] == 'warm':
+            check(r['keys'][0] == ('elliptical' if r['p'] == 'gym' else 'march'), '%s starts by raising the heart rate (%s)' % (tag, r['keys']))
+            check(4 <= len(r['keys']) <= 6, '%s has 4 to 6 steps (%s)' % (tag, r['keys']))
+            check((4 if r['p'] == 'home' else 7) <= r['mins'] <= (6 if r['p'] == 'home' else 10), '%s takes %s min' % (tag, r['mins']))
+        else:
+            check(r['keys'][0] == 'easywalk' and 3 <= len(r['keys']) <= 4, '%s: an easy walk, then two or three stretches (%s)' % (tag, r['keys']))
+            check(r['mins'] <= 5, '%s stays short (%s min)' % (tag, r['mins']))
+    lt = {(r['p'], r['t']): r['light'] for r in rows if r['w'] == 'warm'}
+    check(lt[('gym', 'push')] == 'bbbench' and lt[('gym', 'pull')] == 'latpull' and lt[('home', 'push')] == 'floorpress',
+          'the light set is the first lift of the day (%s)' % lt)
+    bw = s.ev("flowSteps('warm','coreday',['deadbug','birddog']).map(x=>x.key)")
+    check('light' not in bw, 'a list with nothing to lift has no light set (%s)' % bw)
+
+
+def flow_cards(s):
+    s.open()
+    p = s.page
+    wed = s.dk(WED)
+    check(s.steps('#warmbox') == GYM_LEGS_WARM, 'the gym Wednesday warm-up (%s)' % s.steps('#warmbox'))
+    check(s.steps('#coolbox') == GYM_LEGS_COOL, 'the gym Wednesday cool-down (%s)' % s.steps('#coolbox'))
+    order = s.ev("""()=>{ const top=q=>document.querySelector('#view-today '+q).getBoundingClientRect().top;
+        return [top('#warmbox'), top('.exlist'), top('#coolbox'), top('#pickwrap')]; }""")
+    check(order == sorted(order), 'warm-up above the exercises, cool-down below them (%s)' % order)
+    check('goblet squat' in p.locator('.flow-card[data-step="w:light"]').inner_text().lower(), 'the light set names the first lift')
+    p.locator('.flow-card[data-step="w:catcow"] canvas').wait_for()
+    check(True, 'a step shows its 3D figure')
+    how = p.locator('.flow-card[data-step="w:catcow"] details')
+    check(how.get_attribute('open') is None, 'How to do it starts closed')
+    how.locator('summary').click()
+    check('Avoid' in how.inner_text() and how.locator('a.vidlink').count() > 0, 'and opens to the steps, what to avoid and a link')
+
+    for key, want in (('w:elliptical', '5:00'), ('w:hipflexor', '0:30'), ('c:easywalk', '1:00')):
+        p.locator('.flow-card[data-step="%s"] .restbtn' % key).click()
+        got = s.ev("document.getElementById('tdisplay').textContent")
+        check(got == want, '%s starts a %s countdown (%r)' % (key, want, got))
+        p.locator('#tstop').click()
+    check(p.locator('.flow-card[data-step="w:bwsquat"] .restbtn').count() == 0, 'a move you count in reps has no timer button')
+
+    # ticks: their own, and never part of the workout or the Spine Reset
+    s.tick_step('w:catcow')
+    tick = p.locator('.flow-card[data-step="w:catcow"] .flowtick')
+    check(tick.get_attribute('aria-pressed') == 'true', 'a step can be ticked')
+    check('1 of 6' in p.locator('#warmbox summary').first.inner_text(), 'the heading counts it (%r)' % p.locator('#warmbox summary').first.inner_text())
+    check(list((s.stored().get('progress:' + wed) or {}).keys()) == ['w:catcow'], 'saved under its own key (%r)' % s.stored().get('progress:' + wed))
+    check('0 of 7' in p.locator('#subdone').inner_text(), 'it does not count as an exercise')
+    check('Spine Reset today' not in p.locator('.carecta').inner_text(), 'nor as part of the Spine Reset')
+    check(s.ev("document.getElementById('tdisplay').textContent") == '--:--', 'and starts no rest')
+    s.reload()
+    check(p.locator('.flow-card[data-step="w:catcow"] .flowtick').get_attribute('aria-pressed') == 'true', 'it survives a reload')
+    s.tick_step('w:catcow')
+    check('progress:' + wed not in s.stored(), 'tapping again clears it')
+
+    # the box folds itself when finished, without changing the open / closed choice
+    for k in GYM_LEGS_WARM:
+        s.tick_step('w:' + k)
+    p.wait_for_timeout(100)
+    check(s.ev("document.querySelector('#warmbox').open") is False, 'the warm-up folds away once every step is ticked')
+    check('done' in p.locator('#warmbox summary').first.inner_text().lower(), 'and says it is done')
+    check(s.ev("localStorage.getItem('dd-warm')") != 'false', 'folding itself is not remembered as "keep it closed"')
+    check(not s.stored().get('complete:' + wed), 'a finished warm-up does not complete the workout')
+    s.reload()
+    check(s.ev("document.querySelector('#warmbox').open") is False, 'still folded after a reload')
+    s.pick_day(MON)
+    check(s.ev("document.querySelector('#warmbox').open") is True, "another day's warm-up is open")
+    p.locator('#warmbox > summary').click()
+    p.wait_for_timeout(100)
+    s.reload()
+    s.pick_day(MON)
+    check(s.ev("document.querySelector('#warmbox').open") is False, 'closing it yourself is remembered')
+
+    # the workout is complete without either; the cool-down then follows the summary
+    s.pick_day(WED)
+    s.tick_all()
+    check(s.stored().get('complete:' + wed), 'the workout completes without the cool-down')
+    tops = s.ev("['#summary','#coolbox'].map(q=>document.querySelector(q).getBoundingClientRect().top)")
+    check(tops[0] < tops[1] and tops[1] - tops[0] < 200, 'the cool-down sits right under "Workout complete" (%s)' % tops)
+    for k in GYM_LEGS_COOL:
+        s.tick_step('c:' + k)
+    p.wait_for_timeout(100)
+    check(s.ev("document.querySelector('#coolbox').open") is False, 'the cool-down folds away once finished')
+
+
+def flow_other_days(s):
+    s.open()
+    p = s.page
+    s.set_place('home')
+    check(s.steps('#warmbox')[0] == 'march', 'at home the warm-up starts with marching (%s)' % s.steps('#warmbox'))
+    p.locator('#view-today .rmbtn[data-rm="goblet"]').click()
+    first = s.ev("flowSteps('warm','legs',effectiveList(2).list).find(x=>x.key==='light').id")
+    check(first == s.today_ids()[0], 'removing the first lift moves the light set to the next one (%s)' % first)
+    s.set_place('gym')
+    p.locator('#flarebtn').click()
+    check(p.locator('#warmbox').count() == 0 and p.locator('#coolbox').count() == 0, 'a flare-up day has neither: the Spine Reset is gentle already')
+    p.locator('#resetday').click()
+    s.pick_day(SUN)
+    check(p.locator('#warmbox').count() == 0 and p.locator('#coolbox').count() == 0, 'a rest day has neither')
+    check('warm-up above' not in p.locator('.carecta').inner_text(), 'and does not point at a warm-up that is not there')
+    p.locator('#pickwrap > summary').click()
+    p.locator('#view-today .paddbtn[data-add="elliptical"]').click()
+    check(p.locator('#warmbox').count() == 0, 'a cardio-only day needs no warm-up: its first minutes are one')
+    check(p.locator('#coolbox').count() == 1, 'but it still has the stretches')
+    p.locator('.tab[data-view="library"]').click()
+    check(s.ev("[...document.querySelectorAll('#view-library .lib-group h2')].some(h=>h.textContent.includes('Warm-up'))"), 'All exercises has a Warm-up group')
+    p.locator('.tab[data-view="guide"]').click()
+    check('Warm-up and cool-down' in p.locator('#view-guide').inner_text() or 'WARM-UP AND COOL-DOWN' in p.locator('#view-guide').inner_text(), 'the Guide explains both')
+
+
+def flow_phone(s):
+    s.open()
+    p = s.page
+    w = s.ev('innerWidth')
+    p.locator('.flow-card[data-step="w:hipflexor"] details summary').click()
+    sw = s.ev('document.documentElement.scrollWidth')
+    check(sw <= w, 'Today with a step open fits %d px (%d)' % (w, sw))
+    small = s.ev("""[...document.querySelectorAll('#view-today .flowtick, #view-today .flow-acts .restbtn')].map(b=>b.getBoundingClientRect())
+        .filter(r=>r.height<40||r.height>46||r.width<44).length""")
+    check(small == 0, 'the tick and timer buttons fit a thumb without wasting height (%d do not)' % small)
+    box = s.ev("getComputedStyle(document.querySelector('.flow-fig canvas')).touchAction")
+    check(box == 'pan-y', 'a finger on a small figure still scrolls the page (%r)' % box)
+    for k in GYM_LEGS_WARM:
+        s.tick_step('w:' + k)
+    p.wait_for_timeout(200)
+    r = s.ev("""()=>{ const b=document.querySelector('#warmbox').getBoundingClientRect(), n=document.querySelector('.appnav');
+        return {top:b.top, nav:n?n.getBoundingClientRect().bottom:0, h:innerHeight}; }""")
+    check(r['nav'] - 1 <= r['top'] < r['h'] / 2, 'after the last tick the folded box is at the top, so the first exercise is next (%s)' % r)
+
+
 def flare_up(s):
     s.open()
     s.page.locator('#flarebtn').click()
@@ -326,11 +483,11 @@ def backups(s):
 def figures(s):
     s.open()
     s.page.locator('.tab[data-view="library"]').click()
-    ids = GYM_IDS + CARDIO_IDS
+    ids = GYM_IDS + CARDIO_IDS + WARM_IDS
     res = s.ev("""(ids)=>ids.map(id=>{ const box=document.querySelector('#view-library [data-anim="'+id+'"]');
         if(!box) return [id,'no card'];
         if(!box.dataset.made){ box.dataset.made='1'; makeAnim(id, box); }
-        const a=anims.find(x=>x.ex===EXR[id]); if(!a) return [id,'no anim'];
+        const a=anims.find(x=>x.canvas.parentNode===box); if(!a) return [id,'no anim'];
         draw(a, 0); const d0=a.ctx.getImageData(0,0,a.canvas.width,a.canvas.height).data;
         draw(a, 1); const d1=a.ctx.getImageData(0,0,a.canvas.width,a.canvas.height).data;
         let n=0, diff=0; for(let i=3;i<d1.length;i+=4){ if(d1[i]>0) n++; if(d0[i]!==d1[i]) diff++; }
@@ -453,7 +610,9 @@ def layout_phone(s):
 SECTIONS = (('data', data_integrity, None), ('Home / Gym switch', place_switch, None),
             ('day edits per place', per_place_edits, None), ('past days keep their tick', past_days_keep_done, None),
             ('picker and swap', picker_and_swap, None), ('cardio cards', cardio_cards, None),
-            ('flare-up', flare_up, None), ('backups', backups, None), ('3D figures', figures, None),
+            ('warm-up plans', flow_plans, None), ('warm-up cards', flow_cards, None),
+            ('warm-up other days', flow_other_days, None), ('warm-up 390px', flow_phone, (390, 844)),
+            ('warm-up 320px', flow_phone, (320, 640)), ('flare-up', flare_up, None), ('backups', backups, None), ('3D figures', figures, None),
             ('rest bell sound', rest_sound, None), ('rest bell sound 390px', rest_sound, (390, 844)),
             ('layout 390px', layout_phone, (390, 844)))
 

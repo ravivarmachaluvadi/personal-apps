@@ -13,7 +13,7 @@
     --line:#D8DDE3; --accent:#E8590C; --accent-ink:#FFFFFF; --good:#237032;
     --text-mix:62%; /* how much of a day colour survives when used as small text (darkened on light grounds) */
     --push:#E8590C; --pull:#1971C2; --legs:#2F9E44; --restc:#868E96;
-    --shoul:#E8A20C; --arms:#9C36B5; --core:#0C8599; --cardio:#7048E8;
+    --shoul:#E8A20C; --arms:#9C36B5; --core:#0C8599; --cardio:#7048E8; --warmup:#A0522D;
     --fig:#2A313A; --fig-faint:#B9C1CA; --focusring:#1971C2; --care:#C2255C;
   }
   @media (prefers-color-scheme: dark){
@@ -21,7 +21,7 @@
       --bg:#101317; --surface:#191E24; --panel:#14181D; --ink:#E6EAEE; --muted:#98A2AE;
       --line:#2A313A; --accent:#FF7A33; --accent-ink:#14181D; --good:#51CF66; --text-mix:100%;
       --push:#FF7A33; --pull:#4DABF7; --legs:#69DB7C; --restc:#6C757D;
-      --shoul:#FFC078; --arms:#DA77F2; --core:#3BC9DB; --cardio:#9775FA;
+      --shoul:#FFC078; --arms:#DA77F2; --core:#3BC9DB; --cardio:#9775FA; --warmup:#D9A07A;
       --fig:#D3DAE1; --fig-faint:#49525C; --focusring:#4DABF7; --care:#F783AC;
     }
   }
@@ -29,7 +29,7 @@
     --bg:#101317; --surface:#191E24; --panel:#14181D; --ink:#E6EAEE; --muted:#98A2AE;
     --line:#2A313A; --accent:#FF7A33; --accent-ink:#14181D; --good:#51CF66; --text-mix:100%;
     --push:#FF7A33; --pull:#4DABF7; --legs:#69DB7C; --restc:#6C757D;
-    --shoul:#FFC078; --arms:#DA77F2; --core:#3BC9DB; --cardio:#9775FA;
+    --shoul:#FFC078; --arms:#DA77F2; --core:#3BC9DB; --cardio:#9775FA; --warmup:#D9A07A;
     --fig:#D3DAE1; --fig-faint:#49525C; --focusring:#4DABF7; --care:#F783AC;
   }
   html{box-sizing:border-box}
@@ -89,8 +89,34 @@
     padding:14px 18px; margin:0 0 22px}
   .warm h2{font-family:'Barlow Condensed',sans-serif; text-transform:uppercase; letter-spacing:.06em;
     font-size:17px; margin:0 0 6px; font-weight:700}
-  .warm ol{margin:0; padding-left:20px; color:var(--muted); font-size:14.5px}
-  .warm li{margin:2px 0}
+  .warm{scroll-margin-top:calc(var(--appnav-h,0px) + 8px)}
+  .warm .flow-intro{margin:0 0 10px; color:var(--muted); font-size:14px; max-width:70ch}
+  #coolbox{margin:14px 0 0}
+  /* warm-up and cool-down steps: a small live figure, the dose, a tick and (for timed steps) a timer */
+  .flow-count{font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:var(--muted)}
+  .flow-count.done{color:var(--good); font-weight:600}
+  .flow, .flow *{box-sizing:border-box}   /* said again here: Chrome does not pass the page's "inherit" through a details element */
+  .flow{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); gap:10px; align-items:start}
+  .flow-card{display:grid; grid-template-columns:104px minmax(0,1fr); border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--surface)}
+  .flow-card.on{border-color:var(--good); border-color:color-mix(in srgb, var(--good) 55%, var(--line))}
+  .flow-fig{background:var(--panel); border-right:1px solid var(--line); display:flex; align-items:center; justify-content:center; min-height:98px}
+  .flow-fig canvas{width:100%; height:auto; display:block; cursor:grab; touch-action:pan-y} /* a finger still scrolls the page; a sideways drag turns the figure */
+  .flow-body{padding:8px 12px 10px; min-width:0}
+  .flow-body h3{font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:18px; line-height:1.2; text-transform:uppercase; letter-spacing:.02em; margin:0}
+  .flow-body h3 span{font-family:'IBM Plex Mono',monospace; font-size:12px; font-weight:500; color:var(--muted); margin-right:6px}
+  .flow-dose{font-size:14px; font-weight:600; margin:1px 0 0}
+  .flow-note{font-size:13px; line-height:1.4; color:var(--muted); margin:2px 0 0}
+  .flow-acts{display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 0}
+  .flowtick{border:1.5px solid var(--line); background:var(--surface); color:var(--ink); padding:6px 14px; min-height:40px; border-radius:8px; font-size:14px; font-weight:600; cursor:pointer}
+  .flowtick[aria-pressed="true"]{background:var(--good); border-color:var(--good); color:var(--accent-ink)}
+  .flow-acts .restbtn{min-height:40px; padding:6px 12px}
+  .flow-how{grid-column:1/-1; border-top:1px dashed var(--line); padding:0 12px}
+  .flow-how > summary{cursor:pointer; list-style:none; padding:8px 0; font-size:13.5px; font-weight:600; color:var(--pull); display:flex; align-items:center; gap:8px}
+  .flow-how > summary::-webkit-details-marker{display:none}
+  .flow-how > summary::before{content:'+'; font-family:'IBM Plex Mono',monospace; font-size:15px; line-height:1}
+  .flow-how[open] > summary::before{content:'–'}
+  .flow-how .cues{font-size:14px; padding-left:18px}
+  .flow-how .vids{display:flex; gap:4px 16px; flex-wrap:wrap; margin:0 0 12px}
 
   .exlist{display:flex; flex-direction:column; gap:14px}
   .ex-card{background:var(--surface); border:1px solid var(--line); border-radius:10px;
@@ -183,12 +209,12 @@
   .more-in .anim-box{border:1px solid var(--line); border-radius:8px; min-height:214px}
   .how-text .cues{margin-top:0}
   @media (max-width:660px){ .more-in{grid-template-columns:1fr} .more-in .anim-box{max-width:260px} }
-  details.warm summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:10px}
-  details.warm summary::-webkit-details-marker{display:none}
-  details.warm summary h2{margin:0}
-  details.warm summary::after{content:'show'; font-size:12px; color:var(--muted); font-family:'IBM Plex Mono',monospace; margin-left:auto}
-  details.warm[open] summary::after{content:'hide'}
-  details.warm[open] summary{margin-bottom:6px}
+  details.warm > summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:4px 10px; flex-wrap:wrap}
+  details.warm > summary::-webkit-details-marker{display:none}
+  details.warm > summary h2{margin:0}
+  details.warm > summary::after{content:'show'; font-size:12px; color:var(--muted); font-family:'IBM Plex Mono',monospace; margin-left:auto}
+  details.warm[open] > summary::after{content:'hide'}
+  details.warm[open] > summary{margin-bottom:6px}
   details.pickwrap{margin-top:20px}
   details.pickwrap > summary{cursor:pointer; list-style:none; display:inline-flex; align-items:center; gap:8px; border:1px dashed var(--line);
     background:var(--surface); padding:10px 16px; border-radius:10px; font-family:'Barlow Condensed',sans-serif; text-transform:uppercase; letter-spacing:.06em; font-size:17px; font-weight:700}
@@ -385,6 +411,7 @@
 
   @media (max-width:560px){ .daychip{flex:1 0 64px; min-width:64px; padding:8px 8px} }
   @media (max-width:660px){
+    .warm{padding:12px 12px}
     .ex-card{grid-template-columns:1fr}
     .anim-box{border-right:none; border-bottom:1px solid var(--line)}
     .anim-box canvas{max-width:250px}
@@ -469,7 +496,7 @@ function rotAxis(v,k,a){ // rotate v around unit axis k by angle a (Rodrigues)
   ];
 }
 function expandSpec(s){
-  const q = {hip:s.hip, torso:s.torso||[0,1,0], twist:s.twist||0, shrug:s.shrug||0,
+  const q = {hip:s.hip, torso:s.torso||[0,1,0], twist:s.twist||0, shrug:s.shrug||0, protract:s.protract||0,
              shoulderAxis:s.shoulderAxis||null, hipAxis:s.hipAxis||null};
   for(const part of ['ua','fa','th','sh','ft']){
     const base = s[part] || DEF[part];
@@ -485,9 +512,9 @@ function buildPose(spec, bell, bellAxis, padSide){
   const head = add3(neck, td, LEN.headOff);
   let sax = q.shoulderAxis ? n3(q.shoulderAxis) : [1,0,0];
   if(q.twist) sax = rotAxis(sax, td, q.twist*Math.PI/180);
-  const sy = q.shrug;
-  const shR = [neck[0]+sax[0]*LEN.shw, neck[1]+sax[1]*LEN.shw+sy, neck[2]+sax[2]*LEN.shw];
-  const shL = [neck[0]-sax[0]*LEN.shw, neck[1]-sax[1]*LEN.shw+sy, neck[2]-sax[2]*LEN.shw];
+  const sy = q.shrug, sz = q.protract;   // shoulders up / down, and forward / back (blades apart / squeezed) on an upright figure
+  const shR = [neck[0]+sax[0]*LEN.shw, neck[1]+sax[1]*LEN.shw+sy, neck[2]+sax[2]*LEN.shw+sz];
+  const shL = [neck[0]-sax[0]*LEN.shw, neck[1]-sax[1]*LEN.shw+sy, neck[2]-sax[2]*LEN.shw+sz];
   const hax = q.hipAxis ? n3(q.hipAxis) : [1,0,0];
   const hipR = add3(hip, hax, LEN.hipw), hipL = add3(hip, hax, -LEN.hipw);
   const elR = add3(shR, n3(q.uaR), LEN.uarm), elL = add3(shL, n3(q.uaL), LEN.uarm);
@@ -522,7 +549,8 @@ function buildPose(spec, bell, bellAxis, padSide){
 }
 
 /* ============================================================
-   Exercise data: prescription + cues + two 3D keyframes.
+   Exercise data: prescription + cues + two 3D keyframes (three or
+   more play round in a loop: marching, arm circles).
    v:'f'|'s' picks the starting camera angle; ly marks
    floor-level moves (higher camera pitch).
    ============================================================ */
@@ -554,6 +582,15 @@ const ELL_A = {hip:[0,76,0], thR:[0.02,-0.95,0.3], shR:[0.015,-0.976,0.216], ftR
                uaR:[0.2,-0.9,-0.35], faR:[0.05,0.15,1], uaL:[-0.2,-0.75,0.6], faL:[-0.05,0.2,1]};
 const ELL_B = {hip:[0,76,0], thL:[-0.02,-0.95,0.3], shL:[-0.015,-0.976,0.216], ftL:[0,-0.2,1], thR:[0.02,-0.99,-0.1], shR:[0.02,-0.98,-0.2], ftR:[0,-0.2,1],
                uaL:[-0.2,-0.9,-0.35], faL:[-0.05,0.15,1], uaR:[0.2,-0.75,0.6], faR:[0.05,0.2,1]};
+
+/* Warm-up positions: standing on the floor, no weight. */
+const UPSTAND = {hip:[0,60,0]};
+const KNEE_R = {hip:[0,60,0], thR:[0.07,0.02,1], shR:[0,-1,-0.04], ftR:[0,-0.25,1],
+                uaL:[-0.12,-0.8,0.6], faL:[-0.05,0.45,0.9], uaR:[0.15,-0.9,-0.42], faR:[0.05,-0.45,0.9]};
+const KNEE_L = {hip:[0,60,0], thL:[-0.07,0.02,1], shL:[0,-1,-0.04], ftL:[0,-0.25,1],
+                uaR:[0.12,-0.8,0.6], faR:[0.05,0.45,0.9], uaL:[-0.15,-0.9,-0.42], faL:[-0.05,-0.45,0.9]};
+const ELBOWS = {ua:[0.14,-0.95,0.15], fa:[0.06,0.05,1]};
+const ARM_CIRCLE = Array.from({length:8}, (_,i)=>{ const t=i*Math.PI/4, d=[1, 0.34*Math.sin(t), 0.34*Math.cos(t)]; return {...UPSTAND, ua:d, fa:d}; });
 
 const EXR = {
 /* ---------------- CHEST ---------------- */
@@ -1242,7 +1279,62 @@ elliptical:{name:'Elliptical', alt:'cross-trainer', mus:'Cardio', eq:'cardio', s
   avoid:'Leaning forward on the handles and letting your arms carry your weight.',
   q:'how to use elliptical trainer proper form', bell:'none',
   props:[{box:[-14,0,-40,28,6,80]}, {seg:[[0,6,40],[0,104,32]]}, {seg:[[-20,40,26],[-20,104,14]]}, {seg:[[20,40,26],[20,104,14]]}],
-  p:[ELL_A, ELL_B]}
+  p:[ELL_A, ELL_B]},
+/* ---------------- WARM-UP (no weight; the warm-up and cool-down cards on Today use these and some back-care moves) ---------------- */
+march:{name:'March in Place', alt:'raises the heart rate', mus:'Warm-up', sets:'1 min', rxLabel:'Dose', rest:'—', v:'s', dur:1.8,
+  cues:['Stand tall, feet under your hips. Lift one knee to about hip height, then the other, at a brisk walking pace.',
+        'Swing the opposite arm forward with each knee, elbows bent. Land softly on the whole foot.',
+        'Speed up a little after thirty seconds. You should end it warmer and breathing a bit deeper, not out of breath.'],
+  avoid:'Leaning back to lift the knee. If you lean, lift it less high.',
+  q:'march in place warm up exercise', bell:'none',
+  p:[KNEE_R, UPSTAND, KNEE_L, UPSTAND]},
+easywalk:{name:'Easy Walk', alt:'lets the heart rate come down', mus:'Warm-up', sets:'1–3 min', rxLabel:'Dose', rest:'—', v:'s', dur:1.7,
+  cues:['Walk slowly around the room, or on a flat treadmill at strolling pace.',
+        'Let your arms hang loose and breathe out for longer than you breathe in.',
+        'Carry on until you could talk in full sentences again, then stretch.'],
+  avoid:'Sitting or lying down straight after the last hard set; keep moving until your breathing settles.',
+  q:'cool down walk after workout', bell:'none',
+  p:[{...WALK_A, hip:[0,57,0]}, {...WALK_B, hip:[0,57,0]}]},
+armcircles:{name:'Arm Circles', alt:'shoulders', mus:'Warm-up', sets:'10 each way', rxLabel:'Dose', rest:'—', v:'s', dur:2.2,
+  cues:['Stand tall and lift both arms straight out to your sides, just below shoulder height.',
+        'Draw small circles forward, then let them grow to about the size of a dinner plate. Ten circles.',
+        'Reverse and do ten backward. Breathe normally and keep your ribs down.'],
+  avoid:'Shrugging the shoulders toward your ears, or making circles so big that they pinch.',
+  q:'arm circles warm up', bell:'none',
+  p:ARM_CIRCLE},
+wallscap:{name:'Wall Scapular Push-Up', alt:'the elbows never bend', mus:'Warm-up', sets:'10 slow reps', rxLabel:'Dose', rest:'—', v:'s', dur:2.6,
+  cues:['Stand at arm\'s length from a wall, palms flat on it at shoulder height, arms straight.',
+        'Without bending your elbows, let your chest sink a few centimetres toward the wall so your shoulder blades slide together.',
+        'Push the wall away until your shoulder blades spread apart. That small slide is the whole movement.'],
+  avoid:'Bending the elbows, which makes it a normal push-up, or letting the lower back sag.',
+  q:'wall scapular push up', bell:'none',
+  props:[{quad:[[-30,0,57],[30,0,57],[30,118,57],[-30,118,57]]}],
+  p:[{hip:[0,59,8], torso:[0,0.97,0.23], th:[0.08,-0.99,-0.13], sh:[0,-0.99,-0.13], protract:-4.5, ua:[0.1,-0.1,1], fa:[0.1,-0.06,1]},
+     {hip:[0,59,4], torso:[0,0.99,0.1], th:[0.08,-1,-0.06], sh:[0,-1,-0.06], protract:4.5, ua:[0.1,-0.13,1], fa:[0.1,-0.09,1]}]},
+bladesqueeze:{name:'Shoulder-Blade Squeeze', alt:'wakes up the upper back', mus:'Warm-up', sets:'10 reps · 2 s hold', rxLabel:'Dose', rest:'—', v:'s', dur:2.8,
+  cues:['Stand tall, elbows bent to 90° by your sides, palms facing each other.',
+        'Draw your elbows back and squeeze your shoulder blades together and slightly down, as if holding a pencil between them.',
+        'Hold for two seconds, then let them slide forward again. Your chest opens; your ribs stay where they are.'],
+  avoid:'Arching the lower back to fake the squeeze, or lifting the shoulders.',
+  q:'standing scapular squeeze shoulder blade retraction', bell:'none',
+  p:[{...UPSTAND, ...ELBOWS, protract:3},
+     {...UPSTAND, protract:-4, ua:[0.42,-0.75,-0.6], fa:[0.2,0.05,0.98]}]},
+hiphinge:{name:'Hip Hinge', alt:'no weight', mus:'Warm-up', sets:'10 slow reps', rxLabel:'Dose', rest:'—', v:'s', dur:2.8,
+  cues:['Stand a foot\'s length in front of a wall, facing away from it, hands on your hips, knees soft.',
+        'Push your hips straight back until they touch the wall. Your chest tips forward as one piece with a flat back.',
+        'Squeeze your glutes to stand tall again. This is the pattern of every deadlift and pull-through, so practise it slowly.'],
+  avoid:'Bending at the waist or rounding the back. If your back moves before your hips do, make it smaller.',
+  q:'bodyweight hip hinge wall drill', bell:'none',
+  p:[{...UPSTAND, ua:[0.53,-0.84,0.08], fa:[-0.62,-0.78,0.07]},
+     {hip:[0,58,-14], torso:[0,0.5,0.86], th:[0.07,-0.93,0.25], sh:[0,-0.97,0.25], ua:[0.53,-0.37,-0.76], fa:[-0.62,-0.35,-0.7]}]},
+bwsquat:{name:'Bodyweight Squat', alt:'no weight', mus:'Warm-up', sets:'10 slow reps', rxLabel:'Dose', rest:'—', v:'s', dur:2.8,
+  cues:['Stand with your feet shoulder-width apart, toes turned out a little.',
+        'Sit down and back, reaching your arms forward for balance, chest up and heels on the floor.',
+        'Go only as low as your lower back stays flat, then push the floor away to stand. Each rep can go a little deeper than the last.'],
+  avoid:'Dropping fast into the bottom, or letting the knees fall inward. Stiff today? Sit to a chair or bench and stand up again.',
+  q:'bodyweight squat form', bell:'none',
+  p:[{...UPSTAND, ua:[0.1,-0.95,0.3], fa:[0.02,-0.85,0.5]},
+     {hip:[0,40,-4], torso:[0,0.92,0.39], th:[0.2,-0.18,0.96], sh:[0,-0.95,-0.3], ua:[0.06,0.02,1], fa:[0,0.05,1]}]}
 };
 
 /* Verified professional reference links (filled from research). */
@@ -1373,6 +1465,54 @@ const WORKOUTS = {
 const PLACES = ['gym','home'];
 const PLACE_LABEL = {gym:'Gym', home:'Home'};
 const EQ_LABEL = {bench:'Gym · bench', barbell:'Gym · barbell', cable:'Gym · cable pulley', machine:'Gym · machine', cardio:'Gym · cardio machine'};
+/* Warm-up and cool-down. Each workout has a kind, each kind a list of steps. A step: id = the move (figure, how-to),
+   dose = what to do today, secs = its whole length for the estimates, timer = what its button counts (one side at a
+   time), note = one extra line. Ticks are saved with the day's other ticks under 'w:<key>' and 'c:<key>', so they
+   never count as an exercise of the workout or as part of the Spine Reset. Stored in Drive: never rename a key.
+   Stretches you hold come after lifting. The cool-downs end on a move that opens the front of the body, not one that bends it. */
+const FLOW_KIND = {push:'upper', chest:'upper', shouldersday:'upper', armsday:'upper', upperA:'upper', upperB:'upper', pull:'pull', backday:'pull',
+  legs:'lower', lowerA:'lower', lowerB:'lower', legsday:'lower', coreday:'core', fullA:'full', fullB:'full', fullC:'full', rest:'full'};
+const FLOW_START = {
+  gym:{id:'elliptical', dose:'5 min, easy pace', secs:300, timer:300, note:'Or the spin bike (sit tall, handlebars high), or a brisk treadmill walk.'},
+  home:{id:'march', dose:'1 min', secs:60, timer:60, note:'Want more? Make it jumping jacks.'}
+};
+const W_CAT = {id:'catcow', dose:'6–8 gentle cycles', secs:45}, W_HINGE = {id:'hiphinge', dose:'10 slow reps', secs:35},
+  W_SQUAT = {id:'bwsquat', dose:'10 slow reps', secs:35}, W_ARMS = {id:'armcircles', dose:'10 each way', secs:35};
+const C_WALK = {id:'easywalk', dose:'1 min, or until you can talk easily', secs:60, timer:60}, C_CHILD = {id:'childpose', dose:'45 s hold', secs:50, timer:45},
+  C_HAM = {id:'hamstring', dose:'30 s per side', secs:70, timer:30}, C_HIP = {id:'hipflexor', dose:'30 s per side', secs:70, timer:30},
+  C_FIG4 = {id:'figure4', dose:'30 s per side', secs:70, timer:30}, C_DOOR = {id:'doorway', dose:'2 × 30 s', secs:70, timer:30},
+  C_COBRA = {id:'cobra', dose:'5 × 5 s holds', secs:45};
+const FLOW = {
+  warm:{
+    upper:[W_ARMS, {id:'wallscap', dose:'10 slow reps', secs:35}, W_CAT],
+    pull:[W_CAT, W_HINGE, {id:'bladesqueeze', dose:'10 reps, 2 s hold', secs:35}],
+    lower:[W_CAT, {id:'hipflexor', dose:'30 s per side', secs:70, timer:30}, {id:'bwbridge', dose:'10 reps, 2 s hold', secs:35}, W_SQUAT],
+    full:[W_CAT, W_HINGE, W_SQUAT, W_ARMS]},
+  cool:{
+    upper:[C_WALK, C_CHILD, C_DOOR],
+    pull:[C_WALK, C_HAM, C_CHILD, C_COBRA],
+    lower:[C_WALK, C_FIG4, C_HAM, C_HIP],
+    core:[C_WALK, C_CHILD, C_COBRA],
+    full:[C_WALK, C_HAM, C_HIP, C_DOOR]}
+};
+FLOW.warm.core = FLOW.warm.lower;
+function isLoaded(id){ const ex=EXR[id]; return ex.bell!=='none' || !!ex.cable; }
+/* The steps for one day. list is the day's list after edits: the light set follows its first real lift, and a day of
+   cardio alone needs no warm-up, because its first easy minutes are one. */
+function flowSteps(which, type, list){
+  const kind=FLOW_KIND[type]||'full';
+  if(which==='cool') return FLOW.cool[kind].map(x=>({key:x.id, name:EXR[x.id].name, ...x,
+    note: x.id==='easywalk'&&list.includes('inclinewalk') ? 'Skip it if you finished on the treadmill.' : x.id==='doorway'&&place==='gym' ? 'The upright of a machine works as well as a door frame.' : ''}));
+  if(list.length && list.every(id=>EXR[id].mus==='Cardio')) return [];
+  const steps=[FLOW_START[place], ...FLOW.warm[kind]].map(x=>({key:x.id, name:EXR[x.id].name, ...x}));
+  const lift=list.find(id=>isLoaded(id));
+  if(lift){ const ex=EXR[lift];
+    steps.push({key:'light', id:lift, name:'Light set: '+ex.name, dose:'10 reps at about half your weight', secs:60, light:true,
+      note:(ex.bell==='bar'? 'The empty bar is enough. ' : '')+'If your second exercise works a different muscle, start that one light too.'}); }
+  return steps;
+}
+function flowSecs(steps){ return steps.reduce((n,x)=>n+x.secs, 0); }
+function flowMinutes(steps){ return Math.round(flowSecs(steps)/60); }
 /* Plans. Each muscle: ppl6 and ul4 twice a week, full3 two to three times, bro5 once. Keys are saved in Drive, so never rename them. */
 const SCHEDULES = {
   ppl6:  ['push','pull','legs','push','pull','legs','rest'],
@@ -1402,6 +1542,7 @@ const LIB_GROUPS = [
   ['Legs', '--legs', 'Squats, lunges, bridges, calves and the leg machines; the hinges are under Hinge & lower back', ['goblet','sumo','lunge','stepup','bulgarian','bridge','calf','legext','legcurl','hipthrust']],
   ['Abs', '--core', 'Flexion, rotation, and anti-movement core work', ['crunch','twist','legraise','deadbug','plank','sideplank','pallof']],
   ['Cardio', '--cardio', 'Treadmill, spin bike and elliptical: gym warm-ups, finishers and rest-day walks', ['inclinewalk','bike','elliptical']],
+  ['Warm-up', '--warmup', 'No weight: what the warm-up and cool-down cards on Today use, next to some Back care moves', ['march','armcircles','wallscap','bladesqueeze','hiphinge','bwsquat','easywalk']],
   ['Back care', '--care', 'Stretches, asanas, and spine-safe core for people who sit all day', ['pelvictilt','catcow','childpose','cobra','kneechest','supinetwist','figure4','hamstring','hipflexor','openbook','bwbridge','mcgillcurl','standext','doorway']]
 ];
 const MUSCLES = LIB_GROUPS.map(g=>g[0]);
@@ -1451,6 +1592,8 @@ const SPINE = {
   legcurl:'Sit with your back against the pad. On a lying station, keep your hips pressed into the bench; when they lift, the lower back arches.',
   pallof:'One of the best back-protecting core moves, because the job is to stop a twist. Start with a light weight and stand closer to the tower to make it easier.',
   inclinewalk:'Walking is one of the best things for a back that sits all day. Start on a low incline (2–4 %), walk tall, and let your arms swing.',
+  hiphinge:'Keep it small and slow: stop as soon as your back wants to round. On a flared-up day skip it and do two more cat–cows.',
+  bwsquat:'Sit to a chair or bench and stand up again; the seat stops you before your lower back rounds.',
   bike:'Sit upright with the handlebars as high as they go. If the saddle makes your back ache, use the elliptical or the treadmill instead.',
   elliptical:'Stand tall over the pedals rather than leaning on the handles.'
 };
@@ -1536,7 +1679,14 @@ const EXM = {
   pallof:{p:['abs','obliques'], s:['frontdelts']},
   inclinewalk:{p:['glutes','calves'], s:['hamstrings','quads']},
   bike:{p:['quads'], s:['glutes','hamstrings','calves']},
-  elliptical:{p:['quads','glutes'], s:['hamstrings','calves','chest','upperback']}
+  elliptical:{p:['quads','glutes'], s:['hamstrings','calves','chest','upperback']},
+  march:{p:['hipflexors'], s:['quads','calves','abs']},
+  easywalk:{p:['glutes','calves'], s:['hamstrings','quads']},
+  armcircles:{p:['frontdelts','sidedelts'], s:['reardelts','upperback']},
+  wallscap:{p:['upperback'], s:['chest','frontdelts']},
+  bladesqueeze:{p:['upperback'], s:['reardelts','traps']},
+  hiphinge:{p:['hamstrings','glutes'], s:['lowerback']},
+  bwsquat:{p:['quads','glutes'], s:['hamstrings']}
 };
 /* Body shapes on a 100 × 220 canvas: [muscle keys that light it up, kind, ...geometry]. */
 const MM_SHAPES = {
@@ -1712,18 +1862,17 @@ const SEGS = [['neck','hipC'],['shL','shR'],['hipL','hipR'],
 const PT_KEYS = ['head','neck','hipC','shL','shR','hipL','hipR','elL','elR','wrL','wrR','knL','knR','anL','anR','toL','toR'];
 
 function precompute(ex){
-  const A = buildPose(ex.p[0], ex.bell, ex.bellAxis, ex.padSide);
-  const B = buildPose(ex.p[1], ex.bell, ex.bellAxis, ex.padSide);
-  // auto center & radius over both frames
+  const F = ex.p.map(s=>buildPose(s, ex.bell, ex.bellAxis, ex.padSide));
+  // auto center & radius over every frame
   let sx=0,sy=0,sz=0,cnt=0;
   const all=[];
-  [A,B].forEach(f=>{ PT_KEYS.forEach(k=>{ const p=f.pts[k]; sx+=p[0];sy+=p[1];sz+=p[2];cnt++; all.push(p); });
+  F.forEach(f=>{ PT_KEYS.forEach(k=>{ const p=f.pts[k]; sx+=p[0];sy+=p[1];sz+=p[2];cnt++; all.push(p); });
                      f.bells.forEach(b=>{ all.push(b[0],b[1]); }); });
   const c=[sx/cnt, sy/cnt, sz/cnt];
   let r=0; all.forEach(p=>{ r=Math.max(r, Math.hypot(p[0]-c[0], p[1]-c[1], p[2]-c[2])); });
   propPoints(ex).forEach(p=>{ r=Math.max(r, Math.hypot(p[0]-c[0],p[1]-c[1],p[2]-c[2])); });
   r=Math.max(r,46);
-  return {A,B,center:c,rad:r};
+  return {F,center:c,rad:r};
 }
 /* Props: box = a bench or seat [x,y,z,w,h,d]; seg = one line [a,b] (a pulley column, a frame tube);
    quad = four corners of a flat pad, for the tilted back of an incline bench. The cable's pulley point counts too. */
@@ -1821,9 +1970,11 @@ function draw(a, p){
     }
   });
   // interpolate pose
+  // two frames: p is 0..1 between them; a loop: p runs 0..n and its fraction lies between frame and next frame
+  const n=pre.F.length, fi=n>2? Math.floor(p)%n : 0, A=pre.F[fi], B=pre.F[(fi+1)%n], mix=n>2? p-Math.floor(p) : p;
   const pts={};
-  PT_KEYS.forEach(k=>{ pts[k]=lerp3(pre.A.pts[k], pre.B.pts[k], p); });
-  const bells = pre.A.bells.map((b,i)=>[lerp3(b[0], pre.B.bells[i][0], p), lerp3(b[1], pre.B.bells[i][1], p), b[2]||'db']);
+  PT_KEYS.forEach(k=>{ pts[k]=lerp3(A.pts[k], B.pts[k], mix); });
+  const bells = A.bells.map((b,i)=>[lerp3(b[0], B.bells[i][0], mix), lerp3(b[1], B.bells[i][1], mix), b[2]||'db']);
   // a cable runs from the pulley to the handle, or to both hands for a rope
   if(ex.cable){
     const at=proj(ex.cable.at), f=ex.cable.from;
@@ -1875,7 +2026,7 @@ function tick(now){
     let s=(Math.sin(t*2*Math.PI - Math.PI/2)+1)/2;
     s=Math.min(1,Math.max(0, s*1.3-0.15)); s=s*s*(3-2*s);
     if(a.osc) a.yaw = a.yawBase + 0.3*Math.sin((now+a.phase)*0.00045);
-    draw(a, s);
+    draw(a, a.pre.F.length>2 ? t*a.pre.F.length : s);
   });
   if(visible.size) requestAnimationFrame(tick); else loopOn=false;
 }
@@ -2041,7 +2192,7 @@ function setLog(exId, dk, v){
   persistLog(exId);
 }
 function restSeconds(ex){ const r=parseInt(ex.rest,10); return isNaN(r)? 0 : r; }
-function estMinutes(list){
+function estMinutes(list, around){ // around = seconds of warm-up and cool-down
   let s=0;
   list.forEach(id=>{ const ex=EXR[id]; if(!ex) return;
     if(ex.mins){ s += ex.mins*60; return; }                  // cardio is its own minutes
@@ -2049,7 +2200,7 @@ function estMinutes(list){
     const m=/^(\d+)\s*×/.exec(ex.sets); let sets=m? parseInt(m[1],10) : 1;
     if(/\/\s*side/i.test(ex.sets)) sets*=2;                   // 3 × 10 / side is six working sets
     s += sets*40 + Math.max(0,sets-1)*restSeconds(ex) + 45; }); // 45 s to change plates between exercises
-  return Math.round((s+300)/60);
+  return Math.round((s+around)/60);
 }
 function progressHint(ex, last){
   if(!last) return '';
@@ -2130,15 +2281,76 @@ function mountAnims(root, eager){ // eager: build the canvases now (Today's few 
   anims = anims.filter(a=>{ if(a.canvas.isConnected) return true; if(io) io.unobserve(a.canvas); visible.delete(a); return false; });
   root.querySelectorAll('[data-anim]').forEach(b=>{ if(b.dataset.made) return; if(boxIO && !eager) boxIO.observe(b); else { b.dataset.made='1'; makeAnim(b.getAttribute('data-anim'), b); } });
 }
+function flipTick(dk, key){
+  progress[dk]=progress[dk]||{};
+  const nowOn=!progress[dk][key];
+  if(nowOn) progress[dk][key]=Date.now(); else delete progress[dk][key];   // a timestamp, so the session summary can say how long it took
+  if(Object.keys(progress[dk]).length===0) delete progress[dk];
+  persistProgress(dk);
+  return nowOn;
+}
+/* ---------- warm-up and cool-down cards ---------- */
+const FLOW_BOX = {
+  warm:{id:'warmbox', pre:'w:', pref:'dd-warm', title:'Warm-up first', intro:'In this order, then start the list below. Each step shows the move; drag the figure sideways to turn it.'},
+  cool:{id:'coolbox', pre:'c:', pref:'dd-cool', title:'Cool-down', intro:'While you are still warm. Stretch to a mild pull, never to pain, and keep breathing. It does not replace the Spine Reset.'}
+};
+function flowDone(which, steps, dk){ const p=progress[dk]||{}; return steps.filter(x=>p[FLOW_BOX[which].pre+x.key]).length; }
+function flowCount(which, steps, dk){ const n=flowDone(which, steps, dk);
+  return n===steps.length ? `all ${n} done ✓` : `≈ ${flowMinutes(steps)} min · ${n? `${n} of ${steps.length} done` : `${steps.length} steps`}`; }
+function flowBoxHTML(which, steps, dk){
+  if(!steps.length) return '';
+  const b=FLOW_BOX[which], done=flowDone(which, steps, dk)===steps.length, open=!done && (which==='warm'? sGet('dd-warm',true) : sGet('dd-cool',true));
+  return `
+      <details class="warm" id="${b.id}"${open?' open':''}>
+        <summary><h2>${b.title}</h2><span class="flow-count${done?' done':''}">${flowCount(which, steps, dk)}</span></summary>
+        <p class="flow-intro">${b.intro}</p>
+        <div class="flow">${steps.map((x,i)=>flowCardHTML(b.pre, x, i, dk)).join('')}</div>
+      </details>`;
+}
+function flowCardHTML(pre, x, i, dk){
+  const ex=EXR[x.id], key=pre+x.key, on=!!(progress[dk]&&progress[dk][key]);
+  const time=x.timer? (x.timer>=60? (x.timer/60)+' min' : x.timer+' s') : '';
+  return `
+        <div class="flow-card${on?' on':''}" data-step="${key}">
+          <div class="flow-fig" data-anim="${x.id}"></div>
+          <div class="flow-body">
+            <h3><span>${i+1}</span>${esc(x.name)}</h3>
+            <div class="flow-dose">${esc(x.dose)}</div>
+            ${x.note? `<p class="flow-note">${esc(x.note)}</p>`:''}
+            <div class="flow-acts"><button class="flowtick" type="button" aria-pressed="${on}" aria-label="${escA(x.name)}: done">${on?'Done ✓':'Mark done'}</button>
+              ${x.timer? `<button class="restbtn" type="button" data-rest="${x.timer}" aria-label="${escA(x.name)}: start a ${time} timer" title="Count it on the timer bar${/per side|×/.test(x.dose)?'; tap again for the next one':''}">${time} ▶</button>`:''}</div>
+          </div>
+          ${x.light? '' : `<details class="flow-how"><summary>How to do it</summary>
+            <ol class="cues">${ex.cues.map(c=>'<li>'+esc(c)+'</li>').join('')}</ol>
+            <p class="avoid"><b>Avoid:</b> ${esc(ex.avoid)}</p>
+            ${SPINE[x.id]? `<p class="spine"><b>Sore back?</b> ${esc(SPINE[x.id])}</p>`:''}
+            <div class="vids">${refLinks(x.id)}</div></details>`}
+        </div>`;
+}
+/* A finished box folds itself so the next thing is on screen; only folding it by hand is remembered as a choice. */
+function mountFlow(root, which, steps, dk){
+  const b=FLOW_BOX[which], box=root.querySelector('#'+b.id); if(!box) return;
+  const finished=()=>flowDone(which, steps, dk)===steps.length;
+  box.addEventListener('toggle', ()=>{ if(finished()) return; if(which==='warm') sSet('dd-warm', box.open); else sSet('dd-cool', box.open); });
+  box.querySelectorAll('.flow-card').forEach(card=>{
+    const btn=card.querySelector('.flowtick');
+    btn.addEventListener('click', ()=>{
+      const on=flipTick(dk, card.getAttribute('data-step'));
+      btn.setAttribute('aria-pressed', String(on)); btn.textContent=on?'Done ✓':'Mark done'; card.classList.toggle('on', on);
+      const c=box.querySelector('.flow-count'); c.textContent=flowCount(which, steps, dk); c.classList.toggle('done', finished());
+      if(on && finished()){
+        box.open=false; box.querySelector('summary').focus({preventScroll:true});
+        const nav=document.querySelector('.appnav');   // the box was taller than the screen: without this the page would land further down the list
+        if(box.getBoundingClientRect().top < (nav? nav.getBoundingClientRect().bottom : 0)) box.scrollIntoView({block:'start'});
+      }
+    });
+  });
+}
 function mountDone(root, dk, onChange){
   root.querySelectorAll('.donebtn').forEach(btn=>{
     btn.addEventListener('click', ()=>{
       const id=btn.getAttribute('data-ex');
-      progress[dk]=progress[dk]||{};
-      const nowOn=!progress[dk][id];
-      if(nowOn) progress[dk][id]=Date.now(); else delete progress[dk][id];   // a timestamp, so the session summary can say how long it took
-      if(Object.keys(progress[dk]).length===0) delete progress[dk];
-      persistProgress(dk);
+      const nowOn=flipTick(dk, id);
       btn.setAttribute('aria-pressed', nowOn?'true':'false');
       btn.textContent=nowOn?'Done ✓':'Mark done';
       if(onChange) onChange(id, nowOn);
@@ -2250,7 +2462,9 @@ function renderToday(){
   const headerName = isFlare ? 'Spine Reset' : isCustomSession? 'Custom Session' : (type==='rest'? 'Rest Day' : wo.name);
   const nameHtml = esc(headerName).replace(' ', ' <span class="accent">')+'</span>';
   const focusPart = isFlare ? ' · flare-up day, the workout waits' : type!=='rest' ? ' · '+esc(focusOf(wo)) : '';
-  const estPart = list.length? ` · ≈ ${estMinutes(list)} min` : '';
+  const plain = list.length===0 || isFlare;   // a rest day and the Spine Reset are gentle already: no warm-up, no cool-down
+  const warm = plain? [] : flowSteps('warm', type, list), cool = plain? [] : flowSteps('cool', type, list);
+  const estPart = list.length? ` · ≈ ${estMinutes(list, isFlare? 300 : flowSecs(warm)+flowSecs(cool))} min` : '';
   const sub = `${esc(DAY_NAMES[dayIdx])}${todayPill} · ${dateLabel}${focusPart} · ${list.length} exercise${list.length===1?'':'s'}${estPart}${list.length? ` · <span id="subdone">${doneCountText(dk,list)}</span>`:''}`;
   const rp = isFlare? null : sameTypeInfo(dayIdx);
   const ordText = rp ? `<b>${['1st','2nd','3rd'][rp.k-1]||rp.k+'th'} ${esc(STRIP_LABEL[type])} of ${rp.n} this week.</b> ${rp.k>1 ? (rp.same ? `Same list as ${DAY_NAMES[rp.first]}: the second session is on purpose, a muscle is ready again after two to three days.` : `${DAY_NAMES[rp.first]}'s list, with your changes.`) : `It comes round again on ${DAY_NAMES[SCHEDULES[mode].indexOf(type, dayIdx+1)]}.`}` : '';
@@ -2258,14 +2472,9 @@ function renderToday(){
   const resetDone=CARE[0].ex.filter(id=>progress[todayKey()]&&progress[todayKey()][id]).length, resetN=CARE[0].ex.length;
   const careCta = `
       <div class="carecta">
-        <div>${resetDone>=resetN? '<b>Spine Reset done today ✓</b> That is the part of the plan that fixes back pain.' : `<b>Sitting most of the day?</b> Do the Spine Reset after this workout or later today; the 5-minute warm-up above is what to do before you lift.${resetDone? ` <span class="loglast">Spine Reset today · ${resetDone} of ${resetN} ✓</span>`:''}`}</div>
+        <div>${resetDone>=resetN? '<b>Spine Reset done today ✓</b> That is the part of the plan that fixes back pain.' : `<b>Sitting most of the day?</b> Do the Spine Reset ${list.length? 'after this workout or later today' : 'today'}${warm.length? '; the warm-up above is what to do before you lift' : ''}.${resetDone? ` <span class="loglast">Spine Reset today · ${resetDone} of ${resetN} ✓</span>`:''}`}</div>
         <button class="carebtn" type="button" data-goto="care">Open Back care →</button>
       </div>`;
-  const warmBullet = type==='push' || type==='chest' || type==='shouldersday' || type==='armsday' || type==='upperA' || type==='upperB'
-      ? '10 arm circles each way, 10 wall scapular push-ups, 10 cat–cows, then one light set of the first press'
-      : (type==='pull' || type==='backday') ? '6–8 gentle cat–cows, 10 hip hinges, 10 shoulder-blade squeezes, then one light set of rows'
-      : '6–8 gentle cat–cows, 30 seconds of hip-flexor stretch per side, 10 glute bridges, 10 bodyweight squats';
-
   let bodyHtml='';
   if(list.length===0){
     const isNaturalRest = type==='rest';
@@ -2294,17 +2503,11 @@ function renderToday(){
       <div id="summary" class="summary" role="status"></div>`;
   } else {
     bodyHtml = `
-      <details class="warm" id="warmbox"${sGet('dd-warm',true)?' open':''}>
-        <summary><h2>Warm-up first · 5 minutes</h2></summary>
-        <ol>
-          <li>${place==='gym'? '5 minutes easy on the elliptical or spin bike (sit tall, handlebars high), or a brisk treadmill walk' : '60 seconds of marching or jumping jacks to raise your heart rate'}</li>
-          <li>${warmBullet}</li>
-          <li>Do the first set of the first one or two exercises light — about half your working weight</li>
-        </ol>
-      </details>
+      ${flowBoxHTML('warm', warm, dk)}
       ${careCta}
       <div class="exlist">${list.map((id,i)=>exCardHTML(id,i,headerColor,dk,true)).join('')}</div>
-      <div id="summary" class="summary" role="status"></div>`;
+      <div id="summary" class="summary" role="status"></div>
+      ${flowBoxHTML('cool', cool, dk)}`;
   }
 
   const dm=listMuscles(list);
@@ -2319,7 +2522,8 @@ function renderToday(){
     ${bodyHtml}
     ${hasCustom? `<p class="wk-note"><button class="resetbtn" type="button" id="resetday">Reset ${esc(DAY_NAMES[dayIdx])} to default</button></p>`:''}
     <details class="pickwrap" id="pickwrap"${pickerOpen?' open':''}><summary>${type==='rest'&&!list.length? 'Train anyway — add exercises' : 'Add an exercise'}</summary>${pickerHTML(dayIdx, list)}</details>`;
-  mountAnims(root, true);
+  root.querySelectorAll('.exlist').forEach(x=>mountAnims(x, true)); mountAnims(root);   // the warm-up and cool-down figures wait until they scroll into view
+  mountFlow(root, 'warm', warm, dk); mountFlow(root, 'cool', cool, dk);
 
   mountDone(root, dk, (id, nowOn)=>{
     const fin=recomputeComplete(dayIdx);
@@ -2348,7 +2552,6 @@ function renderToday(){
   if(rb) rb.addEventListener('click', ()=>{ delete customEx[ck(dayIdx)]; saveCustom(dayIdx); recomputeComplete(dayIdx); renderToday(); renderStrip(); });
   const fb=document.getElementById('flarebtn');
   if(fb) fb.addEventListener('click', ()=>{ commitCustom(dayIdx, {add:CARE[0].ex.slice(), remove:list.slice(), swap:{}}); toast(`${DAY_NAMES[dayIdx]} is now the Spine Reset. Reset the day when your back settles.`); });
-  const wb=document.getElementById('warmbox'); if(wb) wb.addEventListener('toggle', ()=>sSet('dd-warm', wb.open));
   const pw=document.getElementById('pickwrap'); if(pw) pw.addEventListener('toggle', ()=>{ pickerOpen=pw.open; });
   mountPicker(root, dayIdx);
 }
@@ -2396,8 +2599,8 @@ function renderWeek(){
         </div>`;
       }).join('')}
     </div>
-    <p class="wk-note"><b>Which plan?</b> <b>Push / Pull / Legs</b> trains every muscle twice a week in six sessions, 40 minutes for Push up to about an hour for Legs + Core, and is the default.
-    <b>Upper / Lower</b> keeps the twice-a-week rhythm in four sessions of 40–55 minutes and leaves Wednesday, Saturday and Sunday free: use it in weeks with
+    <p class="wk-note"><b>Which plan?</b> <b>Push / Pull / Legs</b> trains every muscle twice a week in six sessions of about 45 minutes (Push at home) to 70 (Legs + Core at the gym), and is the default. The times here and on Today include the warm-up, the cool-down and, at the gym, the optional walk.
+    <b>Upper / Lower</b> keeps the twice-a-week rhythm in four sessions of 40–65 minutes and leaves Wednesday, Saturday and Sunday free: use it in weeks with
     badminton or cricket, or when your back is flaring up. <b>Full body</b> is the three-session option, most muscles two or three times a week.
     <b>One body part per day</b> trains each muscle once a week with 13–16 sets in one go; keep it only if you strongly prefer it.
     Progress carries over if you switch. <b>Gym or Home</b> only changes which exercises fill each day; the plan stays the same, and each place keeps its own day edits.
@@ -2474,6 +2677,15 @@ function renderGuide(){
       <p><b>Left out on purpose:</b> barbell squats (there is no squat rack), deadlifts from the floor, barbell rows and good mornings. They
       are not needed here, and they are the lifts most likely to set off a back that sits all day. The chest-supported row, the cable
       pull-through and the hip thrust train the same muscles while the back holds still.</p>
+
+      <h2>Warm-up and cool-down</h2>
+      <p>Every workout on Today starts with a <b>Warm-up first</b> box: something easy to raise your heart rate, two to four moves that loosen
+      the joints you are about to use, then one light set of your first lift. Count on 4–5 minutes at home and 8–9 at the gym, where it starts
+      with five minutes on the elliptical. The <b>Cool-down</b> box under the list is three to five minutes: an easy walk until your breathing
+      settles, then two or three held stretches for the muscles you trained.</p>
+      <p>Both follow the day's workout, so Push, Pull and Legs get different moves. Tap <b>Mark done</b> as you go and the timer button on the steps you hold or time;
+      a finished box folds away. Their ticks are their own: the workout still counts as done without them, and they do not tick anything in the Spine Reset.
+      Short of time? Skip the cool-down, not the warm-up.</p>
 
       <h2>Picking the right weight</h2>
       <p>Choose a weight where you could do <b>2–3 more reps</b> than the target before form breaks. If the target is 8–12
