@@ -185,12 +185,14 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 .fl-path[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 .pn{display:block;font-size:11px;font-weight:600;color:var(--muted);line-height:1.4}
 .st{font-weight:600}
+.ar{margin:0 4px;color:var(--muted)}
 .an{display:inline-block;min-width:20px;height:18px;margin:0 4px;padding:0 5px;border-radius:9px;background:var(--text);color:var(--surface);font-size:11px;font-weight:700;line-height:18px;text-align:center;vertical-align:1px}
 .an::before{content:"→ "}
 .lp{color:var(--accent);font-weight:600;white-space:nowrap}
 #pathMore{margin:8px 0 0;font-size:12px;color:var(--muted)}
 .arrows button{width:100%;display:flex;align-items:baseline;gap:8px;text-align:left;padding:5px 8px;border:1px solid transparent;border-radius:8px;background:transparent;cursor:pointer;font-size:13px}
 .arrows button:hover{border-color:var(--line);background:var(--surface-2)}
+.arrows .num.none{background:transparent;color:var(--muted)}
 .arrows .num{flex:none;min-width:24px;height:18px;padding:0 5px;border-radius:9px;background:var(--text);color:var(--surface);font-size:11px;font-weight:700;line-height:18px;text-align:center}
 .arrows em{color:var(--muted);font-style:normal}
 .hint{margin:0 0 12px;font-size:13px;color:var(--muted)}
@@ -237,7 +239,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 }
 @media (max-width:600px){
   .brand{font-size:0;gap:0;margin-right:0}
-  #oneBtn{display:none}
+  #oneBtn,.zoombar .nlbl{display:none}
 }
 </style>
 <script src="vendor/mermaid@12.4.1/mermaid.min.js"></script>
@@ -271,7 +273,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         <label class="row">Look <select class="sel" id="lookSel">
           <option value="neo">Neo (Live Editor)</option><option value="classic">Classic (older Mermaid)</option><option value="handDrawn">Hand-drawn</option></select></label>
         <hr>
-        <label class="chk"><input type="checkbox" id="numsChk" checked>Numbers on the arrows</label>
+        <label class="row">Number order <select class="sel" id="orderSel" title="How Flow Lens numbers the arrows of a diagram that has no numbers of its own">
+          <option value="text">As written in the text</option><option value="walk">Level by level</option></select></label>
         <label class="chk"><input type="checkbox" id="rolesChk" checked>Colour boxes by role</label>
         <label class="chk"><input type="checkbox" id="animChk" checked>Animate the traced flow</label>
         <label class="chk"><input type="checkbox" id="readableChk" checked>Big drawings open at a readable size</label>
@@ -326,6 +329,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         </div>
         <div class="zoombar">
           <button class="btn icon" id="findBtn" type="button" aria-label="Find a box" title="Find a box, or an arrow by its number (/)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+          <button class="btn" id="numsBtn" type="button" aria-pressed="true" aria-label="Numbers on the arrows" title="Numbers on the arrows (N)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M1 12h3.5M19.5 12H23M10.4 10.2l2-1.5v6.8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nlbl">Numbers</span></button>
           <button class="btn icon" id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
           <span id="zoomLbl" aria-live="polite">100%</span>
           <button class="btn icon" id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -358,7 +362,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
           </div>
           <div id="overBox">
             <p class="hint">Click a box or an arrow to trace it and list each path. Before, After, Both and Just this, at the top of this panel, choose how far. Ctrl+click arrows to pick them one at a time. Press / to find a box.</p>
-            <div class="prow"><b>Arrows in walk order</b></div>
+            <p class="hint" id="ownNote" hidden></p>
+            <div class="prow"><b id="arrowHead">Arrows</b></div>
             <ol class="arrows" id="arrowList"></ol>
           </div>
           <div class="legend" id="legend">
@@ -462,7 +467,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 
   /* the defaults draw as the Mermaid Live Editor does (Mermaid 12: ELK layout, neo look, redux-color theme) */
   var S = Object.assign({ mtheme: 'auto', layout: 'elk', curve: 'basis', look: 'neo', nums: true, roles: true, anim: true, pinned: false,
-    dir: 'after', panelOff: false, editor: window.innerWidth > 900, readable: true, map: true }, upgrade(load('settings', {})), { sv: 2 });
+    dir: 'after', panelOff: false, editor: window.innerWidth > 900, readable: true, map: true, order: 'text' }, upgrade(load('settings', {})), { sv: 2 });
   /* settings saved before version 2 kept Mermaid 11's look as a default, not as a choice: let it become the new one.
      A look picked on purpose (hand-drawn) stays */
   function upgrade(v) {
@@ -540,6 +545,57 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       .replace(/\s+/g, ' ').trim();
   }
 
+  /* ---- numbers the diagram already has. A number is read only at the start of a label: "1. Save", "(2) Save", "3: Save",
+     "Step 4", "5a. Save", "1.2 Save", "F01 Save", a circled or keycap digit, or plain "6 Save" */
+  function readNum(t) {
+    var m = /^([\u2460-\u2473\u2776-\u2793\u24ea\u24f5-\u24fe\u24ff])\s*/.exec(t), c, v;
+    if (m) {
+      c = m[1].charCodeAt(0);
+      v = c === 0x24ea || c === 0x24ff ? 0 : c <= 0x2473 ? c - 0x245f : c <= 0x24fe && c >= 0x24f5 ? c - 0x24f4
+        : c <= 0x277f ? c - 0x2775 : c <= 0x2789 ? c - 0x277f : c - 0x2789;
+      return { series: 'o', v: v, s: String(v), sure: true, rest: t.slice(m[0].length) };
+    }
+    m = /^(\d{1,2})\ufe0f?\u20e3\s*/.exec(t);
+    if (m) return { series: 'o', v: +m[1], s: m[1], sure: true, rest: t.slice(m[0].length) };
+    m = /^[(\[#]?\s*((?:[Ss]tep|STEP)\s*)?([A-Z]{0,2})(-?)(\d{1,3})((?:\.\d{1,2})*)([a-z]?)(\s*[.):\]]{1,2}(?![\d.*])\s*|\s*[-\u2013\u2014\u00b7|]\s+|\s+|$)/.exec(t);
+    if (!m) return null;
+    var sure = !!m[1] || /\S/.test(m[7]);
+    if (!sure && /[^abc]/.test(m[6])) return null;   /* "2s" and "5x" are amounts; "3a" is a step */
+    return { series: m[2], v: +m[4], s: m[2] + m[3] + m[4] + m[5] + m[6], sure: sure, rest: t.slice(m[0].length).trim() };
+  }
+  /* labels that run like numbering: one style, from 0 or 1, without big gaps. Two different numbers are enough when they
+     are written as numbering ("1." "Step 1"); plain ones ("1 send") and codes ("F01") take three, and plain ones must
+     run 1, 2, 3 with none missing, so "200", "2 retries", "1s, 2s, 4s" and zones "1a, 1b, 1c" are not numbering. Gives
+     the labels that count */
+  function numbering(labels, codes) {
+    var by = new Map(), best = null;
+    labels.forEach(function (t, i) {
+      var r = t ? readNum(t) : null;
+      if (!r || (!codes && /[A-Z]/.test(r.series))) return;
+      r.i = i;
+      if (!by.has(r.series)) by.set(r.series, []);
+      by.get(r.series).push(r);
+    });
+    by.forEach(function (list, series) {
+      var sure = list.every(function (r) { return r.sure; }), code = /[A-Z]/.test(series);
+      var names = new Set(list.map(function (r) { return r.s; })).size, vals = new Set(list.map(function (r) { return r.v; }));
+      var lo = Math.min.apply(null, Array.from(vals)), span = Math.max.apply(null, Array.from(vals)) - lo + 1;
+      if (names < (sure && !code ? 2 : 3) || lo > 1 || (lo === 0 && !sure && !code)) return;
+      if (span > (sure || code ? 2 * vals.size : vals.size)) return;
+      if (!sure && vals.size < 2 && list.some(function (r) { return /[a-z]$/.test(r.s); })) return;   /* zones 1a, 1b, 1c: places, not steps */
+      if (!best || list.length > best.length) best = list;
+    });
+    return best;
+  }
+  /* 'arrows' when the arrows are numbered, 'boxes' when at least half of the boxes are, else null */
+  function ownNumbers(arrowLabels, boxLabels) {
+    var a = numbering(arrowLabels, true);
+    if (a) return { kind: 'arrows', list: a };
+    var b = numbering(boxLabels, false);
+    return b && b.length >= 3 && b.length * 2 >= boxLabels.length ? { kind: 'boxes', list: b } : null;
+  }
+  FL.ownNumbers = ownNumbers;
+
   function buildGraph(db, src) {
     var V = db.getVertices(), list = V instanceof Map ? Array.from(V.values()) : Object.keys(V).map(function (k) { return V[k]; });
     var subs = (db.getSubGraphs && db.getSubGraphs()) || [];
@@ -561,17 +617,26 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       var a = nodes.get(e.start), b = nodes.get(e.end);
       if (!a || !b) return;
       var ed = { id: e.id || ('L_' + e.start + '_' + e.end + '_' + i), from: e.start, to: e.end, label: cleanLabel(e.text),
-        hidden: e.stroke === 'invisible', num: 0, els: [], labels: [], badge: null, main: null };
+        hidden: e.stroke === 'invisible', num: 0, walk: 0, own: '', ownV: 0, rest: '', els: [], labels: [], badge: null, main: null };
       edges.push(ed); byId.set(ed.id, ed);
       if (!ed.hidden) { a.out.push(ed); b.inn.push(ed); }
     });
-    var G = { nodes: nodes, edges: edges, byId: byId, userDefault: /^\s*classDef\s+default\b/m.test(src) };
+    var G = { nodes: nodes, edges: edges, byId: byId, userDefault: /^\s*classDef\s+default\b/m.test(src), own: null };
     number(G);
+    var vis = edges.filter(function (e) { return !e.hidden; });
+    var own = ownNumbers(vis.map(function (e) { return e.label; }),
+      Array.from(nodes.values()).filter(function (n) { return !n.group; }).map(function (n) { return n.label; }));
+    if (own) {
+      G.own = own.kind;
+      if (own.kind === 'arrows') own.list.forEach(function (r) { var e = vis[r.i]; e.own = r.s; e.ownV = r.v; e.rest = r.rest; });
+    }
     roles(G);
     return G;
   }
 
-  /* walk order: breadth-first from the start boxes, each box's arrows in the order they are written */
+  /* Flow Lens's own numbers. `num` is the one shown: the order the arrows are written in the text (which is how diagrams
+     drawn from code number theirs), or, if chosen in Style, `walk`: level by level (breadth-first) from the start boxes,
+     each box's arrows in the order written. `walk` is always worked out: it says where the flow starts */
   function number(G) {
     var list = Array.from(G.nodes.values()), comp = new Map(), count = 0, k = 0;
     list.forEach(function (n) {
@@ -595,15 +660,17 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       for (;;) {
         while (q.length) {
           G.nodes.get(q.shift()).out.forEach(function (e) {
-            if (!e.num) e.num = ++k;
+            if (!e.walk) e.walk = ++k;
             if (!seen.has(e.to)) { seen.add(e.to); q.push(e.to); }
           });
         }
-        var rest = members.find(function (n) { return !seen.has(n.id) && n.out.some(function (e) { return !e.num; }); });
+        var rest = members.find(function (n) { return !seen.has(n.id) && n.out.some(function (e) { return !e.walk; }); });
         if (!rest) break;
         seen.add(rest.id); q.push(rest.id);
       }
     }
+    k = 0;
+    G.edges.forEach(function (e) { if (!e.hidden) { k++; e.num = S.order === 'walk' ? e.walk : k; } });
   }
 
   function roles(G) {
@@ -741,7 +808,38 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 
   /* ---------------------------------------------------------------- drawing */
   var SEQ = 0, RENDERS = 0, CUR = null, SEL = null, TR = null, HOVER = -1;
+  var OWN_ON = false;   /* this diagram has its own numbers, and Flow Lens's were asked for on top: for this diagram only */
   var FOCUS = null, WALK = null;   /* what part is drawn on its own (a list: a part of a part), and the step being walked */
+
+  /* ---- which numbers are in use. A diagram with numbers of its own keeps them: Flow Lens's stay off the drawing, and
+     the side pane, Find, Copy and the walk use the diagram's. The Numbers button (N) puts Flow Lens's on instead */
+  function numsShown() { return !!(CUR && CUR.G) && (CUR.G.own ? OWN_ON : !!S.nums); }
+  function ownUsed() { return !!(CUR && CUR.G && CUR.G.own) && !OWN_ON; }
+  function tag(e) { return ownUsed() ? e.own : String(e.num); }   /* '' for an arrow the diagram left unnumbered */
+  function lbl(e) { return ownUsed() && e.own ? e.rest : e.label; }   /* its label, without the number when that is said already */
+  function ends(e) { return nodeName(e.from) + ' → ' + nodeName(e.to); }
+  function arrowName(e) { return 'arrow ' + (tag(e) || ends(e)); }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function syncNums() {
+    var G = CUR && CUR.G, on = numsShown(), b = $('#numsBtn');
+    if (CUR) CUR.svg.classList.toggle('fl-nonums', !on);
+    b.disabled = !G;
+    b.setAttribute('aria-pressed', String(on));
+    b.title = !G ? 'Numbers on the arrows (flowcharts only)'
+      : G.own ? (on ? 'Hide Flow Lens\'s numbers and go back to the diagram\'s own (N)'
+        : 'This diagram has its own numbers, so Flow Lens\'s are off. Click to show them too (N)')
+      : on ? 'Hide the numbers on the arrows (N)' : 'Show a number on every arrow (N)';
+    statusEl.textContent = (CUR ? CUR.status : '') + (ownUsed() ? (G.own === 'arrows' ? ' · using its own numbers' : ' · boxes have their own numbers') : '');
+  }
+  function toggleNums() {
+    if (!CUR || !CUR.G) return;
+    if (CUR.G.own) OWN_ON = !OWN_ON; else { S.nums = !S.nums; keep(); }
+    syncNums();
+    walkBar(); syncFocusBar();
+    if (!$('#find').hidden) runFind();
+    renderPanel();
+    light();
+  }
 
   function done() {
     RENDERS++;
@@ -774,6 +872,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       walkBar(); syncFocusBar(); mapSync();
       $('#empty').hidden = false;
       showErr(''); note('');
+      syncNums();
       statusEl.textContent = 'Nothing drawn yet';
       $('#findBtn').disabled = true;
       closeFind(false);
@@ -798,7 +897,11 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
             var d2 = await mermaid.mermaidAPI.getDiagramFromText(drawn);
             if (my !== SEQ) return;
             G = buildGraph(d2.db, drawn);
-            G.edges.forEach(function (e) { var o = whole.byId.get(e.id); if (o) e.num = o.num; });
+            G.own = whole.own;
+            G.edges.forEach(function (e) {
+              var o = whole.byId.get(e.id);
+              if (o) ['num', 'walk', 'own', 'ownV', 'rest'].forEach(function (k) { e[k] = o[k]; });
+            });
             G.nodes.forEach(function (n) { var o = whole.nodes.get(n.id); if (o) n.role = o.role; });
             FL.focusSource = drawn;
           }
@@ -831,14 +934,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       stage.insertBefore(svg, stage.firstChild);
       holder.remove();
       CUR = { svg: svg, G: G, CB: CB, type: (diag.type || '').replace(/-v2$/, ''), style: st, root: root, whole: whole, part: part,
-        fontPx: flow ? labelPx(svg) : 0, mm: null };
+        fontPx: flow ? labelPx(svg) : 0, mm: null, status: '' };
       buildMap();
       $('#findBtn').disabled = !flow;
       if (!flow) closeFind(false);
       $('#empty').hidden = true;
       showErr('');
       note(lost || (flow ? '' : 'Numbers and tracing work on flowchart diagrams. This ' + CUR.type + ' diagram is shown as drawn.'));
-      svg.classList.toggle('fl-nonums', !S.nums);
       svg.classList.toggle('fl-anim', !!S.anim);
       paintRoles();
       if (flow) {
@@ -847,11 +949,12 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         var arrows = G.edges.filter(function (e) { return !e.hidden; }).length;
         if (part) {
           var wb = boxCount(whole), wa = whole.edges.filter(function (e) { return !e.hidden; }).length;
-          statusEl.textContent = CUR.type + ' · showing ' + boxes + ' of ' + plural(wb, 'box', 'boxes') + ' · ' + arrows + ' of ' + plural(wa, 'arrow', 'arrows');
-        } else statusEl.textContent = CUR.type + ' · ' + plural(boxes, 'box', 'boxes') + ' · ' + plural(arrows, 'arrow', 'arrows');
+          CUR.status = CUR.type + ' · showing ' + boxes + ' of ' + plural(wb, 'box', 'boxes') + ' · ' + arrows + ' of ' + plural(wa, 'arrow', 'arrows');
+        } else CUR.status = CUR.type + ' · ' + plural(boxes, 'box', 'boxes') + ' · ' + plural(arrows, 'arrow', 'arrows');
       } else {
-        statusEl.textContent = CUR.type + ' diagram';
+        CUR.status = CUR.type + ' diagram';
       }
+      syncNums();
       if (SEL && G && SEL.kind === 'pick') SEL.ids = SEL.ids.filter(function (id) { return G.byId.has(id); });   /* picked arrows still there */
       if (SEL && G && ((SEL.kind === 'node' && G.nodes.has(SEL.id)) || (SEL.kind === 'edge' && G.byId.has(SEL.id)) || (SEL.kind === 'pick' && SEL.ids.length))) {
         var path = SEL.path;
@@ -1037,7 +1140,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   function oneByOne() { return TR && (TR.dir === 'just' || TR.dir === 'pick'); }
   function rowName(i) {
     var p = TR.paths[i];
-    return oneByOne() ? (p.edges.length ? 'arrow ' + p.edges[0].num : nodeName(p.start)) : 'path ' + pathNo(i);
+    return oneByOne() ? (p.edges.length ? arrowName(p.edges[0]) : nodeName(p.start)) : 'path ' + pathNo(i);
   }
 
   /* ---------------------------------------------------------------- only part of the drawing */
@@ -1158,18 +1261,21 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   }
   function focusOn() {
     if (!SEL || !TR || !CUR || !CUR.G) return;
-    var name = SEL.kind === 'node' ? nodeName(SEL.id) : SEL.kind === 'edge' ? 'arrow ' + TR.first.num : '';
+    /* the part's title is worked out each time it is shown, so it follows the Numbers button and edits */
+    var kind = SEL.kind, id = SEL.id;
+    function who(edge) { var e = CUR.whole.byId.get(edge); return e ? arrowName(e) : 'arrow'; }
+    function name() { return kind === 'node' ? nodeName(id) : kind === 'edge' ? who(id) : ''; }
     var way = { after: 'from ', before: 'into ', both: 'through ', just: '', pick: '' }[TR.dir];
-    var f = { kind: SEL.kind, id: SEL.id, ids: SEL.ids ? SEL.ids.slice() : null, dir: TR.dir, path: null, start: null };
-    function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+    var f = { kind: kind, id: id, ids: SEL.ids ? SEL.ids.slice() : null, dir: TR.dir, path: null, start: null };
     if (SEL.path >= 0) {
       var p = TR.paths[SEL.path];
       f.path = p.edges.map(function (e) { return e.id; });
       f.start = p.start;
-      f.desc = oneByOne() ? cap(rowName(SEL.path)) : 'Path ' + pathNo(SEL.path) + ' ' + way + name;
-    } else if (SEL.kind === 'pick') f.desc = plural(SEL.ids.length, 'picked arrow', 'picked arrows');
-    else if (TR.dir === 'just') f.desc = SEL.kind === 'node' ? 'Around ' + name : cap(name);
-    else f.desc = cap(way) + name;
+      var one = oneByOne(), no = pathNo(SEL.path);
+      f.desc = function () { return !one ? 'Path ' + no + ' ' + way + name() : f.path.length ? cap(who(f.path[0])) : nodeName(f.start); };
+    } else if (kind === 'pick') f.desc = function () { return plural(f.ids.length, 'picked arrow', 'picked arrows'); };
+    else if (TR.dir === 'just') f.desc = function () { return kind === 'node' ? 'Around ' + name() : cap(name()); };
+    else f.desc = function () { return cap(way) + name(); };
     FOCUS = (FOCUS || []).concat([f]);
     SEL.path = -1; WALK = null; HOVER = -1;
     draw(srcEl.value);
@@ -1185,7 +1291,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     var on = !!(CUR && CUR.part && FOCUS);
     $('#focusBar').hidden = !on;
     if (!on) return;
-    $('#focusText').textContent = FOCUS[FOCUS.length - 1].desc + ' · ' + boxCount(CUR.G) + ' of ' + plural(boxCount(CUR.whole), 'box', 'boxes');
+    $('#focusText').textContent = FOCUS[FOCUS.length - 1].desc() + ' · ' + boxCount(CUR.G) + ' of ' + plural(boxCount(CUR.whole), 'box', 'boxes');
     $('#focusBack').hidden = FOCUS.length < 2;
   }
   function syncFocusBtn() {
@@ -1236,8 +1342,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (!WALK) return;
     var p = TR.paths[WALK.i], n = p.edges.length, e = p.edges[WALK.k - 1], loop = WALK.k === n && !p.back && p.loop;
     $('#walkStep').textContent = 'Step ' + WALK.k + ' of ' + n;
-    $('#walkText').textContent = 'Arrow ' + e.num + ': ' + nodeName(e.from) + ' → ' + (loop ? '↻ loops back to ' + nodeName(p.loop) : nodeName(e.to)) +
-      (e.label ? ' (' + e.label + ')' : '');
+    $('#walkText').textContent = (tag(e) ? 'Arrow ' + tag(e) + ': ' : '') + nodeName(e.from) + ' → ' + (loop ? '↻ loops back to ' + nodeName(p.loop) : nodeName(e.to)) +
+      (lbl(e) ? ' (' + lbl(e) + ')' : '');
     $('#walkPrev').disabled = WALK.k <= 1;
     $('#walkNext').disabled = WALK.k >= n;
   }
@@ -1319,10 +1425,10 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     });
   }
   function toggleMap() { S.map = !S.map; keep(); mapSync(); }
-  /* the first box the flow leaves from (arrow 1, or the lowest number shown) */
+  /* the first box the flow leaves from (level by level, whatever order the numbers are in) */
   function firstBox() {
     var best = null, n = null;
-    CUR.G.edges.forEach(function (e) { if (e.num && e.badge && (!best || e.num < best.num)) best = e; });
+    CUR.G.edges.forEach(function (e) { if (e.walk && e.badge && (!best || e.walk < best.walk)) best = e; });
     if (best) n = CUR.G.nodes.get(best.from);
     if (!n || !n.el) { n = null; CUR.G.nodes.forEach(function (x) { if (!n && x.el && !x.group) n = x; }); }
     return n;
@@ -1399,6 +1505,11 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     });
   }
 
+  function ring(e) {
+    if (!e) return;
+    if (e.badge && numsShown()) e.badge.classList.add('fl-sel');
+    else if (e.label) e.labels.forEach(function (l) { l.classList.add('fl-sel'); });
+  }
   function light() {
     if (!CUR || !CUR.G) return;
     var svg = CUR.svg, G = CUR.G, set = currentSet();
@@ -1423,18 +1534,15 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         if (x) x.els.concat(x.labels, x.badge ? [x.badge] : []).forEach(function (el) { el.classList.add('fl-next'); });
       });
       set.nextN.forEach(function (id) { var x = G.nodes.get(id); if (x && x.el) x.el.classList.add('fl-next'); });
-      if (set.cur.badge) set.cur.badge.classList.add('fl-sel');
+      ring(set.cur);
       var to = G.nodes.get(set.cur.to);
       if (to && to.el) to.el.classList.add('fl-sel');
     } else if (SEL.kind === 'node') {
       var n = G.nodes.get(SEL.id);
       if (n && n.el) n.el.classList.add('fl-sel');
     } else if (SEL.kind === 'pick') {   /* every picked arrow that is lit has its number ringed */
-      SEL.ids.forEach(function (id) { var x = G.byId.get(id); if (x && x.badge && set.edges.has(id)) x.badge.classList.add('fl-sel'); });
-    } else {
-      var e = G.byId.get(SEL.id);
-      if (e && e.badge) e.badge.classList.add('fl-sel');
-    }
+      SEL.ids.forEach(function (id) { if (set.edges.has(id)) ring(G.byId.get(id)); });
+    } else ring(G.byId.get(SEL.id));
   }
 
   function select(sel) {
@@ -1477,14 +1585,15 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (p.back && p.loop) seq.appendChild(h('span', { 'class': 'lp', text: '↻ round a loop from ' }));
     seq.appendChild(h('span', { 'class': 'st', text: nodeName(p.start) }));
     p.edges.forEach(function (e, j) {
-      seq.appendChild(h('span', { 'class': 'an', text: String(e.num), title: 'Arrow ' + e.num + (e.label ? ': ' + e.label : '') }));
+      var no = tag(e);
+      seq.appendChild(h('span', { 'class': no ? 'an' : 'ar', text: no || '→', title: cap(arrowName(e)) + (lbl(e) ? ': ' + lbl(e) : '') }));
       if (!p.back && p.loop && j === p.edges.length - 1) seq.appendChild(h('span', { 'class': 'lp', text: '↻ loops back to ' + nodeName(p.loop) }));
       else seq.appendChild(h('span', { 'class': 'st', text: nodeName(e.to) }));
       seq.appendChild(document.createTextNode(' '));
     });
     if (!p.edges.length) seq.appendChild(h('span', { 'class': 'lp', text: p.back ? ' (a start box: nothing leads into it)' : ' (an end box: nothing comes after it)' }));
     var k = i < TR.nBack ? i + 1 : i - TR.nBack + 1, one = oneByOne();
-    var pn = one ? (p.edges.length ? 'Arrow ' + p.edges[0].num : 'No arrow') : 'Path ' + k + ' · ' + plural(p.edges.length, 'step', 'steps');
+    var pn = one ? (p.edges.length ? 'Arrow' + (tag(p.edges[0]) ? ' ' + tag(p.edges[0]) : '') : 'No arrow') : 'Path ' + k + ' · ' + plural(p.edges.length, 'step', 'steps');
     var b = h('button', { 'class': 'fl-path' + (p.back ? ' up' : ''), type: 'button', 'data-i': String(i), 'aria-pressed': String(SEL.path === i) },
       [h('span', { 'class': 'pn', text: pn }), seq]);
     b.addEventListener('click', function () { choosePath(SEL.path === i ? -1 : i); });
@@ -1494,7 +1603,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     b.addEventListener('blur', function () { HOVER = -1; light(); });
     var w;
     if (TR.dir === 'pick') {   /* a picked arrow has nothing to walk; this button drops it instead */
-      w = h('button', { 'class': 'fl-drop', type: 'button', 'aria-label': 'Drop arrow ' + p.edges[0].num + ' from the picked ones', title: 'Drop this arrow (or Ctrl+click it in the drawing)' }, [dropIcon()]);
+      w = h('button', { 'class': 'fl-drop', type: 'button', 'aria-label': 'Drop ' + arrowName(p.edges[0]) + ' from the picked ones', title: 'Drop this arrow (or Ctrl+click it in the drawing)' }, [dropIcon()]);
       w.addEventListener('click', function () { togglePick(p.edges[0].id); });
     } else {
       w = h('button', { 'class': 'fl-walk', type: 'button', 'aria-label': 'Walk ' + rowName(i) + ' one step at a time', title: 'Walk this path one step at a time (→ and ←, Esc stops)' }, [walkIcon()]);
@@ -1516,6 +1625,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     r.setAttribute('aria-label', r.title);
   }
   /* folded (panelOff) means it stays shut, even when you trace something, until you open it again */
+  function arrowTitle(e) { return (tag(e) ? 'Arrow ' + tag(e) + ' · ' : '') + ends(e); }
+  /* by number when every arrow has one; arrows a diagram left unnumbered stay where they are written */
+  function listed(G) {
+    var vis = G.edges.filter(function (x) { return !x.hidden; });
+    if (!ownUsed()) return vis.sort(function (a, b) { return a.num - b.num; });
+    return vis.every(function (x) { return x.own; }) ? vis.sort(function (a, b) { return a.ownV - b.ownV || a.own.localeCompare(b.own, undefined, { numeric: true }); }) : vis;
+  }
   function showPanel() { S.panelOff = false; if (!SEL) S.pinned = true; keep(); renderPanel(); }
   function hidePanel() { S.panelOff = true; S.pinned = false; keep(); renderPanel(); }
   function renderPanel() {
@@ -1537,9 +1653,10 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       if (SEL) {
         var way = { after: 'From', before: 'Into', both: 'Through', just: 'Just this' }[TR.dir];
         if (SEL.kind === 'pick') {
-          var nums = TR.paths.map(function (p) { return p.edges[0].num; }), e1 = TR.paths[0].edges[0];
+          var nums = TR.paths.map(function (p) { return tag(p.edges[0]); });
           $('#selKind').textContent = 'Picked arrows';
-          $('#selTitle').textContent = nums.length === 1 ? 'Arrow ' + nums[0] + ' · ' + nodeName(e1.from) + ' → ' + nodeName(e1.to) : 'Arrows ' + nums.join(', ');
+          $('#selTitle').textContent = nums.length === 1 ? arrowTitle(TR.paths[0].edges[0])
+            : nums.every(Boolean) ? 'Arrows ' + nums.join(', ') : plural(nums.length, 'arrow', 'arrows');
           sub.hidden = false;
           sub.textContent = 'Ctrl+click more arrows to add them, or a picked one to drop it.';
         } else if (SEL.kind === 'node') {
@@ -1551,9 +1668,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         } else {
           var e = TR.first;
           $('#selKind').textContent = way + ' arrow';
-          $('#selTitle').textContent = 'Arrow ' + e.num + ' · ' + nodeName(e.from) + ' → ' + nodeName(e.to);
-          sub.hidden = !e.label;
-          sub.textContent = e.label ? '“' + e.label + '”' : '';
+          $('#selTitle').textContent = arrowTitle(e);
+          sub.hidden = !lbl(e);
+          sub.textContent = lbl(e) ? '“' + lbl(e) + '”' : '';
         }
         var bits = [plural(TR.nodes.size, 'box', 'boxes'), plural(TR.edges.size, 'arrow', 'arrows')];
         if (TR.dir === 'just' && SEL.kind === 'node') {
@@ -1581,7 +1698,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         $('#selKind').textContent = 'This diagram';
         $('#selTitle').textContent = 'Steps';
         sub.hidden = true;
-        var vis = G.edges.filter(function (x) { return !x.hidden; }).sort(function (a, b) { return a.num - b.num; });
+        var vis = listed(G), own = ownUsed();
+        $('#arrowHead').textContent = own ? (G.own === 'arrows' ? 'Arrows, with the diagram\'s own numbers' : 'Arrows')
+          : S.order === 'walk' ? 'Arrows, level by level' : 'Arrows, in the order written';
+        $('#ownNote').hidden = !G.own;
+        $('#ownNote').textContent = !G.own ? '' : !own ? 'These are Flow Lens\'s numbers. Press N, or the Numbers button, to go back to the diagram\'s own.'
+          : (G.own === 'arrows' ? 'This diagram has its own numbers, so Flow Lens uses those. '
+            : 'The boxes of this diagram have their own numbers, so Flow Lens adds none to the arrows. ') + 'Press N, or the Numbers button, to show Flow Lens\'s.';
         var counts = { start: 0, decision: 0, end: 0 }, boxes = 0;
         G.nodes.forEach(function (x) { if (!x.group) boxes++; if (x.role) counts[x.role]++; });
         $('#selStats').textContent = [plural(boxes, 'box', 'boxes'), plural(vis.length, 'arrow', 'arrows'), plural(counts.start, 'start', 'starts'),
@@ -1592,9 +1715,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
           al.appendChild(h('li', {}, [h('button', { type: 'button', title: 'Click to trace it, Ctrl+click to pick it', onclick: function (ev) {
             if (ev.ctrlKey || ev.metaKey || ev.shiftKey) togglePick(x.id); else select({ kind: 'edge', id: x.id });
           } }, [
-            h('span', { 'class': 'num', text: String(x.num) }),
-            h('span', { text: nodeName(x.from) + ' → ' + nodeName(x.to) }),
-            x.label ? h('em', { text: x.label }) : null])]));
+            h('span', { 'class': tag(x) ? 'num' : 'num none', text: tag(x) || '→' }),
+            h('span', { text: ends(x) }),
+            lbl(x) ? h('em', { text: lbl(x) }) : null])]));
         });
       }
     }
@@ -1605,7 +1728,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   function pathText(p) {
     var t = (p.back && p.loop ? '↻ round a loop from ' : '') + nodeName(p.start);
     p.edges.forEach(function (e, j) {
-      t += ' → [' + e.num + (e.label ? ': ' + e.label : '') + '] → ';
+      var said = [tag(e), lbl(e)].filter(Boolean).join(': ');
+      t += said ? ' → [' + said + '] → ' : ' → ';
       t += !p.back && p.loop && j === p.edges.length - 1 ? '↻ loops back to ' + nodeName(p.loop) : nodeName(e.to);
     });
     if (!p.edges.length) t += p.back ? ' (a start box: nothing leads into it)' : ' (an end box: nothing comes after it)';
@@ -1615,7 +1739,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (!TR || !SEL) return;
     var G = CUR.G, what = '', lines = [];
     if (SEL.kind === 'node') what = (G.nodes.get(SEL.id).group ? 'group' : 'box') + ' "' + nodeName(SEL.id) + '"';
-    else if (SEL.kind === 'edge') what = 'arrow ' + TR.first.num + ' (' + nodeName(TR.first.from) + ' → ' + nodeName(TR.first.to) + ')';
+    else if (SEL.kind === 'edge') what = arrowName(TR.first) + (tag(TR.first) ? ' (' + ends(TR.first) + ')' : '');
     if (TR.dir === 'pick') lines.push(plural(TR.paths.length, 'picked arrow', 'picked arrows'));
     else if (TR.dir === 'just') lines.push(SEL.kind === 'node' ? 'Arrows in and out of ' + what : 'Just ' + what);
     else lines.push({ after: 'Where it can go from ', before: 'What leads into ', both: 'Both ways through ' }[TR.dir] + what + ' · ' + plural(TR.paths.length, 'path', 'paths'));
@@ -1678,7 +1802,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     var q = $('#findInput').value.trim().toLowerCase(), G = CUR && CUR.G, out = [], seen = new Set();
     function add(r) { if (!seen.has(r.kind + r.id)) { seen.add(r.kind + r.id); out.push(r); } }
     if (G && q) {
-      if (/^\d+$/.test(q)) G.edges.forEach(function (e) { if (!e.hidden && e.num === +q) add({ kind: 'edge', id: e.id, rank: 0, e: e }); });
+      G.edges.forEach(function (e) {   /* by the number in use: 1 also finds an arrow the diagram calls F01 */
+        if (!e.hidden && (tag(e).toLowerCase() === q || (ownUsed() && e.own && /^\d+$/.test(q) && e.ownV === +q))) add({ kind: 'edge', id: e.id, rank: 0, e: e });
+      });
       G.nodes.forEach(function (n) {
         if (n.group && !n.out.length && !n.inn.length) return;   /* a group with no arrows cannot be traced */
         var l = n.label.toLowerCase(), i = n.id.toLowerCase();
@@ -1694,8 +1820,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     ul.textContent = '';
     FIND.list.forEach(function (r, i) {
       var li = h('li', { 'class': 'fo', role: 'option', id: 'fo' + i, 'aria-selected': String(i === 0) }, [
-        h('span', { 'class': 'fk', text: r.kind === 'edge' ? 'Arrow ' + r.e.num : r.n.group ? 'Group' : 'Box' }),
-        h('span', { 'class': 'fn', text: r.kind === 'edge' ? nodeName(r.e.from) + ' → ' + nodeName(r.e.to) + (r.e.label ? ' (' + r.e.label + ')' : '') : r.n.label }),
+        h('span', { 'class': 'fk', text: r.kind === 'edge' ? ('Arrow ' + tag(r.e)).trim() : r.n.group ? 'Group' : 'Box' }),
+        h('span', { 'class': 'fn', text: r.kind === 'edge' ? ends(r.e) + (lbl(r.e) ? ' (' + lbl(r.e) + ')' : '') : r.n.label }),
         r.kind === 'node' && r.n.label !== r.n.id ? h('span', { 'class': 'fi', text: r.n.id }) : null]);
       li.addEventListener('click', function () { pickFind(i); });
       li.addEventListener('mousemove', function () { if (FIND.at !== i) { FIND.at = i; markFind(); } });
@@ -1715,7 +1841,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (!r) return;
     closeFind(true);
     select({ kind: r.kind, id: r.id });
-    zoomTo(r.kind === 'node' ? r.n.el : (r.e.badge || r.e.main));
+    zoomTo(r.kind === 'node' ? r.n.el : numsShown() && r.e.badge ? r.e.badge : (r.e.label && r.e.labels[0]) || r.e.main);
   }
   /* bring a box or an arrow to the middle; zoom in to at least actual size, but keep all of it on screen */
   function zoomTo(el) {
@@ -1933,7 +2059,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   var SKIP_DIRS = /^(\..*|node_modules|bower_components|__pycache__)$/;   /* folders a docs search never needs */
   var MAX_FILES = 5000, MAX_BYTES = 2e6;
   var KINDS = /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|journey|gantt|pie|mindmap|timeline|gitGraph|quadrantChart|requirementDiagram|C4\w+|block|sankey|xychart|kanban|architecture|packet|radar)\b/;
-  function setSrc(text, keepView) { srcEl.value = text; clearTimeout(timer); if (!keepView) FOCUS = null; return draw(text, keepView); }
+  function setSrc(text, keepView) { srcEl.value = text; clearTimeout(timer); if (!keepView) { FOCUS = null; OWN_ON = false; } return draw(text, keepView); }
 
   /* every ```mermaid block in a Markdown text, each with the heading above it (headings inside other code are not headings) */
   function mdDiagrams(text) {
@@ -2353,6 +2479,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (LIB && LIB.items[LIB.cur]) LIB.items[LIB.cur].src = srcEl.value;   /* an edit stays with its diagram while the list is open */
     timer = setTimeout(function () { draw(srcEl.value); }, 600);
   });
+  srcEl.addEventListener('paste', function () {   /* pasted over the whole text: another diagram */
+    if (srcEl.selectionStart === 0 && srcEl.selectionEnd === srcEl.value.length) OWN_ON = false;
+  });
   srcEl.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); clearTimeout(timer); draw(srcEl.value); }
     else if (e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey) { e.preventDefault(); srcEl.setRangeText('  ', srcEl.selectionStart, srcEl.selectionEnd, 'end'); }
@@ -2371,6 +2500,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   bindSel('#layoutSel', 'layout', syncCurve);
   bindSel('#curveSel', 'curve');
   bindSel('#lookSel', 'look');
+  bindSel('#orderSel', 'order');
   /* the arrow style is Dagre's: under ELK it would do nothing, so it is off and says why */
   function syncCurve() {
     var elk = S.layout === 'elk';
@@ -2390,7 +2520,6 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     el.checked = !!S[key];
     el.addEventListener('change', function () { S[key] = el.checked; keep(); then(); });
   }
-  bindChk('#numsChk', 'nums', function () { if (CUR) CUR.svg.classList.toggle('fl-nonums', !S.nums); });
   bindChk('#rolesChk', 'roles', function () { paintRoles(); renderPanel(); });
   bindChk('#animChk', 'anim', function () { if (CUR) CUR.svg.classList.toggle('fl-anim', !!S.anim); });
   bindChk('#readableChk', 'readable', function () { if (CUR) startView(); });
@@ -2434,6 +2563,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   $('#walkNext').addEventListener('click', function () { walkStep(1); });
   $('#walkStop').addEventListener('click', walkStop);
   $('#mapBtn').addEventListener('click', toggleMap);
+  $('#numsBtn').addEventListener('click', toggleNums);
   ['before', 'after', 'both', 'just'].forEach(function (d) {
     $('#dir' + d.charAt(0).toUpperCase() + d.slice(1)).addEventListener('click', function () {
       S.dir = d;
@@ -2487,6 +2617,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       if (WALK) { e.preventDefault(); walkStep(e.key === 'ArrowRight' ? 1 : -1); }
       else if (e.key === 'ArrowRight' && SEL && SEL.kind !== 'pick' && TR && TR.paths.length) { e.preventDefault(); walkStart(SEL.path >= 0 ? SEL.path : 0); }
     } else if (e.key === 'm' || e.key === 'M') toggleMap();
+    else if (e.key === 'n' || e.key === 'N') toggleNums();
     else if (e.key === 'f' || e.key === 'F') fit();
     else if (e.key === '+' || e.key === '=') zoomCenter(1.25);
     else if (e.key === '-' || e.key === '_') zoomCenter(1 / 1.25);

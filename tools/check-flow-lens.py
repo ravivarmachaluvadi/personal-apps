@@ -35,7 +35,7 @@ EXAMPLE = """flowchart TD
   Check -->|no| Retry[Retry<br>again]
   Save --> Done((Done))
   Retry --> Check"""
-# arrow id -> (from, to, walk-order number)
+# arrow id -> (from, to, number: here the order written and level by level agree)
 EXAMPLE_NUMS = {'L_Start_Check_0': ('Start', 'Check', 1), 'L_Check_Save_0': ('Check', 'Save', 2),
                 'L_Check_Retry_0': ('Check', 'Retry', 3), 'L_Save_Done_0': ('Save', 'Done', 4),
                 'L_Retry_Check_0': ('Retry', 'Check', 5)}
@@ -76,6 +76,33 @@ FOCUS_SRC = """flowchart TD
   end
   classDef hot fill:#ffdddd
   class D hot"""
+# the numbers of its arrows: as written in the text, and level by level from the two start boxes A and X
+TEXT_NUMS = {'L_A_B_0': 1, 'L_B_C_0': 2, 'L_B_D_0': 3, 'L_C_E_0': 4, 'L_D_E_0': 5, 'L_X_Y_0': 6, 'L_Y_E_0': 7}
+WALK_NUMS = {'L_A_B_0': 1, 'L_X_Y_0': 2, 'L_B_C_0': 3, 'L_B_D_0': 4, 'L_Y_E_0': 5, 'L_C_E_0': 6, 'L_D_E_0': 7}
+
+# a diagram that numbers every arrow itself, the way one drawn from code does; 5 is used twice
+OWN_ALL = """flowchart TD
+  A[Phone] -- "1 send" --> S1[Server one]
+  S1 -- "2 write copies" --> M[(Mailbox)]
+  S1 -- "3 one tick" --> A
+  S1 -- "4 hand off" --> S2[Server two]
+  S2 -- "5 push" --> B1[Phone two]
+  S2 -- "5 push" --> B2[Laptop]
+  B1 -- "6 ack" --> S2
+  S2 -- "7 delete copy" --> M
+  S2 -- "8 two ticks" --> A"""
+# one that numbers only its main path
+OWN_SOME = """flowchart TD
+  A[App] -->|"1. password"| B[Login]
+  B -->|"2. token"| A
+  A -->|"3. request"| C[Gateway]
+  C --> D[Check]
+  D -->|ok| E[Limit]
+  E -->|"4. forward"| F[Orders]"""
+OWN_BOXES = """flowchart TD
+  A["1. Shop<br>search"] --> B["2. Book"]
+  B -->|paid| C["3. Price"]
+  C --> D["4. Ticket"]"""
 
 # every box shape, every kind of arrow, labels with quotes, <br> and markdown, nested groups, classes, styles and a
 # linkStyle, under front matter: one chain, so tracing from A covers all of it
@@ -346,7 +373,7 @@ def numbering(s):
     bs = badges(p)
     check(len(bs) == 5, 'one badge per arrow (%d)' % len(bs))
     got = {b['edge']: (b['from'], b['to'], b['num']) for b in bs}
-    check(got == EXAMPLE_NUMS, 'walk order: Start-Check 1, yes 2, no 3, Save-Done 4, Retry-Check 5 (%s)' % got)
+    check(got == EXAMPLE_NUMS, 'as written: Start-Check 1, yes 2, no 3, Save-Done 4, Retry-Check 5 (%s)' % got)
     check(all(b['shown'] for b in bs), 'the badges are visible')
     vb = p.evaluate("()=>{const r=document.querySelector('#stage svg').getBoundingClientRect();return [r.width,r.height]}")
     check(vb[0] > 300 and vb[1] > 300, 'the drawing fills the stage (%s)' % vb)
@@ -359,6 +386,228 @@ def numbering(s):
     check(p.locator('#legend').is_visible(), 'the colour legend is shown')
     st = p.locator('#status').inner_text()
     check('5 boxes' in st and '5 arrows' in st, 'status counts boxes and arrows (%r)' % st)
+    s.clean()
+
+
+# ------------------------------------------------------------------ numbers a diagram already has
+def arrow_nums(p):
+    """The number of each arrow in the side pane's list ('' where it shows none)."""
+    if not p.locator('#overBox').is_visible():
+        p.locator('#panelBtn').click()
+    return [re.sub(r'[^0-9A-Za-z.]', '', x) for x in p.locator('#arrowList .num').all_inner_texts()]
+
+
+def shown(p):
+    return [b['shown'] for b in badges(p)]
+
+
+def nums_on(p):
+    return p.locator('#numsBtn').get_attribute('aria-pressed') == 'true'
+
+
+def in_view(p, xy):
+    st = p.locator('#stage').bounding_box()
+    return st['x'] <= xy[0] <= st['x'] + st['width'] and st['y'] <= xy[1] <= st['y'] + st['height']
+
+
+def own_numbers(s):
+    s.ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=s.base.rstrip('/'))
+    p = s.page
+    s.open()
+    draw(p, EXAMPLE)
+    check(p.locator('#numsBtn').is_visible() and nums_on(p), 'the Numbers button is on the zoom bar, and on')
+    p.locator('#numsBtn').click()
+    check(not any(shown(p)) and not nums_on(p), 'it hides the numbers')
+    check(arrow_nums(p) == ['1', '2', '3', '4', '5'], 'the side pane still lists the arrows by number (%s)' % arrow_nums(p))
+    # numbers off: an arrow can still be found, brought into view and ringed
+    press(p, 'f')
+    press(p, '/')
+    p.locator('#findInput').fill('3')
+    p.keyboard.press('Enter')
+    check(p.locator('#selTitle').inner_text().startswith('Arrow 3'), 'with numbers off, Find still takes a number (%r)' % p.locator('#selTitle').inner_text())
+    check(in_view(p, edge_point(p, 'L_Check_Retry_0', 0.5)), 'and brings that arrow into view')
+    ring = p.evaluate("()=>[...document.querySelectorAll('#stage svg .fl-sel')].filter(e=>e.getBoundingClientRect().width>1).map(e=>e.dataset.flEdge)")
+    check(ring == ['L_Check_Retry_0'], "its label is ringed, as its number is hidden (%s)" % ring)
+    p.keyboard.press('Escape')
+    s.open()
+    draw(p, EXAMPLE)
+    check(not any(shown(p)) and not nums_on(p), 'off is remembered after a reload')
+    press(p, 'n')
+    check(all(shown(p)) and nums_on(p), 'N turns them on again')
+
+    # every arrow numbered by the diagram
+    draw(p, OWN_ALL)
+    check(len(badges(p)) == 9 and not any(shown(p)) and not nums_on(p), "a diagram with its own numbers gets none of Flow Lens's (%s)" % shown(p))
+    check(arrow_nums(p) == ['1', '2', '3', '4', '5', '5', '6', '7', '8'], "the side pane lists the diagram's own numbers (%s)" % arrow_nums(p))
+    row = p.locator('#arrowList li').nth(6).inner_text()
+    check('Phone two' in row and 'ack' in row and '6 ack' not in row, 'a row does not say the number twice (%r)' % row)
+    check('own numbers' in p.locator('#status').inner_text(), 'the status line says so (%r)' % p.locator('#status').inner_text())
+    check(p.locator('#ownNote').is_visible() and 'own' in p.locator('#ownNote').inner_text(), 'and so does the side pane')
+    check('own' in (p.locator('#numsBtn').get_attribute('title') or ''), 'and the button (%r)' % p.locator('#numsBtn').get_attribute('title'))
+    node_click(p, 'B1')
+    p.locator('#dirJust').click()
+    text = clip_after(p, p.locator('#copyPaths'))
+    check('Phone two → [6: ack] → Server two' in text, 'a copied arrow has its own number, once (%r)' % text)
+    p.locator('#dirAfter').click()
+    p.locator('#pathList .fl-walk').first.click()
+    settled(p)
+    check(p.locator('#walkText').inner_text() == 'Arrow 6: Phone two → Server two (ack)', 'walking names it by its own number (%r)' % p.locator('#walkText').inner_text())
+    ring = p.evaluate("()=>[...document.querySelectorAll('#stage svg g.edgeLabel.fl-sel')].map(e=>e.dataset.flEdge)")
+    check(ring == ['L_B1_S2_0'], 'and rings its label (%s)' % ring)
+    p.keyboard.press('Escape'); p.keyboard.press('Escape')
+    press(p, '/')
+    p.locator('#findInput').fill('5')
+    res = [r for r in p.locator('#findList [role=option]').all_inner_texts() if 'Arrow' in r]
+    check(len(res) == 2 and all('Arrow 5' in r and 'push' in r for r in res), 'Find 5 gives both arrows the diagram calls 5 (%s)' % res)
+    p.keyboard.press('Escape')
+
+    # the button puts Flow Lens's numbers on top, for this diagram only
+    p.locator('#numsBtn').click()
+    check(all(shown(p)) and nums_on(p), "the button shows Flow Lens's numbers as well")
+    check(arrow_nums(p) == [str(i) for i in range(1, 10)], 'and the side pane follows (%s)' % arrow_nums(p))
+    check('own numbers' not in p.locator('#status').inner_text(), 'the status line no longer says it uses the own ones')
+    draw(p, OWN_ALL.replace('Laptop', 'Tablet'))
+    check(all(shown(p)), 'an edit keeps that')
+    node_click(p, 'B1')
+    p.locator('#dirJust').click()   # After goes round the loop and covers everything, so there would be no part to show
+    click_and_redraw(p, '#focusBtn')
+    check(all(shown(p)), 'so does showing only a part')
+    press(p, 'n')
+    check(not any(shown(p)), 'N goes back to the own numbers')
+    p.locator('#focusAll').click()
+    p.wait_for_timeout(200)
+    press(p, 'n')
+    check(all(shown(p)), '(on again)')
+    n = renders(p)
+    p.locator('#fileInput').set_input_files(files=[{'name': 'two.mmd', 'mimeType': 'text/plain', 'buffer': OWN_SOME.encode()}])
+    redrawn(p, n)
+    check(len(badges(p)) == 6 and not any(shown(p)), 'opening another numbered diagram starts with its own numbers again')
+    press(p, 'n')
+    p.locator('#src').click()
+    p.evaluate("t=>navigator.clipboard.writeText(t)", OWN_ALL)
+    n = renders(p)
+    p.keyboard.press('Control+a'); p.keyboard.press('Control+v')
+    redrawn(p, n)
+    check(len(badges(p)) == 9 and not any(shown(p)), 'and so does pasting one over the whole text (%s)' % shown(p))
+    draw(p, EXAMPLE)
+    check(all(shown(p)) and nums_on(p), 'a diagram without numbers still gets them')
+
+    # only the main path numbered: the other arrows get no number and are named by their boxes
+    draw(p, OWN_SOME)
+    check(not any(shown(p)), 'a partly numbered diagram gets no second set either')
+    check(arrow_nums(p) == ['1', '2', '3', '', '', '4'], 'the arrows it left unnumbered stay so (%s)' % arrow_nums(p))
+    node_click(p, 'A')
+    p.locator('#dirAfter').click()
+    text = clip_after(p, p.locator('#pathList .fl-copy').nth(1))
+    check(text == 'App → [3: request] → Gateway → Check → [ok] → Limit → [4: forward] → Orders', 'a path reads cleanly with and without numbers (%r)' % text)
+    p.keyboard.press('Escape')
+    x, y = edge_point(p, 'L_C_D_0', 0.5)
+    p.mouse.click(x, y)
+    check(p.locator('#selTitle').inner_text() == 'Gateway → Check', 'an unnumbered arrow is named by its boxes (%r)' % p.locator('#selTitle').inner_text())
+    click_and_redraw(p, '#focusBtn')
+    check(not any(shown(p)) and 'Gateway → Check' in p.locator('#focusText').inner_text(), 'a part of it keeps to the own numbers (%r)' % p.locator('#focusText').inner_text())
+    press(p, 'n')
+    check('arrow 4' in p.locator('#focusText').inner_text(), "and its title follows the button (%r)" % p.locator('#focusText').inner_text())
+    press(p, 'n')
+    with p.expect_download() as d:
+        p.locator('#svgBtn').click()
+    svg = open(d.value.path(), encoding='utf-8').read()
+    check('fl-nonums' in svg.split('>')[0] or 'fl-nonums' in svg[:3000], 'the SVG download hides them too')
+    click_and_redraw(p, '#focusAll')
+
+    # numbered boxes: the arrows between them need no second set
+    draw(p, OWN_BOXES)
+    check(len(badges(p)) == 3 and not any(shown(p)), 'numbered boxes: no numbers on the arrows')
+    node_click(p, 'A')
+    text = clip_after(p, p.locator('#pathList .fl-copy').first)
+    check(text == '1. Shop search → 2. Book → [paid] → 3. Price → 4. Ticket', 'a path reads by the boxes (%r)' % text)
+    p.keyboard.press('Escape')
+    draw(p, 'sequenceDiagram\n  A->>B: hi')
+    check(p.locator('#numsBtn').is_disabled(), 'other diagram types have no numbers to show')
+    s.clean()
+
+
+def chain(labels):
+    return 'flowchart TD\n' + '\n'.join('  b%d -->|"%s"| b%d' % (i, t, i + 1) for i, t in enumerate(labels))
+
+
+def boxes(labels):
+    return 'flowchart TD\n' + '\n'.join('  b%d["%s"] --> b%d["%s"]' % (i, labels[i], i + 1, labels[i + 1]) for i in range(len(labels) - 1))
+
+
+# what counts as the diagram's own numbers, and what only looks like it
+OWN_YES = [('1. 2. 3.', chain(['1. a', '2. b', '3. c']), ['1', '2', '3']),
+           ('1) 2)', chain(['1) a', '2) b']), ['1', '2']),
+           ('(1) (2)', chain(['(1) a', '(2) b']), ['1', '2']),
+           ('1: 2:', chain(['1: a', '2: b']), ['1', '2']),
+           ('1.x 2.x', chain(['1.save', '2.load']), ['1', '2']),
+           ('1 - 2 -', chain(['1 - a', '2 - b']), ['1', '2']),
+           ('Step 1', chain(['Step 1: a', 'step 2: b']), ['1', '2']),
+           ('from 0', chain(['0. a', '1. b', '2. c']), ['0', '1', '2']),
+           ('circled', chain(['\u2460 a', '\u2461 b']), ['1', '2']),
+           ('keycaps', chain(['1\ufe0f\u20e3 a', '2\ufe0f\u20e3 b']), ['1', '2']),
+           ('F01 codes', chain(['F01 a', 'F02 b', 'F03: c']), ['F01', 'F02', 'F03']),
+           ('3a 3b', chain(['1. a', '2. b', '3a. c', '3b. d']), ['1', '2', '3a', '3b']),
+           ('1.1 1.2', chain(['1.1 a', '1.2 b', '2.1 c']), ['1.1', '1.2', '2.1']),
+           ('bare', chain(['1 a', '2 b', '3 c']), ['1', '2', '3']),
+           ('numbers alone', chain(['1', '2', '3']), ['1', '2', '3']),
+           ('one skipped', chain(['1. a', '2. b', '4. c']), ['1', '2', '4']),
+           ('written out of order', chain(['2. b', '1. a', '3. c']), ['1', '2', '3']),
+           ('boxes 1. 2. 3.', boxes(['1. a', '2. b', '3. c']), ['', '']),
+           ('most boxes, bare', boxes(['1 a', '2 b', '3 c', 'end']), ['', '', ''])]
+OWN_NO = [('HTTP codes', chain(['200', '304', '404'])), ('HTTP codes with text', chain(['200: OK', '201: Created'])),
+          ('0 and 1', chain(['0', '1', '2 plus'])), ('counts', chain(['2 retries', '3 retries', '4 retries'])),
+          ('waits', chain(['1s', '2s', '4s'])), ('ratios', chain(['1:1', '1:2'])), ('how many', chain(['0..1', '1..*'])),
+          ('percent', chain(['1%', '2%', '3%'])), ('one number only', chain(['1. a', 'b'])), ('yes and no', chain(['yes', 'no'])),
+          ('zones 1a 1b 1c', boxes(['1a', '1b', '1c'])), ('boxes P0 to P3', boxes(['P0', 'P1', 'P2', 'P3'])), ('boxes n1 to n4', boxes(['n1', 'n2', 'n3', 'n4'])),
+          ('boxes v1 to v3', boxes(['v1 a', 'v2 b', 'v3 c'])), ('a few numbered boxes', boxes(['1. a', '2. b', '3. c', 'd', 'e', 'f', 'g']))]
+
+
+def own_or_not(s):
+    p = s.page
+    s.open()
+    for name, src, want in OWN_YES:
+        draw(p, src)
+        got = arrow_nums(p)
+        check(not any(shown(p)) and got == want, 'own numbers: %s (%s, badges %s)' % (name, got, any(shown(p))))
+    for name, src in OWN_NO:
+        draw(p, src)
+        got = arrow_nums(p)
+        check(all(shown(p)) and got == [str(i + 1) for i in range(len(got))], 'not numbering: %s (%s)' % (name, got))
+    s.clean()
+
+
+# ------------------------------------------------------------------ the order of Flow Lens's own numbers
+def number_order(s):
+    p = s.page
+    s.open()
+    draw(p, FOCUS_SRC)
+    check(badge_nums(p) == TEXT_NUMS, 'the arrows are numbered as written in the text (%s)' % badge_nums(p))
+    arrow_nums(p)
+    check('written' in p.locator('#arrowHead').inner_text(), 'and the list says so (%r)' % p.locator('#arrowHead').inner_text())
+    style_menu(p)
+    n = renders(p)
+    p.locator('#orderSel').select_option('walk')
+    redrawn(p, n)
+    check(badge_nums(p) == WALK_NUMS, 'Style can number them level by level instead (%s)' % badge_nums(p))
+    p.keyboard.press('Escape')
+    check('level' in p.locator('#arrowHead').inner_text().lower() and arrow_nums(p) == [str(i) for i in range(1, 8)], 'the list follows (%r)' % p.locator('#arrowHead').inner_text())
+    s.open()
+    draw(p, FOCUS_SRC)
+    check(badge_nums(p) == WALK_NUMS, 'and it is remembered')
+    node_click(p, 'C')
+    click_and_redraw(p, '#focusBtn')
+    check(badge_nums(p) == {'L_C_E_0': 6}, 'a part keeps the numbers of the whole (%s)' % badge_nums(p))
+    click_and_redraw(p, '#focusAll')
+    style_menu(p)
+    n = renders(p)
+    p.locator('#orderSel').select_option('text')
+    redrawn(p, n)
+    p.keyboard.press('Escape')
+    # a big drawing opens where the flow starts, not at the arrow written first
+    draw(p, 'flowchart TD\n  n10_0 --> n11_0\n' + lattice().split('\n', 1)[1])
+    check({b['edge']: b['num'] for b in badges(p)}['L_n10_0_n11_0_0'] == 1, 'arrow 1 is the first one written, halfway down')
+    check(on_stage(p, 'n0_0'), 'but a big drawing still opens at the box the flow starts from')
     s.clean()
 
 
@@ -455,7 +704,7 @@ def hard(s):
     check(sorted(b['num'] for b in bs) == list(range(1, 13)), 'numbers run 1 to 12 with no gaps (%s)' % sorted(b['num'] for b in bs))
     check(not any(b['to'] == 'e' for b in bs), 'the invisible ~~~ link gets no badge')
     a1 = sorted(b['num'] for b in bs if b['from'] == 'a_1')
-    check(a1 == [1, 2, 3], 'the start box a_1 owns the first numbers (%s)' % a1)
+    check(a1 == [1, 3, 5], "a_1's arrows are numbered as written: 1, then 3 (a_1 & c --> d), then 5 (%s)" % a1)
     dup = [b for b in bs if (b['from'], b['to']) == ('a_1', 'b-2')]
     check(len({b['edge'] for b in dup}) == 2, 'the duplicate a_1 -> b-2 arrows keep separate badges')
     mapped = p.evaluate("""()=>[...document.querySelectorAll('#stage svg path.flowchart-link')].filter(e=>!e.dataset.flEdge)
@@ -584,11 +833,7 @@ def styling(s):
     p.keyboard.press('Escape')
 
     style_menu(p)
-    p.locator('#numsChk').uncheck()
-    check(not any(b['shown'] for b in badges(p)), 'Numbers off hides the badges')
-    p.locator('#numsChk').check()
-    check(all(b['shown'] for b in badges(p)), 'Numbers on shows them')
-
+    check(p.locator('#numsChk').count() == 0, 'the switch for numbers is not hidden away in Style: it is on the zoom bar')
     p.locator('#stage [data-fl-node="Check"]').click()
     check(not p.locator('#stylePop').is_visible(), 'a click elsewhere closes the Style pop-up')
     anim = p.evaluate("()=>getComputedStyle(document.querySelector('#stage svg path.flowchart-link.fl-lit')).animationName")
@@ -1957,7 +2202,8 @@ def main():
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel='chrome', headless=not HEADED)
-            for name, fn, kw in (('numbering', numbering, {}), ('tracing', tracing, {}), ('awkward syntax', hard, {}),
+            for name, fn, kw in (('numbering', numbering, {}), ('own numbers', own_numbers, {}), ('own or not', own_or_not, {}), ('number order', number_order, {}),
+                                 ('tracing', tracing, {}), ('awkward syntax', hard, {}),
                                  ('styling', styling, {}), ('export', exporting, {}), ('input', inputs, {}),
                                  ('folder', folder, {}), ('tracing backwards', upstream, {}),
                                  ('just this', just_this, {}), ('picking arrows', picking, {}),
