@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Flow Lens</title>
-<meta name="description" content="Paste a Mermaid flowchart: every arrow numbered, fitted to the screen, and a click on any box traces every path it can take.">
+<meta name="description" content="Paste a Mermaid flowchart or sequence diagram: every arrow numbered, fitted to the screen. Click a box to trace its paths, or walk a sequence message by message.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#E9ECF1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14171C" media="(prefers-color-scheme: dark)">
@@ -124,6 +124,10 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 /* top middle of the drawing: showing only part of it, and walking a path */
 #stageTop{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 24px);pointer-events:none}
 #stageTop>*{pointer-events:auto}
+/* a sequence scrolled down: its participants' names stay at the top, each over its own line */
+#heads{position:absolute;left:0;right:0;top:0;height:26px;z-index:2;overflow:hidden;border-bottom:1px solid var(--line);background:var(--surface);pointer-events:none}
+#heads span{position:absolute;top:0;left:0;padding:0 2px;font-size:12px;font-weight:600;line-height:25px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage.heads #stageTop,#stage.heads #find{top:34px}
 .sbar{display:flex;align-items:center;gap:8px;max-width:100%;padding:4px 5px 4px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.12);font-size:13px;cursor:default}
 .sbar .k{flex:none;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
 #focusText,#walkText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -191,6 +195,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 .lp{color:var(--accent);font-weight:600;white-space:nowrap}
 #pathMore{margin:8px 0 0;font-size:12px;color:var(--muted)}
 .arrows button{width:100%;display:flex;align-items:baseline;gap:8px;text-align:left;padding:5px 8px;border:1px solid transparent;border-radius:8px;background:transparent;cursor:pointer;font-size:13px}
+.arrows button[aria-current="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.arrows small{display:block;color:var(--muted);font-size:11px}
+#seqBtns{display:flex;gap:6px;margin:0 0 12px}
 .arrows button:hover{border-color:var(--line);background:var(--surface-2)}
 .arrows .num.none{background:transparent;color:var(--muted)}
 .arrows .num{flex:none;min-width:24px;height:18px;padding:0 5px;border-radius:9px;background:var(--text);color:var(--surface);font-size:11px;font-weight:700;line-height:18px;text-align:center}
@@ -300,7 +307,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         <p id="libNone" hidden>No diagram matches.</p>
       </section>
       <div class="edhead"><b>Mermaid</b><span id="libAt"></span><button id="live" type="button" hidden data-state="on">Live</button><button class="btn icon" id="editorHide" type="button" aria-label="Hide the text pane" title="Hide the text pane"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-6 6 6 6M18 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-      <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Mermaid flowchart text"></textarea>
+      <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Mermaid text"></textarea>
       <pre id="err" role="alert" hidden></pre>
       <div class="edfoot"><span id="status">Nothing drawn yet</span><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> draws now · drop files or a folder here</span></div>
     </aside>
@@ -309,8 +316,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 
     <section id="viewer" aria-label="Diagram">
       <div id="stage" tabindex="0" aria-label="Diagram. Click a box or an arrow to trace where it leads. Ctrl+click arrows to pick them one at a time. Drag to pan, wheel to zoom, F to fit.">
-        <div id="empty"><div><b>Paste a Mermaid flowchart</b>in the text on the left, open a file or a folder, or pick a sample.</div></div>
+        <div id="empty"><div><b>Paste a Mermaid flowchart or sequence diagram</b>in the text on the left, open a file or a folder, or pick a sample.</div></div>
         <div id="note" hidden></div>
+        <div id="heads" hidden aria-hidden="true"></div>
         <div id="stageTop">
           <div class="sbar" id="focusBar" hidden><span class="k">Part</span><span id="focusText"></span><button class="btn small" id="focusBack" type="button" hidden title="Back to the part before (Esc)">Back</button><button class="btn small" id="focusAll" type="button" title="Draw the whole diagram again">Show everything</button></div>
           <div class="sbar" id="walkBar" role="group" aria-label="Walk the path" hidden>
@@ -360,7 +368,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
             <p id="pathMore" hidden></p>
           </div>
           <div id="overBox">
-            <p class="hint">Click a box or an arrow to trace it and list each path. Before, After, Both and Just this, at the top of this panel, choose how far. Ctrl+click arrows to pick them one at a time. Press / to find a box.</p>
+            <p class="hint" id="seqHint" hidden>Click a participant to see only its messages, or a message to light it. → and ← walk through them one at a time. Press / to find one.</p>
+            <div id="seqBtns" hidden><button class="btn small" id="seqWalk" type="button" title="One message at a time (→ and ←, Esc stops)">Walk through it</button><button class="btn small" id="seqCopy" type="button" title="Copy these messages as text">Copy all</button></div>
+            <p class="hint" id="flowHint">Click a box or an arrow to trace it and list each path. Before, After, Both and Just this, at the top of this panel, choose how far. Ctrl+click arrows to pick them one at a time. Press / to find a box.</p>
             <p class="hint" id="ownNote" hidden></p>
             <div class="prow"><b id="arrowHead">Arrows</b></div>
             <ol class="arrows" id="arrowList"></ol>
@@ -369,8 +379,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
             <span class="k-role"><i class="k-start"></i>Start</span>
             <span class="k-role"><i class="k-decision"></i>Decision</span>
             <span class="k-role"><i class="k-end"></i>End</span>
-            <span id="lgAfter"><i class="k-lit"></i>Where it goes</span>
-            <span id="lgBefore"><i class="k-up"></i>What leads here</span>
+            <span id="lgAfter"><i class="k-lit"></i><span>Where it goes</span></span>
+            <span id="lgBefore"><i class="k-up"></i><span>What leads here</span></span>
           </div>
         </div>
       </aside>
@@ -437,7 +447,26 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       '  H -->|yes| P[Write the postmortem]',
       '  H -->|no| G',
       '  D --> Q([Closed])',
-      '  P --> Q'].join('\n') }
+      '  P --> Q'].join('\n') },
+    { name: 'Placing an order (sequence)', src: [
+      'sequenceDiagram',
+      '  actor U as Customer',
+      '  participant W as Web app',
+      '  participant O as Order service',
+      '  participant P as Payments',
+      '  U->>W: Place order',
+      '  W->>+O: POST /orders',
+      '  Note over O: save it as PENDING first',
+      '  O->>+P: charge the card',
+      '  alt card accepted',
+      '    P-->>O: approved',
+      '    O-->>W: 201 Created',
+      '    W-->>U: Order confirmed',
+      '  else card refused',
+      '    P-->>-O: declined',
+      '    O-->>-W: 402 Payment Required',
+      '    W-->>U: Try another card',
+      '  end'].join('\n') }
   ];
 
   function $(s) { return document.querySelector(s); }
@@ -525,6 +554,14 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       I + '.fl-anim path.flowchart-link.fl-lit{stroke-dasharray:10 6!important;animation:fl-flow .9s linear infinite}',
       '@keyframes fl-flow{to{stroke-dashoffset:-16}}',
       '@media (prefers-reduced-motion:reduce){' + I + '.fl-anim path.flowchart-link.fl-lit{animation:none;stroke-dasharray:none!important}}',
+      /* a sequence: a reply stays dashed and nothing moves, because there solid and dashed mean something */
+      I + '.fl-nonums .fl-auto{display:none}',
+      I + ' .fl-msg{cursor:pointer}',
+      I + ' .fl-msg.messageLine0.fl-lit,' + I + ' .fl-msg.messageLine1.fl-lit{stroke:' + acc + '!important;stroke-width:3px!important}',
+      I + ' .fl-msg.messageLine0.fl-lit.fl-up,' + I + ' .fl-msg.messageLine1.fl-lit.fl-up{stroke:' + upc + '!important}',
+      I + '.fl-seq.fl-dim .fl-x.fl-past:not(.fl-lit){opacity:.5}',
+      I + '.fl-seq.fl-dim .fl-x.fl-actor:not(.fl-lit){opacity:.4}',
+      I + '.fl-seq.fl-dim .fl-x.fl-ctx{opacity:.45}',
       I + '.fl-export *{transition:none!important;animation:none!important}'
     ].join('\n');
   }
@@ -564,8 +601,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   }
   /* labels that run like numbering: one style, from 0 or 1, without big gaps. Two different numbers are enough when they
      are written as numbering ("1." "Step 1"); plain ones ("1 send") and codes ("F01") take three, and plain ones must
-     run 1, 2, 3 with none missing, so "200", "2 retries", "1s, 2s, 4s" and zones "1a, 1b, 1c" are not numbering. Gives
-     the labels that count */
+     run 1, 2, 3 with none missing, so "200", "2 retries", "1s, 2s, 4s" and zones "1a, 1b, 1c" are not numbering. Labels
+     that do not run as they are get a second look without the plain ones of 100 and up ("201 Created" beside "1. POST"),
+     and a third without any plain one ("3 retries" beside "1. POST"). Gives the labels that count */
   function numbering(labels, codes) {
     var by = new Map(), best = null;
     labels.forEach(function (t, i) {
@@ -575,14 +613,19 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       if (!by.has(r.series)) by.set(r.series, []);
       by.get(r.series).push(r);
     });
-    by.forEach(function (list, series) {
+    function runs(list, series) {
+      if (!list.length) return false;
       var sure = list.every(function (r) { return r.sure; }), code = /[A-Z]/.test(series);
       var names = new Set(list.map(function (r) { return r.s; })).size, vals = new Set(list.map(function (r) { return r.v; }));
       var lo = Math.min.apply(null, Array.from(vals)), span = Math.max.apply(null, Array.from(vals)) - lo + 1;
-      if (names < (sure && !code ? 2 : 3) || lo > 1 || (lo === 0 && !sure && !code)) return;
-      if (span > (sure || code ? 2 * vals.size : vals.size)) return;
-      if (!sure && vals.size < 2 && list.some(function (r) { return /[a-z]$/.test(r.s); })) return;   /* zones 1a, 1b, 1c: places, not steps */
-      if (!best || list.length > best.length) best = list;
+      if (names < (sure && !code ? 2 : 3) || lo > 1 || (lo === 0 && !sure && !code)) return false;
+      if (span > (sure || code ? 2 * vals.size : vals.size)) return false;
+      return sure || vals.size > 1 || !list.some(function (r) { return /[a-z]$/.test(r.s); });   /* zones 1a, 1b, 1c: places, not steps */
+    }
+    by.forEach(function (all, series) {
+      var list = [all, all.filter(function (r) { return r.sure || r.v < 100; }), all.filter(function (r) { return r.sure; })]
+        .find(function (l) { return runs(l, series); });
+      if (list && (!best || list.length > best.length)) best = list;
     });
     return best;
   }
@@ -631,6 +674,33 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     }
     roles(G);
     return G;
+  }
+
+  /* ---- a sequence diagram in the same terms: the participants are the boxes, the messages the arrows, in time order.
+     `where` names the blocks a message sits in ("alt: in stock", "else: sold out", "loop: every minute") */
+  function buildSeq(db) {
+    var name = {}, nodes = new Map(), edges = [], order = 0, open = [], early = [];
+    Object.keys(db.LINETYPE).forEach(function (k) { name[db.LINETYPE[k]] = k; });
+    db.getActors().forEach(function (a, id) {
+      nodes.set(id, { id: id, label: cleanLabel(a.description) || id, shape: '', group: false, order: order++, styled: true,
+        out: [], inn: [], el: null, els: [], shapes: [], role: '', x: 0, top: 0, end: 0 });
+    });
+    db.getMessages().forEach(function (m) {
+      var k = name[m.type] || '', text = typeof m.message === 'string' ? cleanLabel(m.message) : '', id = 'i' + m.id;
+      var b = /^(ALT|LOOP|OPT|PAR|CRITICAL|BREAK)(?:_OVER)?_(START|ELSE|AND|OPTION|END)$/.exec(k);
+      if (b) {
+        if (b[2] === 'START') open.push({ kind: b[1].toLowerCase(), text: text });
+        else if (b[2] === 'END') open.pop();
+        else if (open.length) open[open.length - 1] = { kind: b[2].toLowerCase(), text: text };
+      } else if (k === 'NOTE') {   /* a note goes with the message above it */
+        if (edges.length) edges[edges.length - 1].notes.push(id); else early.push(id);
+      } else if (nodes.has(m.from) && nodes.has(m.to) && !/^(ACTIVE|CENTRAL)_/.test(k)) {
+        edges.push({ id: id, from: m.from, to: m.to, label: text, hidden: false, num: 0, walk: 0, own: '', ownV: 0, rest: '',
+          where: open.map(function (o) { return o.kind + (o.text ? ': ' + o.text : ''); }).join(' › '),
+          notes: early.splice(0), els: [], labels: [], extra: [], badge: null, main: null });
+      }
+    });
+    return { seq: true, auto: false, nodes: nodes, edges: edges, byId: new Map(), userDefault: false, own: null };
   }
 
   /* Flow Lens's own numbers. `num` is the one shown: the order the arrows are written in the text (which is how diagrams
@@ -763,7 +833,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     var taken = [];
     G.nodes.forEach(function (n) { if (n.el && !n.group) taken.push(box(n.el, over)); });
     G.edges.filter(function (e) { return e.main; }).sort(function (a, b) { return a.num - b.num; }).forEach(function (e) {
-      var p = e.main, L = p.getTotalLength(), m = rel(p, over), txt = String(e.num), w = 10 + 7 * txt.length, bh = 18;
+      var p = e.main, L = p.getTotalLength(), m = rel(p, over), w = 10 + 7 * String(e.num).length, bh = 18;
       var avoid = e.labels.map(function (l) { return box(l, over); }).filter(function (b) { return b.w > 1 && b.h > 1; }).concat(taken);
       var fr = /cyclic-special-mid$/.test(p.getAttribute('data-id') || '') ? [0.5] : [0.3, 0.22, 0.38, 0.15, 0.62, 0.75, 0.85];
       var best = null, least = Infinity;
@@ -776,18 +846,110 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         if (!hit) break;
       }
       taken.push({ x: best.x - w / 2, y: best.y - bh / 2, w: w, h: bh });
-      var g = sv('g', { 'class': 'fl-badge fl-x', transform: 'translate(' + r2(best.x) + ' ' + r2(best.y) + ')', 'data-fl-edge': e.id, 'data-fl-from': e.from, 'data-fl-to': e.to });
-      var t = sv('title');
-      t.textContent = 'Arrow ' + e.num + ': ' + G.nodes.get(e.from).label + ' → ' + G.nodes.get(e.to).label + (e.label ? ' (' + e.label + ')' : '');
-      var tx = sv('text', { x: 0, y: 0.5 });
-      tx.textContent = txt;
-      g.appendChild(t);
-      g.appendChild(sv('rect', { x: -w / 2, y: -bh / 2, width: w, height: bh, rx: bh / 2 }));
-      g.appendChild(tx);
-      over.appendChild(g);
-      e.badge = g;
+      e.badge = over.appendChild(badge(G, e, best));
     });
     return root;
+  }
+  /* the pill with an arrow's number, its middle at the point given */
+  function badge(G, e, at) {
+    var txt = String(e.num), w = 10 + 7 * txt.length, bh = 18;
+    var g = sv('g', { 'class': 'fl-badge fl-x', transform: 'translate(' + r2(at.x) + ' ' + r2(at.y) + ')', 'data-fl-edge': e.id, 'data-fl-from': e.from, 'data-fl-to': e.to });
+    var t = sv('title'), tx = sv('text', { x: 0, y: 0.5 });
+    t.textContent = (G.seq ? 'Message ' : 'Arrow ') + txt + ': ' + G.nodes.get(e.from).label + ' → ' + G.nodes.get(e.to).label + (e.label ? ' (' + e.label + ')' : '');
+    tx.textContent = txt;
+    g.appendChild(t);
+    g.appendChild(sv('rect', { x: -w / 2, y: -bh / 2, width: w, height: bh, rx: bh / 2 }));
+    g.appendChild(tx);
+    return g;
+  }
+  /* a message or a lifeline can be a <line>: its outline as path data */
+  function dOf(el) {
+    var a = function (k) { return el.getAttribute(k); };
+    return el.tagName === 'line' ? 'M' + a('x1') + ' ' + a('y1') + 'L' + a('x2') + ' ' + a('y2') : a('d');
+  }
+
+  /* Mermaid marks each message line with its id, sender and receiver, each participant and lifeline with its id, and
+     draws a message's text just before its line and its autonumber just after */
+  function decorateSeq(svg, G) {
+    var lines = new Map(), notes = new Map(), hits = sv('g', { 'class': 'fl-hits' }), over = sv('g', { 'class': 'fl-badges' });
+    svg.classList.add('fl-seq');
+    svg.querySelectorAll('[data-et="message"][data-id]').forEach(function (el) { lines.set(el.getAttribute('data-id'), el); });
+    svg.querySelectorAll('[data-et="note"][data-id]').forEach(function (el) { el.classList.add('fl-x'); notes.set(el.getAttribute('data-id'), el); });
+    svg.querySelectorAll('[data-et="control-structure"]').forEach(function (el) { el.classList.add('fl-x', 'fl-ctx'); });
+    svg.appendChild(hits);
+    svg.appendChild(over);
+
+    function part(id, el) {
+      var n = G.nodes.get(id), g = el.tagName === 'g' ? el : el.parentNode;
+      if (!n || g === svg || n.els.indexOf(g) >= 0) return null;
+      g.setAttribute('data-fl-node', id);
+      g.classList.add('fl-x', 'fl-actor');
+      n.els.push(g);
+      return n;
+    }
+    svg.querySelectorAll('[data-et="participant"][data-id]').forEach(function (el) {
+      var n = part(el.getAttribute('data-id'), el), b;
+      if (!n) return;
+      n.el = el;
+      b = box(el, over);
+      n.x = b.x + b.w / 2; n.top = n.end = b.y + b.h;
+    });
+    svg.querySelectorAll('.actor-bottom[name]').forEach(function (el) { part(el.getAttribute('name'), el); });
+    svg.querySelectorAll('[data-et="life-line"][data-id]').forEach(function (el) {
+      var n = G.nodes.get(el.getAttribute('data-id'));
+      if (!n) return;
+      el.classList.add('fl-x', 'fl-actor');
+      n.els.push(el);
+      n.x = +el.getAttribute('x1'); n.end = +el.getAttribute('y2');
+      /* beside the line, so under every number and text that crosses it: those pick their message */
+      el.parentNode.insertBefore(sv('path', { d: dOf(el), 'class': 'fl-hit', 'data-fl-node': n.id }), el.nextSibling);
+    });
+    svg.querySelectorAll('rect[class^="activation"]').forEach(function (el) {   /* a bar is its participant's: the nearest line */
+      var x = +el.getAttribute('x') + el.getAttribute('width') / 2, best = null;
+      G.nodes.forEach(function (n) { if (n.el && (!best || Math.abs(n.x - x) < Math.abs(best.x - x))) best = n; });
+      if (!best) return;
+      el.setAttribute('data-fl-node', best.id);
+      el.classList.add('fl-x', 'fl-actor');
+      best.els.push(el);
+    });
+
+    G.edges = G.edges.filter(function (e) { return lines.has(e.id); });
+    G.edges.forEach(function (e, i) {
+      var p = lines.get(e.id), x, mark;
+      e.num = e.walk = i + 1;
+      G.byId.set(e.id, e);
+      G.nodes.get(e.from).out.push(e);
+      G.nodes.get(e.to).inn.push(e);
+      e.main = p; e.els = [p];
+      for (x = p.previousElementSibling; x && x.classList.contains('messageText'); x = x.previousElementSibling) e.labels.push(x);
+      mark = p.nextElementSibling;
+      if (mark && /sequencenumber/.test(mark.getAttribute('marker-start') || '')) {
+        x = mark.nextElementSibling;
+        e.extra.push(mark, x);
+        [mark, x].forEach(function (el) { el.classList.add('fl-auto', 'fl-msg'); el.setAttribute('data-fl-edge', e.id); });
+        e.own = x.textContent.trim(); e.ownV = +e.own; e.rest = e.label;
+        G.auto = true;
+      }
+      e.notes.forEach(function (id) { if (notes.has(id)) e.extra.push(notes.get(id)); });
+      e.els.concat(e.labels).forEach(function (el) { el.classList.add('fl-msg'); el.setAttribute('data-fl-edge', e.id); });
+      e.els.concat(e.labels, e.extra).forEach(function (el) { el.classList.add('fl-x'); });
+      p.setAttribute('data-fl-num', String(e.num));
+      hits.appendChild(sv('path', { d: dOf(p), 'class': 'fl-hit', transform: mtx(rel(p, hits)), 'data-fl-edge': e.id }));
+    });
+    if (G.auto) return over;   /* the diagram asked Mermaid for numbers (autonumber): those are the ones */
+    var own = ownNumbers(G.edges.map(function (e) { return e.label; }), []);
+    if (own) {
+      G.own = own.kind;
+      own.list.forEach(function (r) { var e = G.edges[r.i]; e.own = r.s; e.ownV = r.v; e.rest = r.rest; });
+    }
+    /* on the sender's line, where Mermaid puts its own; where the arrow starts if that is a box (a participant ending
+       there), so as not to cover its name; and further along a two-headed arrow, which has a head there */
+    G.edges.forEach(function (e) {
+      var two = e.main.hasAttribute('marker-start'), q = e.main.getPointAtLength(two ? e.main.getTotalLength() * 0.25 : 0).matrixTransform(rel(e.main, over));
+      var x = G.nodes.get(e.from).x;
+      e.badge = over.appendChild(badge(G, e, { x: two || Math.abs(q.x - x) > 30 ? q.x : x, y: q.y }));
+    });
+    return over;
   }
 
   function paintRoles() {
@@ -814,20 +976,22 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
      the side pane, Find, Copy and the walk use the diagram's. The Numbers button (N) puts Flow Lens's on instead */
   function numsShown() { return !!(CUR && CUR.G) && (CUR.G.own ? OWN_ON : !!S.nums); }
   function ownUsed() { return !!(CUR && CUR.G && CUR.G.own) && !OWN_ON; }
-  function tag(e) { return ownUsed() ? e.own : String(e.num); }   /* '' for an arrow the diagram left unnumbered */
+  /* '' for an arrow the diagram left unnumbered. A sequence with autonumber keeps the numbers Mermaid drew, on or off */
+  function tag(e) { return ownUsed() || CUR.G.auto ? e.own : String(e.num); }
+  function isSeq() { return !!(CUR && CUR.G && CUR.G.seq); }
   function lbl(e) { return ownUsed() && e.own ? e.rest : e.label; }   /* its label, without the number when that is said already */
   function ends(e) { return nodeName(e.from) + ' → ' + nodeName(e.to); }
-  function arrowName(e) { return 'arrow ' + (tag(e) || ends(e)); }
+  function arrowName(e) { return (isSeq() ? 'message ' : 'arrow ') + (tag(e) || ends(e)); }
   function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
   function syncNums() {
     var G = CUR && CUR.G, on = numsShown(), b = $('#numsBtn');
     if (CUR) CUR.svg.classList.toggle('fl-nonums', !on);
     b.disabled = !G;
     b.setAttribute('aria-pressed', String(on));
-    b.title = !G ? 'Numbers on the arrows (flowcharts only)'
+    b.title = !G ? 'Numbers on the arrows (flowcharts and sequence diagrams only)'
       : G.own ? (on ? 'Hide Flow Lens\'s numbers and go back to the diagram\'s own (N)'
         : 'This diagram has its own numbers, so Flow Lens\'s are off. Click to show them too (N)')
-      : on ? 'Hide the numbers on the arrows (N)' : 'Show a number on every arrow (N)';
+      : on ? 'Hide the numbers on the ' + (G.seq ? 'messages' : 'arrows') + ' (N)' : 'Show a number on every ' + (G.seq ? 'message' : 'arrow') + ' (N)';
     statusEl.textContent = (CUR ? CUR.status : '') + (ownUsed() ? (G.own === 'arrows' ? ' · using its own numbers' : ' · boxes have their own numbers') : '');
   }
   function toggleNums() {
@@ -874,6 +1038,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       syncNums();
       statusEl.textContent = 'Nothing drawn yet';
       $('#findBtn').disabled = true;
+      $('#heads').hidden = true;
+      stage.classList.remove('heads');
       closeFind(false);
       renderPanel(); done();
       return;
@@ -882,9 +1048,10 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       mermaid.initialize(mcfg(false));
       var diag = await mermaid.mermaidAPI.getDiagramFromText(src);
       if (my !== SEQ) return;
-      var flow = /^flowchart/.test(diag.type || '');
+      var flow = /^flowchart/.test(diag.type || ''), seq = diag.type === 'sequence';
       if (flow) mermaid.initialize(mcfg(true));
-      var G = flow ? buildGraph(diag.db, src) : null, whole = G, part = null, drawn = src, lost = '';
+      if (seq) FOCUS = null;   /* a part is a flowchart's */
+      var G = flow ? buildGraph(diag.db, src) : seq ? buildSeq(diag.db) : null, whole = G, part = null, drawn = src, lost = '';
       FL.focusSource = null;
       if (G && FOCUS) {
         /* only part: new text for just those boxes and arrows, laid out on its own; numbers and roles stay the whole's */
@@ -919,11 +1086,13 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       if (my !== SEQ) { holder.remove(); return; }
       var svg = pre.querySelector('svg');
       if (!svg) throw new Error('Mermaid drew nothing for this text.');
-      var root = flow ? decorate(svg, G) : (svg.querySelector('g.root') || svg.querySelector('g'));
+      /* a type with no g.root is measured by the frame Mermaid gave it (its first <g> can be one box of many: a sequence
+         used to open on its last participant); a sequence by what is drawn, as its frame has wide empty margins */
+      var root = flow ? decorate(svg, G) : seq ? decorateSeq(svg, G) : svg.querySelector('g.root');
       var st = sv('style');
       st.textContent = sheet(svg.id, mdark(), accent(), upColour());
       svg.insertBefore(st, (svg.querySelector(':scope > style') || svg.firstChild).nextSibling);
-      var bb = root ? root.getBBox() : null, vb = svg.viewBox.baseVal;
+      var bb = seq ? svg.getBBox() : root ? root.getBBox() : null, vb = svg.viewBox.baseVal;
       var CB = bb && bb.width > 0 ? { x: bb.x, y: bb.y, w: bb.width, h: bb.height } : { x: vb.x, y: vb.y, w: vb.width || 100, h: vb.height || 100 };
       ['style', 'width', 'height'].forEach(function (a) { svg.removeAttribute(a); });
       svg.setAttribute('width', '100%');
@@ -933,13 +1102,14 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       stage.insertBefore(svg, stage.firstChild);
       holder.remove();
       CUR = { svg: svg, G: G, CB: CB, type: (diag.type || '').replace(/-v2$/, ''), style: st, root: root, whole: whole, part: part,
-        fontPx: flow ? labelPx(svg) : 0, mm: null, status: '' };
+        fontPx: G ? labelPx(svg) : 0, mm: null, heads: null, status: '' };
       buildMap();
-      $('#findBtn').disabled = !flow;
-      if (!flow) closeFind(false);
+      buildHeads();
+      $('#findBtn').disabled = !G;
+      if (!G) closeFind(false);
       $('#empty').hidden = true;
       showErr('');
-      note(lost || (flow ? '' : 'Numbers and tracing work on flowchart diagrams. This ' + CUR.type + ' diagram is shown as drawn.'));
+      note(lost || (G ? '' : 'Numbers, tracing and walking work on flowcharts and sequence diagrams. This ' + CUR.type + ' diagram is shown as drawn.'));
       svg.classList.toggle('fl-anim', !!S.anim);
       paintRoles();
       if (flow) {
@@ -950,6 +1120,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
           var wb = boxCount(whole), wa = whole.edges.filter(function (e) { return !e.hidden; }).length;
           CUR.status = CUR.type + ' · showing ' + boxes + ' of ' + plural(wb, 'box', 'boxes') + ' · ' + arrows + ' of ' + plural(wa, 'arrow', 'arrows');
         } else CUR.status = CUR.type + ' · ' + plural(boxes, 'box', 'boxes') + ' · ' + plural(arrows, 'arrow', 'arrows');
+      } else if (seq) {
+        CUR.status = 'sequence · ' + plural(G.nodes.size, 'participant', 'participants') + ' · ' + plural(G.edges.length, 'message', 'messages');
       } else {
         CUR.status = CUR.type + ' diagram';
       }
@@ -960,8 +1132,8 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
         TR = trace(G, SEL);
         SEL.path = path < TR.paths.length ? path : -1;
       } else { SEL = null; TR = null; }
-      if (WALK && !(SEL && TR && SEL.path === WALK.i && TR.paths[WALK.i] && TR.paths[WALK.i].edges.length)) WALK = null;
-      if (WALK) WALK.k = Math.min(WALK.k, TR.paths[WALK.i].edges.length);
+      if (WALK && !(SEL && TR && (TR.run ? WALK.i < 0 && TR.run.length : SEL.path === WALK.i && TR.paths[WALK.i] && TR.paths[WALK.i].edges.length))) WALK = null;
+      if (WALK) WALK.k = Math.min(WALK.k, walked().edges.length);
       walkBar();
       syncFocusBar();
       renderPanel();
@@ -1068,6 +1240,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
      an arrow that is on both sides (a loop through the pick) counts as the way on. Just this: only the pick itself.
      Arrows picked one at a time (Ctrl+click) have no direction: just those arrows */
   function trace(G, sel, way) {
+    if (G.seq) return seqTrace(G, sel);
     if (sel.kind === 'pick') return pickTrace(G, sel.ids);
     var t0 = performance.now(), want = way || S.dir, dir = ['before', 'both', 'just'].indexOf(want) >= 0 ? want : 'after';
     var first = sel.kind === 'edge' ? G.byId.get(sel.id) : null, fwd = dir !== 'before', bwd = dir !== 'after';
@@ -1099,6 +1272,18 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     FL.lastTraceMs = Math.round(performance.now() - t0);
     return { dir: dir, nodes: nodes, edges: edges, up: upOnly, paths: list, nBack: nBack, more: more, ends: ends, starts: starts, first: first,
       split: dir === 'both' };
+  }
+  /* A sequence is one line in time, so there is nothing to trace: a participant has its own messages (those it receives
+     in blue), a message itself. `run` is what a walk goes through: its messages, or from a message the whole sequence */
+  function seqTrace(G, sel) {
+    var e = sel.kind === 'edge' ? G.byId.get(sel.id) : null, nodes = new Set(), edges = new Set(), up = new Set();
+    var list = e ? [e] : G.edges.filter(function (x) { return x.from === sel.id || x.to === sel.id; });
+    if (!e) nodes.add(sel.id);
+    list.forEach(function (x) {
+      nodes.add(x.from); nodes.add(x.to); edges.add(x.id);
+      if (!e && x.from !== sel.id) up.add(x.id);
+    });
+    return { dir: 'just', nodes: nodes, edges: edges, up: up, paths: [], run: e ? G.edges : list, nBack: 0, more: false, ends: 0, starts: 0, first: e, split: false };
   }
   /* Just this. An arrow: the arrow and its two boxes. A box: its own arrows, one step each way (the ways in blue),
      listed in and out, each arrow a row of its own; a self-loop counts as a way out, as in Both */
@@ -1314,7 +1499,27 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   function pathNo(i) { return i < TR.nBack ? i + 1 : i - TR.nBack + 1; }
 
   /* ---------------------------------------------------------------- walking a path, one arrow at a time */
+  function walked() { return TR.run ? { edges: TR.run, loop: null, back: false } : TR.paths[WALK.i]; }
+  /* in a sequence: step k of what is picked, or of all of it. On the whole sequence the picked message moves along */
+  function seqWalk(k) {
+    var G = CUR.G;
+    if (!SEL && G.edges.length) select({ kind: 'edge', id: G.edges[0].id });
+    if (!TR || !TR.run.length) return;
+    WALK = { i: -1, k: Math.max(1, Math.min(TR.run.length, k)) };
+    if (SEL.kind === 'edge') { SEL.id = TR.run[WALK.k - 1].id; TR = trace(G, SEL); }
+    walkShow();
+    renderPanel();
+  }
+  /* where Right or Left goes when no walk is on: on from a picked message, else the first one */
+  function seqFrom(d) {
+    var at = SEL && SEL.kind === 'edge' ? CUR.G.byId.get(SEL.id).num + d : 1;
+    if (d > 0 || (SEL && SEL.kind === 'edge')) seqWalk(at);
+  }
   function walkSet() {
+    if (TR.run) {
+      var c = TR.run[WALK.k - 1], past = new Set(TR.run.slice(0, WALK.k - 1).map(function (x) { return x.id; }));
+      return { nodes: new Set([c.from, c.to]), edges: new Set([c.id]), up: TR.up.has(c.id) ? new Set([c.id]) : new Set(), past: past };
+    }
     var p = TR.paths[WALK.i], nodes = new Set([p.start]), edges = new Set(), nextN = new Set(), nextE = new Set();
     p.edges.forEach(function (e, j) {
       if (j < WALK.k) { edges.add(e.id); nodes.add(e.to); } else { nextE.add(e.id); nextN.add(e.to); }
@@ -1329,26 +1534,28 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   }
   function walkStep(d) {
     if (!WALK) return;
-    var k = Math.max(1, Math.min(TR.paths[WALK.i].edges.length, WALK.k + d));
+    var k = Math.max(1, Math.min(walked().edges.length, WALK.k + d));
     if (k === WALK.k) return;
+    if (TR.run) { seqWalk(k); return; }
     WALK.k = k;
     walkShow();
   }
-  function walkStop() { if (!WALK) return; WALK = null; walkBar(); light(); }
+  function walkStop() { if (!WALK) return; WALK = null; walkBar(); light(); if (isSeq()) renderPanel(); }
   function walkShow() { walkBar(); light(); walkView(); }
   function walkBar() {
     $('#walkBar').hidden = !WALK;
     if (!WALK) return;
-    var p = TR.paths[WALK.i], n = p.edges.length, e = p.edges[WALK.k - 1], loop = WALK.k === n && !p.back && p.loop;
+    var p = walked(), n = p.edges.length, e = p.edges[WALK.k - 1], loop = WALK.k === n && !p.back && p.loop;
     $('#walkStep').textContent = 'Step ' + WALK.k + ' of ' + n;
-    $('#walkText').textContent = (tag(e) ? 'Arrow ' + tag(e) + ': ' : '') + nodeName(e.from) + ' → ' + (loop ? '↻ loops back to ' + nodeName(p.loop) : nodeName(e.to)) +
-      (lbl(e) ? ' (' + lbl(e) + ')' : '');
+    $('#walkText').textContent = (tag(e) ? (isSeq() ? 'Message ' : 'Arrow ') + tag(e) + ': ' : '') + nodeName(e.from) + ' → ' + (loop ? '↻ loops back to ' + nodeName(p.loop) : nodeName(e.to)) +
+      (lbl(e) ? ' (' + lbl(e) + ')' : '') + (e.where ? ' · ' + e.where : '');
     $('#walkPrev').disabled = WALK.k <= 1;
     $('#walkNext').disabled = WALK.k >= n;
   }
   /* the step's two boxes in the middle, at actual size at least, unless that would not show both. When even a readable
      size cannot show both (boxes far apart), the box the step lands on, readable: the map shows where it came from */
   function walkView() {
+    if (TR.run) { seqView(TR.run[WALK.k - 1]); return; }
     var e = TR.paths[WALK.i].edges[WALK.k - 1], a = CUR.G.nodes.get(e.from), b = CUR.G.nodes.get(e.to);
     if (!a || !b || !a.el || !b.el || !VS) return;
     var A = box(a.el, CUR.root), B = box(b.el, CUR.root);
@@ -1360,6 +1567,47 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     var rs = READ_TEXT / (CUR.fontPx || 16);
     if (sc >= rs) glide({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s: Math.max(0.02, Math.min(8, sc)) });
     else glide({ cx: B.x + B.w / 2, cy: B.y + B.h / 2, s: Math.max(rs, Math.min(VS.s, 1)) });
+  }
+  /* a message: if it can be read where it is, nothing moves; else it comes to the middle, readable, with both its ends
+     when they fit and its text when they do not */
+  function seqView(e) {
+    if (!VS) return;
+    var V = FL.gliding ? AIM : VS;   /* keys pressed quickly: judge by where the view will stop */
+    var z = size(), xs = [CUR.G.nodes.get(e.from).x, CUR.G.nodes.get(e.to).x], ys = [], B = box(e.main, CUR.root), words = [];
+    function add(b) { xs.push(b.x, b.x + b.w); ys.push(b.y, b.y + b.h); }
+    add(B);
+    e.labels.forEach(function (l) { var b = box(l, CUR.root); words.push(b.x + b.w / 2); add(b); });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), s = V.s;
+    var left = (x0 - V.cx) * s + z.W / 2, right = (x1 - V.cx) * s + z.W / 2, top = (y0 - V.cy) * s + z.H / 2, low = (y1 - V.cy) * s + z.H / 2;
+    if (CUR.fontPx * s >= READ_TEXT - 2 && left >= 4 && right <= z.W - 4 && top >= 74 && low <= z.H - 58) return;
+    var rs = READ_TEXT / CUR.fontPx, k = Math.max(rs, Math.min(Math.max(s, rs), (z.W - 40) / (x1 - x0)));
+    var cx = (x1 - x0) * k > z.W - 8 && words.length ? words[0] : (x0 + x1) / 2;
+    glide({ cx: cx, cy: (y0 + y1) / 2, s: k });
+  }
+  /* the names at the top, for a sequence scrolled down past its participants */
+  function buildHeads() {
+    var H = $('#heads');
+    H.textContent = '';
+    H.hidden = true;
+    stage.classList.remove('heads');
+    if (!isSeq()) return;
+    CUR.heads = [];
+    CUR.G.nodes.forEach(function (n) { if (n.el) CUR.heads.push({ n: n, el: H.appendChild(h('span', { text: n.label })) }); });
+    CUR.heads.sort(function (a, b) { return a.n.x - b.n.x; });
+  }
+  function syncHeads() {
+    var H = CUR.heads, z, top, any = false;
+    if (!H) return;
+    z = size(); top = VS.cy - z.H / (2 * VS.s);
+    var on = H.filter(function (q) { var yes = q.n.top < top && q.n.end > top; q.el.hidden = !yes; return yes; });
+    on.forEach(function (q, i) {   /* as wide as the gap to its nearest neighbour */
+      var gap = Math.min(i ? q.n.x - on[i - 1].n.x : 1e6, on[i + 1] ? on[i + 1].n.x - q.n.x : 1e6) * VS.s - 6, x = (q.n.x - VS.cx) * VS.s + z.W / 2;
+      q.el.style.maxWidth = Math.round(Math.max(24, Math.min(gap, 220))) + 'px';
+      q.el.style.transform = 'translateX(' + r2(x) + 'px) translateX(-50%)';
+      if (x > 0 && x < z.W) any = true;
+    });
+    $('#heads').hidden = !any;
+    stage.classList.toggle('heads', any);
   }
   function walkIcon() {
     var g = sv('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
@@ -1374,7 +1622,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 
   /* ---------------------------------------------------------------- the map of the whole drawing */
   function labelPx(svg) {
-    var l = svg.querySelector('[data-fl-node] .label foreignObject div, [data-fl-node] .label foreignObject span, [data-fl-node] text');
+    var l = svg.querySelector('text.messageText') || svg.querySelector('[data-fl-node] .label foreignObject div, [data-fl-node] .label foreignObject span, [data-fl-node] text');
     var f = l ? parseFloat(getComputedStyle(l).fontSize) : 0;
     return f > 0 ? f : 16;
   }
@@ -1393,11 +1641,12 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       if (!n.el) return;
       var b = box(n.el, CUR.root), r = sv('rect', { x: r2(b.x), y: r2(b.y), width: r2(b.w), height: r2(b.h), 'class': n.group ? 'mm-g' : 'mm-n' });
       (n.group ? gG : gN).appendChild(r);
+      if (CUR.G.seq) gG.appendChild(sv('path', { d: 'M' + r2(n.x) + ' ' + r2(n.top) + 'V' + r2(n.end), 'class': 'mm-e' }));
       nodes.set(n.id, r);
     });
     CUR.G.edges.forEach(function (e) {
       edges.set(e.id, e.els.map(function (p) {
-        return gE.appendChild(sv('path', { d: p.getAttribute('d'), transform: mtx(rel(p, CUR.root)), 'class': 'mm-e' }));
+        return gE.appendChild(sv('path', { d: dOf(p), transform: mtx(rel(p, CUR.root)), 'class': 'mm-e' }));
       }));
     });
     [gG, gE, gN].forEach(function (g) { svg.appendChild(g); });
@@ -1428,6 +1677,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   function firstBox() {
     var best = null, n = null;
     CUR.G.edges.forEach(function (e) { if (e.walk && e.badge && (!best || e.walk < best.walk)) best = e; });
+    if (CUR.G.seq) best = CUR.G.edges[0];
     if (best) n = CUR.G.nodes.get(best.from);
     if (!n || !n.el) { n = null; CUR.G.nodes.forEach(function (x) { if (!n && x.el && !x.group) n = x; }); }
     return n;
@@ -1436,8 +1686,12 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
      kept inside the drawing's edges, with the map to show the rest */
   function startView() {
     fit();
-    if (!S.readable || !CUR || !CUR.G || !VS || CUR.fontPx * VS.s >= MIN_TEXT) return;
-    var z = size(), B = CUR.CB, sc = READ_TEXT / CUR.fontPx, m = 24 / sc, n = firstBox();
+    /* a sequence is read down the page, so it can start larger: as wide as the stage when that is readable */
+    var seq = isSeq(), min = seq ? READ_TEXT - 2 : MIN_TEXT;
+    if (!S.readable || !CUR || !CUR.G || !VS || CUR.fontPx * VS.s >= min) return;
+    var z = size(), B = CUR.CB, sc = READ_TEXT / CUR.fontPx, wide = (z.W - 16) / B.w;
+    if (seq && wide * CUR.fontPx >= min) sc = Math.min(sc, wide);
+    var m = Math.min(24, Math.max(8, (z.W - B.w * sc) / 2)) / sc, n = firstBox();
     var b = n ? box(n.el, CUR.root) : { x: B.x, y: B.y, w: 0, h: 0 };
     function clamp(c, lo, len, half) { return len + 2 * m <= 2 * half ? lo + len / 2 : Math.min(Math.max(c, lo - m + half), lo + len + m - half); }
     stopGlide();
@@ -1447,7 +1701,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   }
 
   /* ---------------------------------------------------------------- moving the view smoothly */
-  var GL = 0;
+  var GL = 0, AIM = null;   /* AIM: where the view is sliding to */
   function reduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function stopGlide() { GL++; FL.gliding = false; }
   function glide(to) {
@@ -1456,6 +1710,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     FIT = false;
     if (!from || reduced() || document.hidden) { VS = to; apply(); return; }
     FL.gliding = true;
+    AIM = to;
     requestAnimationFrame(function step(now) {
       if (my !== GL) return;
       var t = Math.min(1, Math.max(0, (now - t0) / dur)), k = 1 - Math.pow(1 - t, 3);
@@ -1505,7 +1760,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   }
 
   function ring(e) {
-    if (!e) return;
+    if (!e || isSeq()) return;
     if (e.badge && numsShown()) e.badge.classList.add('fl-sel');
     else if (e.label) e.labels.forEach(function (l) { l.classList.add('fl-sel'); });
   }
@@ -1513,20 +1768,26 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (!CUR || !CUR.G) return;
     var svg = CUR.svg, G = CUR.G, set = currentSet();
     svg.querySelectorAll('.fl-lit,.fl-up').forEach(function (e) { e.classList.remove('fl-lit', 'fl-up'); });
-    svg.querySelectorAll('.fl-sel,.fl-next').forEach(function (e) { e.classList.remove('fl-sel', 'fl-next'); });
+    svg.querySelectorAll('.fl-sel,.fl-next,.fl-past').forEach(function (e) { e.classList.remove('fl-sel', 'fl-next', 'fl-past'); });
     svg.querySelectorAll('[data-fl-marker-end],[data-fl-marker-start]').forEach(function (p) { swapMarker(p, false); });
     svg.classList.toggle('fl-dim', !!set);
     mapLight(set);
     if (!set) return;
-    set.nodes.forEach(function (id) { var n = G.nodes.get(id); if (n && n.el) n.el.classList.add('fl-lit'); });
+    set.nodes.forEach(function (id) { var n = G.nodes.get(id); if (n && n.el) (n.els || [n.el]).forEach(function (x) { x.classList.add('fl-lit'); }); });
     set.edges.forEach(function (id) {
       var e = G.byId.get(id);
       if (!e) return;
       var u = set.up.has(id);
       e.els.forEach(function (p) { p.classList.add('fl-lit'); if (u) p.classList.add('fl-up'); swapMarker(p, true, u); });
-      e.labels.forEach(function (l) { l.classList.add('fl-lit'); });
+      e.labels.concat(e.extra || []).forEach(function (l) { l.classList.add('fl-lit'); });
       if (e.badge) { e.badge.classList.add('fl-lit'); if (u) e.badge.classList.add('fl-up'); }
     });
+    if (set.past) {
+      set.past.forEach(function (id) {
+        var x = G.byId.get(id);
+        x.els.concat(x.labels, x.extra, x.badge ? [x.badge] : []).forEach(function (el) { el.classList.add('fl-past'); });
+      });
+    }
     if (set.nextE) {   /* walking: the steps still to come show faintly; the current arrow and where it lands are ringed */
       set.nextE.forEach(function (id) {
         var x = G.byId.get(id);
@@ -1618,12 +1879,53 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   function railMark(G, open) {
     var r = $('#panelRail'), c = $('#railCount'), one = oneByOne(), n = SEL && TR ? (one ? TR.edges.size : TR.paths.length) : 0;
     r.hidden = !G || open;
-    c.hidden = !SEL;
+    c.hidden = !SEL || (isSeq() && SEL.kind === 'edge');
     c.textContent = SEL ? n + (TR && TR.more ? '+' : '') : '';
-    r.title = SEL ? 'Show the side pane: ' + (one ? plural(n, 'arrow', 'arrows') : plural(n, 'path', 'paths')) : 'Show the side pane';
+    r.title = SEL ? 'Show the side pane: ' + (isSeq() ? plural(n, 'message', 'messages') : one ? plural(n, 'arrow', 'arrows') : plural(n, 'path', 'paths')) : 'Show the side pane';
     r.setAttribute('aria-label', r.title);
   }
   /* folded (panelOff) means it stays shut, even when you trace something, until you open it again */
+  /* the side pane for a sequence: its messages in order, or those of the participant picked */
+  function seqList() { return SEL && SEL.kind === 'node' ? TR.run : CUR.G.edges; }
+  function renderSeq(G) {
+    var n = SEL && SEL.kind === 'node' ? G.nodes.get(SEL.id) : null, e = SEL && SEL.kind === 'edge' ? G.byId.get(SEL.id) : null;
+    var list = seqList(), sub = $('#selSub'), al = $('#arrowList'), here = null, inn, self;
+    $('#selBox').hidden = true;
+    $('#overBox').hidden = false;
+    $('#selKind').textContent = n ? 'Participant' : e ? 'Message' : 'This diagram';
+    $('#selTitle').textContent = n ? n.label : e ? (tag(e) ? 'Message ' + tag(e) + ' · ' : '') + ends(e) : 'Messages';
+    sub.textContent = n ? (n.label === n.id ? '' : 'id ' + n.id) : e ? (lbl(e) ? '“' + lbl(e) + '”' : '') + (e.where ? (lbl(e) ? ' · ' : '') + e.where : '') : '';
+    sub.hidden = !sub.textContent;
+    if (n) {
+      self = n.out.filter(function (x) { return x.to === n.id; }).length;
+      inn = n.inn.length - self;
+      $('#selStats').textContent = [plural(inn, 'message in', 'messages in'), plural(n.out.length - self, 'message out', 'messages out')].concat(self ? [self + ' to itself'] : []).join(' · ');
+    } else $('#selStats').textContent = plural(G.nodes.size, 'participant', 'participants') + ' · ' + plural(G.edges.length, 'message', 'messages');
+    $('#arrowHead').textContent = (n ? 'Its messages, in order' : 'Messages, in order') + (ownUsed() ? ', with the diagram\'s own numbers' : '');
+    $('#ownNote').hidden = !G.own;
+    $('#ownNote').textContent = !G.own ? '' : ownUsed() ? 'This diagram has its own numbers, so Flow Lens uses those. Press N, or the Numbers button, to show Flow Lens\'s.'
+      : 'These are Flow Lens\'s numbers. Press N, or the Numbers button, to go back to the diagram\'s own.';
+    $('#seqBtns').hidden = !list.length;
+    $('#seqWalk').textContent = WALK ? 'Stop walking' : n ? 'Walk ' + (list.length === 1 ? 'its message' : 'its ' + list.length + ' messages') : e ? 'Walk from here' : 'Walk through it';
+    al.textContent = '';
+    list.forEach(function (x) {
+      var on = WALK ? TR.run[WALK.k - 1] === x : e === x;
+      var b = h('button', { type: 'button', 'aria-current': String(on), title: 'Light this message', onclick: function () { select({ kind: 'edge', id: x.id }); seqView(x); } }, [
+        h('span', { 'class': tag(x) ? 'num' : 'num none', text: tag(x) || '→' }),
+        h('span', {}, [ends(x), x.where ? h('small', { text: x.where }) : null]),
+        lbl(x) ? h('em', { text: lbl(x) }) : null]);
+      al.appendChild(h('li', {}, [b]));
+      if (on) here = b;
+    });
+    if (here) here.scrollIntoView({ block: 'nearest' });
+  }
+  function copySeq() {
+    var n = SEL && SEL.kind === 'node' ? nodeName(SEL.id) : null, list = seqList();
+    copyText([n ? 'Messages of "' + n + '" · ' + plural(list.length, 'message', 'messages') : 'Sequence · ' + plural(CUR.G.nodes.size, 'participant', 'participants') + ' · ' + plural(list.length, 'message', 'messages')]
+      .concat(list.map(function (x) {
+        return (tag(x) ? tag(x) + '. ' : '- ') + ends(x) + (lbl(x) ? ': ' + lbl(x) : '') + (x.where ? ' [' + x.where + ']' : '');
+      })).join('\n'), $('#seqCopy'));
+  }
   function arrowTitle(e) { return (tag(e) ? 'Arrow ' + tag(e) + ' · ' : '') + ends(e); }
   /* by number when every arrow has one; arrows a diagram left unnumbered stay where they are written */
   function listed(G) {
@@ -1638,13 +1940,22 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     $('#panelBtn').setAttribute('aria-pressed', String(open));
     panel.hidden = !open;
     railMark(G, open);
-    $('#legend').querySelectorAll('.k-role').forEach(function (e) { e.hidden = !S.roles; });
+    var seq = !!G && !!G.seq;
+    $('#legend').querySelectorAll('.k-role').forEach(function (e) { e.hidden = !S.roles || seq; });
+    $('#lgAfter').lastChild.textContent = seq ? 'What it sends' : 'Where it goes';
+    $('#lgBefore').lastChild.textContent = seq ? 'What it receives' : 'What leads here';
+    $('#legend').hidden = seq && !(SEL && SEL.kind === 'node');
+    $('#seqHint').hidden = !seq || !!SEL;
+    $('#flowHint').hidden = seq;
+    $('#seqBtns').hidden = true;
     /* the legend names the colours in use: those of what is traced, else those of the way chosen */
     $('#lgBefore').hidden = SEL && TR ? !TR.up.size && TR.dir !== 'before' : S.dir === 'after';
     $('#lgAfter').hidden = SEL && TR ? TR.edges.size <= TR.up.size && TR.dir !== 'after' : S.dir === 'before';
-    $('#dirSeg').hidden = !SEL || SEL.kind === 'pick';
+    $('#dirSeg').hidden = !SEL || SEL.kind === 'pick' || seq;
     ['before', 'after', 'both', 'just'].forEach(function (d) { $('#dir' + d.charAt(0).toUpperCase() + d.slice(1)).setAttribute('aria-pressed', String(S.dir === d)); });
-    if (open) {
+    if (open && seq) {
+      renderSeq(G);
+    } else if (open) {
       var sub = $('#selSub'), list = $('#pathList');
       list.textContent = '';
       $('#selBox').hidden = !SEL;
@@ -1769,7 +2080,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       return ok;
     }).then(function (ok) {
       if (!btn) return;
-      var plain = btn.id === 'copyPaths', was = btn.dataset.was || (plain ? 'Copy all' : btn.getAttribute('aria-label'));
+      var plain = btn.id === 'copyPaths' || btn.id === 'seqCopy', was = btn.dataset.was || (plain ? 'Copy all' : btn.getAttribute('aria-label'));
       btn.dataset.was = was;
       btn.setAttribute('aria-label', ok ? 'Copied' : 'Could not copy');
       if (plain) btn.textContent = ok ? 'Copied' : 'Could not copy';
@@ -1819,7 +2130,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     ul.textContent = '';
     FIND.list.forEach(function (r, i) {
       var li = h('li', { 'class': 'fo', role: 'option', id: 'fo' + i, 'aria-selected': String(i === 0) }, [
-        h('span', { 'class': 'fk', text: r.kind === 'edge' ? ('Arrow ' + tag(r.e)).trim() : r.n.group ? 'Group' : 'Box' }),
+        h('span', { 'class': 'fk', text: r.kind === 'edge' ? ((G.seq ? 'Message ' : 'Arrow ') + tag(r.e)).trim() : G.seq ? 'Participant' : r.n.group ? 'Group' : 'Box' }),
         h('span', { 'class': 'fn', text: r.kind === 'edge' ? ends(r.e) + (lbl(r.e) ? ' (' + lbl(r.e) + ')' : '') : r.n.label }),
         r.kind === 'node' && r.n.label !== r.n.id ? h('span', { 'class': 'fi', text: r.n.id }) : null]);
       li.addEventListener('click', function () { pickFind(i); });
@@ -1874,6 +2185,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     CUR.svg.setAttribute('viewBox', [VS.cx - z.W / (2 * VS.s), VS.cy - z.H / (2 * VS.s), z.W / VS.s, z.H / VS.s].map(r2).join(' '));
     zoomLbl.textContent = Math.round(VS.s * 100) + '%';
     mapSync();
+    syncHeads();
   }
   function fit() {
     if (!CUR) return;
@@ -1998,6 +2310,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   function clickOn(target, add) {
     if (!CUR || !CUR.G || !target || !target.closest) return;
     var eEl = target.closest('[data-fl-edge]'), nEl = target.closest('[data-fl-node]'), eid = eEl && eEl.getAttribute('data-fl-edge');
+    if (CUR.G.seq) add = false;   /* nothing to pick one at a time: a walk does that */
     if (eid && CUR.G.byId.has(eid)) { if (add) togglePick(eid); else select({ kind: 'edge', id: eid }); return; }
     if (add) return;
     if (nEl) {
@@ -2011,7 +2324,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   function exportSvg() {
     if (!CUR) return null;
     var B = CUR.CB, pad = 16, svg = CUR.svg.cloneNode(true);
-    svg.querySelectorAll('.fl-hits').forEach(function (e) { e.remove(); });
+    svg.querySelectorAll('.fl-hits,.fl-hit').forEach(function (e) { e.remove(); });
     svg.classList.remove('fl-anim');
     svg.classList.add('fl-export');
     var vb = [B.x - pad, B.y - pad, B.w + 2 * pad, B.h + 2 * pad];
@@ -2555,6 +2868,11 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   $('#panelClose').addEventListener('click', function () { S.pinned = false; keep(); if (SEL) select(null); else renderPanel(); });
   $('#allPaths').addEventListener('click', function () { choosePath(-1); });
   $('#copyPaths').addEventListener('click', copyAll);
+  $('#seqCopy').addEventListener('click', copySeq);
+  $('#seqWalk').addEventListener('click', function () {
+    if (WALK) walkStop(); else seqWalk(SEL && SEL.kind === 'edge' ? CUR.G.byId.get(SEL.id).num : 1);
+    stage.focus();   /* so the arrow keys go on from here */
+  });
   $('#focusBtn').addEventListener('click', focusOn);
   $('#focusAll').addEventListener('click', focusAll);
   $('#focusBack').addEventListener('click', focusBack);
@@ -2614,6 +2932,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
       else if (S.pinned) { S.pinned = false; keep(); renderPanel(); }
     } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       if (WALK) { e.preventDefault(); walkStep(e.key === 'ArrowRight' ? 1 : -1); }
+      else if (isSeq()) { e.preventDefault(); seqFrom(e.key === 'ArrowRight' ? 1 : -1); }
       else if (e.key === 'ArrowRight' && SEL && SEL.kind !== 'pick' && TR && TR.paths.length) { e.preventDefault(); walkStart(SEL.path >= 0 ? SEL.path : 0); }
     } else if (e.key === 'm' || e.key === 'M') toggleMap();
     else if (e.key === 'n' || e.key === 'N') toggleNums();

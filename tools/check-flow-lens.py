@@ -5,9 +5,10 @@
   FLOW_SHOTS=<folder> python -I tools/check-flow-lens.py   # also save screenshots of each layout
   python -I tools/check-flow-lens.py --only=standalone      # one section (repeat --only for more)
 
-The page draws Mermaid flowcharts with the vendored Mermaid (docs/vendor), numbers every arrow in walk order, and
+The page draws Mermaid flowcharts with the vendored Mermaid (docs/vendor), numbers every arrow as written, and
 lights up everything downstream of a clicked box or arrow, with the separate paths listed (or upstream, both ways, or
-just the clicked thing), and Ctrl+click picks arrows one at a time. It signs in to nothing and
+just the clicked thing), and Ctrl+click picks arrows one at a time. A sequence diagram is numbered, walked message by
+message, and shows one participant's messages on a click. It signs in to nothing and
 stores only its own settings and the last diagram. Every request that leaves the local server is aborted, and any
 host other than Google Fonts is reported as a failure, so a pass also proves it works with no internet. One section
 opens the built file straight from disk (file://), the way it is used offline on the laptop.
@@ -99,6 +100,72 @@ OWN_SOME = """flowchart TD
   C --> D[Check]
   D -->|ok| E[Limit]
   E -->|"4. forward"| F[Orders]"""
+# a sequence: a message to itself, an activation, a note, and an alt with two branches
+SEQ = """sequenceDiagram
+  actor U as User
+  participant W as Web app
+  participant O as Orders
+  participant D as Database
+  U->>W: Place order
+  W->>W: check the basket
+  W->>+O: POST /orders
+  Note over O,D: one transaction
+  O->>D: INSERT order
+  alt in stock
+    D-->>O: ok
+    O-->>W: 201 Created
+  else sold out
+    O-->>-W: 409 Conflict
+  end
+  W-->>U: Show the result"""
+# too wide for a phone, and its last message is on the other side from the two before it
+FAST = """sequenceDiagram
+  participant C as Customer
+  participant G as gateway
+  participant S as service discovery
+  participant O as orders
+  C->>G: POST /checkout
+  G->>S: where is orders?
+  S-->>G: 10.2.4.7, 10.2.4.9, 10.2.5.1
+  G->>O: POST /orders (traceparent forwarded)
+  O-->>G: 201 {id, status: PENDING}
+  G-->>C: 201"""
+# the rest of the syntax: autonumber, a group box, a created and destroyed participant, every arrow kind, par, loop,
+# critical, break, rect, <br> in a name, and a message with no text
+SEQ_RICH = """sequenceDiagram
+  autonumber
+  actor M as Meera
+  participant G as Gate<br>way
+  box Aqua Inner
+  participant O as Orders
+  end
+  M->>+G: POST /orders<br>key
+  G->>G: check ok
+  rect rgb(230, 240, 255)
+  G-)O: forward
+  O--xM: lost
+  end
+  G-->>-M: reply
+  loop every minute
+    create participant W as Worker
+    O->>W: wake
+    destroy W
+    W-->>O: done
+  end
+  par one
+    M->O: a
+  and two
+    M-->G: b
+  end
+  critical save
+    G<<->>O: both
+  option slow
+    M-xG: c
+  end
+  break gone
+    M--)G: d
+  end
+  M->>G: """
 OWN_BOXES = """flowchart TD
   A["1. Shop<br>search"] --> B["2. Book"]
   B -->|paid| C["3. Price"]
@@ -522,7 +589,7 @@ def own_numbers(s):
     text = clip_after(p, p.locator('#pathList .fl-copy').first)
     check(text == '1. Shop search → 2. Book → [paid] → 3. Price → 4. Ticket', 'a path reads by the boxes (%r)' % text)
     p.keyboard.press('Escape')
-    draw(p, 'sequenceDiagram\n  A->>B: hi')
+    draw(p, 'pie\n  "a" : 3\n  "b" : 5')
     check(p.locator('#numsBtn').is_disabled(), 'other diagram types have no numbers to show')
     s.clean()
 
@@ -551,6 +618,9 @@ OWN_YES = [('1. 2. 3.', chain(['1. a', '2. b', '3. c']), ['1', '2', '3']),
            ('1.1 1.2', chain(['1.1 a', '1.2 b', '2.1 c']), ['1.1', '1.2', '2.1']),
            ('bare', chain(['1 a', '2 b', '3 c']), ['1', '2', '3']),
            ('numbers alone', chain(['1', '2', '3']), ['1', '2', '3']),
+           ('1. 2. beside HTTP codes', chain(['1. POST', '2. save', '201 Created', '409 Conflict']), ['1', '2', '', '']),
+           ('1 2 3 beside HTTP codes', chain(['1 POST', '2 save', '3 reply', '201 Created']), ['1', '2', '3', '']),
+           ('1. 2. beside a count', chain(['1. POST', '2. save', '5 retries']), ['1', '2', '']),
            ('one skipped', chain(['1. a', '2. b', '4. c']), ['1', '2', '4']),
            ('written out of order', chain(['2. b', '1. a', '3. c']), ['1', '2', '3']),
            ('boxes 1. 2. 3.', boxes(['1. a', '2. b', '3. c']), ['', '']),
@@ -930,7 +1000,7 @@ def inputs(s):
     draw(p, EXAMPLE)
     check(not p.locator('#err').is_visible(), 'fixing it clears the message')
 
-    draw(p, 'sequenceDiagram\n  Alice->>Bob: Hi\n  Bob-->>Alice: Hello')
+    draw(p, 'classDiagram\n  Alice <|-- Bob\n  Bob --> Carol')
     check(p.locator('#stage > svg').count() == 1 and len(badges(p)) == 0, 'other diagram types are drawn, without numbers')
     check('flowchart' in p.locator('#note').inner_text(), 'with a note that tracing is for flowcharts (%r)' % p.locator('#note').inner_text())
     p.locator('#stage > svg').click()
@@ -1330,7 +1400,7 @@ def finding(s):
     check(view(p)[2] < s0 / 2, 'on a big diagram it zooms in to the box (view %d wide, was %d)' % (view(p)[2], s0))
     off = centre_offset(p, 'n12_7')
     check(abs(off[0]) <= 30 and abs(off[1]) <= 30, 'with the box in the middle (%s px off)' % off)
-    draw(p, 'sequenceDiagram\n  A->>B: hi')
+    draw(p, 'pie\n  "a" : 3\n  "b" : 5')
     check(p.locator('#findBtn').is_disabled(), 'there is nothing to find in other diagram types')
     s.clean()
 
@@ -1621,7 +1691,7 @@ def panes(s):
     check(p.locator('#panel').is_visible(), 'and a click opens it again: closing is not folding')
     p.keyboard.press('Escape')
 
-    draw(p, 'sequenceDiagram\n  A->>B: hi')
+    draw(p, 'pie\n  "a" : 3\n  "b" : 5')
     check(p.locator('#panelRail').is_hidden(), 'no strip for a diagram with nothing to trace')
     p.set_viewport_size({'width': 390, 'height': 844})
     draw(p, EXAMPLE)
@@ -1699,6 +1769,274 @@ def other_types(s):
     s.clean()
 
 
+# ------------------------------------------------------------------ sequence diagrams
+def cut_off(p):
+    """Words of the drawing that are (partly) off the stage, and how many there are in all."""
+    return p.evaluate("""()=>{const v=document.querySelector('#stage > svg'),s=document.querySelector('#stage').getBoundingClientRect();let cut=[],n=0;
+        v.querySelectorAll('text,foreignObject').forEach(e=>{const q=e.getBoundingClientRect();if(!q.width||!e.textContent.replace(/[\\u200b\\s]/g,''))return;
+          n++;if(q.left<s.left-1||q.right>s.right+1||q.top<s.top-1||q.bottom>s.bottom+1)cut.push(e.textContent.trim().slice(0,20));});return [cut,n];}""")
+
+
+WHOLE_TYPES = [('sequence', SEQ), ('state', 'stateDiagram-v2\n  [*] --> On\n  On --> Off: press\n  Off --> [*]'), ('class', 'classDiagram\n  A <|-- B\n  A : +x()\n  B --> C'),
+               ('entity', 'erDiagram\n  A ||--o{ B : has\n  B ||--|{ C : has'), ('gantt', 'gantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section S\n  one :a, 2026-01-01, 5d\n  two :b, after a, 5d'),
+               ('mindmap', 'mindmap\n  root\n    a\n    b\n      c'), ('timeline', 'timeline\n  title T\n  2020 : a\n  2021 : b\n  2022 : c'), ('pie', 'pie title P\n  "a" : 3\n  "b" : 5'),
+               ('quadrant', 'quadrantChart\n  title Q\n  x-axis Low --> High\n  y-axis Low --> High\n  P: [0.3, 0.6]'), ('git', 'gitGraph\n  commit\n  branch x\n  commit\n  checkout main\n  merge x'),
+               ('journey', 'journey\n  title T\n  section S\n    a: 5: Me\n    b: 3: Me'), ('xy chart', 'xychart-beta\n  title X\n  x-axis [a, b]\n  bar [1, 2]'),
+               ('C4', 'C4Context\n  title C\n  Person(a, "A", "x")\n  System(b, "B", "y")\n  Rel(a, b, "uses")')]
+
+
+def opens_whole(s):
+    """Until 17 Dec 2026 a sequence diagram was fitted to its first box only: it opened at 250 % on one participant,
+    and its SVG and PNG downloads were cut to that box."""
+    p = s.page
+    s.open()
+    for name, src in WHOLE_TYPES:
+        draw(p, src)
+        cut, n = cut_off(p)
+        check(n > 0 and not cut, '%s opens whole (%d of %d words off the screen: %s)' % (name, len(cut), n, cut[:4]))
+    draw(p, SEQ)
+    with p.expect_download() as d:
+        p.locator('#svgBtn').click()
+    root = ET.fromstring(open(d.value.path(), encoding='utf-8').read())
+    vb = [float(x) for x in re.split(r'[ ,]+', root.get('viewBox'))]
+    left = [e.get('class') for e in root.iter() if 'fl-hit' in (e.get('class') or '')]
+    check(left == [], 'the invisible click strips are left out of it (%s)' % left[:3])
+    check(vb[2] > 700 and vb[3] > 500, 'the SVG download of a sequence is the whole drawing (%s)' % vb)
+    with p.expect_download() as d:
+        p.locator('#pngBtn').click()
+    data = open(d.value.path(), 'rb').read()
+    check(int.from_bytes(data[16:20], 'big') > 1400 and int.from_bytes(data[20:24], 'big') > 1000, 'and so is the PNG (%d x %d)' % (int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big')))
+    s.clean()
+
+
+def seq_lit(p):
+    return p.evaluate("""()=>{const v=document.querySelector('#stage > svg'),u=a=>[...new Set(a)];
+        return {who:u([...v.querySelectorAll('[data-et="participant"].fl-lit')].map(e=>e.dataset.id)).sort(),
+          msgs:[...v.querySelectorAll('[data-et="message"].fl-lit')].map(e=>+e.dataset.flNum),
+          blue:[...v.querySelectorAll('[data-et="message"].fl-lit.fl-up')].map(e=>+e.dataset.flNum),
+          notes:v.querySelectorAll('[data-et="note"].fl-lit').length, dim:v.classList.contains('fl-dim')};}""")
+
+
+def msg_point(p, num, what='line'):
+    """Screen point on message N's line (a third of the way along) or in the middle of its text."""
+    return p.evaluate("""([n,w])=>{const l=[...document.querySelectorAll('#stage > svg [data-et="message"]')].find(e=>+e.dataset.flNum===n);
+        if(w==='text'){const r=l.previousElementSibling.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];}
+        const q=l.getPointAtLength(l.getTotalLength()*.35).matrixTransform(l.getScreenCTM());return [q.x,q.y];}""", [num, what])
+
+
+def rows(p):
+    return [' '.join(x.split()) for x in p.locator('#arrowList li').all_inner_texts()]
+
+
+def sequences(s):
+    s.ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=s.base.rstrip('/'))
+    p = s.page
+    s.open()
+    draw(p, SEQ)
+    check(p.locator('#note').is_hidden(), 'a sequence is no longer "shown as drawn"')
+    check('4 participants' in p.locator('#status').inner_text() and '8 messages' in p.locator('#status').inner_text(), 'the status counts it (%r)' % p.locator('#status').inner_text())
+
+    # numbers: down the page, at the sender's line
+    bs = badges(p)
+    check([b['num'] for b in bs] == list(range(1, 9)) and all(b['shown'] for b in bs), 'its messages are numbered 1 to 8 (%s)' % [b['num'] for b in bs])
+    check([(b['from'], b['to']) for b in bs][:4] == [('U', 'W'), ('W', 'W'), ('W', 'O'), ('O', 'D')], 'in time order')
+    at = p.evaluate("""()=>{const x=n=>{const r=document.querySelector('#stage > svg [data-et="life-line"][data-id="'+n+'"]').getBoundingClientRect();return r.x+r.width/2};
+        return [...document.querySelectorAll('#stage > svg .fl-badge')].map(b=>{const r=b.querySelector('rect').getBoundingClientRect();return Math.round(Math.abs(r.x+r.width/2-x(b.dataset.flFrom)))})}""")
+    check(max(at) <= 6, "each number sits on its sender's line (%s px off)" % at)
+    p.locator('#numsBtn').click()
+    check(not any(shown(p)) and not nums_on(p), 'the Numbers button hides them')
+    press(p, 'n')
+    check(all(shown(p)), 'and N brings them back')
+
+    # a participant: its own messages only
+    node_click(p, 'O')
+    L = seq_lit(p)
+    check(L['who'] == ['D', 'O', 'W'] and L['msgs'] == [3, 4, 5, 6, 7] and L['dim'], 'a click on Orders lights its messages and who they go to (%s)' % L)
+    check(L['blue'] == [3, 5], 'what it receives is blue (%s)' % L['blue'])
+    check(L['notes'] == 1, 'with the note that goes with them')
+    check(p.locator('#selTitle').inner_text() == 'Orders' and '2 messages in' in p.locator('#selStats').inner_text() and '3 messages out' in p.locator('#selStats').inner_text(),
+          'the side pane counts them (%r)' % p.locator('#selStats').inner_text())
+    r = rows(p)
+    check(len(r) == 5 and r[0].startswith('3 Web app → Orders') and 'POST /orders' in r[0], 'and lists them in order (%s)' % r)
+    check('alt: in stock' in r[3] and 'else: sold out' in r[4], 'each says which branch it is in (%s)' % r[3:])
+    check(not p.locator('#dirSeg').is_visible() and not p.locator('#focusBtn').is_visible(), 'Before, After and Show only are not offered: a sequence is one line in time')
+    text = clip_after(p, p.locator('#seqCopy'))
+    check(text.split('\n')[:2] == ['Messages of "Orders" · 5 messages', '3. Web app → Orders: POST /orders'] and text.endswith('7. Orders → Web app: 409 Conflict [else: sold out]'), 'Copy all copies them as text (%r)' % text)
+    p.keyboard.press('Escape')
+    check(not seq_lit(p)['dim'], 'Esc clears it')
+    q = p.locator('#stage > svg .actor-bottom[name="D"]').first.bounding_box()
+    p.mouse.click(q['x'] + q['width'] / 2, q['y'] + q['height'] / 2)
+    check(seq_lit(p)['msgs'] == [4, 5], 'the box at the bottom does the same (%s)' % seq_lit(p)['msgs'])
+    # level with message 3, on the User line itself
+    b = msg_point(p, 3)
+    x = p.evaluate("()=>{const r=document.querySelector('#stage > svg [data-et=\"life-line\"][data-id=\"U\"]').getBoundingClientRect();return r.x+r.width/2}")
+    p.mouse.click(x, b[1])
+    check(seq_lit(p)['msgs'] == [1, 8], 'and so does the line between them (%s)' % seq_lit(p)['msgs'])
+
+    # a message, by its line and by its text
+    p.mouse.click(*msg_point(p, 4))
+    L = seq_lit(p)
+    check(L['msgs'] == [4] and L['who'] == ['D', 'O'], 'a click on a message lights it and its two ends (%s)' % L)
+    check(p.locator('#selTitle').inner_text() == 'Message 4 · Orders → Database', 'the side pane names it (%r)' % p.locator('#selTitle').inner_text())
+    cur = p.locator('#arrowList button[aria-current="true"]')
+    check(len(rows(p)) == 8 and cur.count() == 1 and cur.inner_text().startswith('4'), 'and marks it in the list of all messages')
+    p.mouse.click(*msg_point(p, 7, 'text'))
+    check(seq_lit(p)['msgs'] == [7], "a click on a message's text works too (%s)" % seq_lit(p)['msgs'])
+    dash = p.evaluate("()=>getComputedStyle(document.querySelector('#stage > svg [data-et=\"message\"].fl-lit')).strokeDasharray")
+    check(re.findall(r'\d+', dash) == ['3', '3'], 'a reply stays dashed as drawn when lit (%r)' % dash)
+    p.mouse.click(*msg_point(p, 2, 'text'))
+    check(seq_lit(p)['msgs'] == [2], 'even where the text crosses a participant\'s line (%s)' % seq_lit(p)['msgs'])
+    q = p.locator('#stage > svg rect[class^="activation"]').bounding_box()
+    p.mouse.click(q['x'] + q['width'] / 2, q['y'] + q['height'] * .42)
+    check(p.locator('#selTitle').inner_text() == 'Orders', "a click on an activation bar picks its participant (%r)" % p.locator('#selTitle').inner_text())
+    p.locator('#arrowList button').nth(0).click()
+    check(seq_lit(p)['msgs'] == [3], 'a row in the list picks its message')
+    p.keyboard.press('Escape')
+
+    # walking it, message by message
+    press(p, 'ArrowRight')
+    settled(p)
+    step, text = p.locator('#walkStep'), p.locator('#walkText')
+    check(step.inner_text() == 'Step 1 of 8' and text.inner_text() == 'Message 1: User → Web app (Place order)', 'Right starts at the first message (%r, %r)' % (step.inner_text(), text.inner_text()))
+    check(seq_lit(p)['msgs'] == [1] and seq_lit(p)['who'] == ['U', 'W'], 'only that message is lit (%s)' % seq_lit(p))
+    for _ in range(4):
+        p.keyboard.press('ArrowRight')
+    check(step.inner_text() == 'Step 5 of 8' and 'alt: in stock' in text.inner_text() and seq_lit(p)['msgs'] == [5], 'Right goes on, and says which branch it is in (%r)' % text.inner_text())
+    past = p.evaluate("()=>[...document.querySelectorAll('#stage > svg [data-et=\"message\"].fl-past')].map(e=>+e.dataset.flNum)")
+    check(past == [1, 2, 3, 4], 'the messages already seen stay a little clearer than those to come (%s)' % past)
+    check(p.locator('#arrowList button[aria-current="true"]').inner_text().startswith('5'), 'the list follows')
+    p.keyboard.press('ArrowLeft')
+    check(step.inner_text() == 'Step 4 of 8', 'Left goes back')
+    for _ in range(9):
+        p.keyboard.press('ArrowRight')
+    check(step.inner_text() == 'Step 8 of 8' and p.locator('#walkNext').is_disabled(), 'it stops at the last message')
+    p.keyboard.press('Escape')
+    check(p.locator('#walkBar').is_hidden() and seq_lit(p)['msgs'] == [8], 'Esc stops and leaves that message picked')
+    p.mouse.click(*msg_point(p, 3))
+    p.keyboard.press('ArrowRight')
+    check(step.inner_text() == 'Step 4 of 8', 'from a picked message, Right goes to the next one (%r)' % step.inner_text())
+    p.keyboard.press('Escape'); p.keyboard.press('Escape')
+    node_click(p, 'O')
+    check('5' in p.locator('#seqWalk').inner_text(), "the side pane offers to walk a participant's messages (%r)" % p.locator('#seqWalk').inner_text())
+    p.locator('#seqWalk').click()
+    check(step.inner_text() == 'Step 1 of 5' and text.inner_text().startswith('Message 3:'), 'and walks only those (%r, %r)' % (step.inner_text(), text.inner_text()))
+    p.keyboard.press('Escape'); p.keyboard.press('Escape')
+
+    # find
+    press(p, '/')
+    p.locator('#findInput').fill('6')
+    res = p.locator('#findList [role=option]').all_inner_texts()
+    check(len(res) == 1 and 'Message 6' in res[0] and '201 Created' in res[0], 'Find takes a number (%s)' % res)
+    p.locator('#findInput').fill('order')
+    res = p.locator('#findList [role=option]').all_inner_texts()
+    check('Participant' in res[0] and 'Orders' in res[0] and any('Place order' in r for r in res), 'or words, of a participant or a message (%s)' % res)
+    p.keyboard.press('Enter')
+    check(p.locator('#selTitle').inner_text() == 'Orders', 'Enter picks it')
+    # an edit keeps what is picked; a flowchart after it is a flowchart again
+    draw(p, SEQ.replace('Orders', 'Order service'))
+    check(p.locator('#selTitle').inner_text() == 'Order service' and seq_lit(p)['msgs'] == [3, 4, 5, 6, 7], 'an edit keeps it picked')
+    p.keyboard.press('Escape')
+    draw(p, EXAMPLE)
+    node_click(p, 'Check')
+    check(p.locator('#pathList .fl-path').count() == 2 and p.locator('#dirSeg').is_visible() and not p.locator('#seqWalk').is_visible(), 'a flowchart after it traces as before')
+    p.locator('#focusBtn').click()
+    p.wait_for_timeout(400)
+    draw(p, SEQ)
+    check(len(badges(p)) == 8 and p.locator('#focusBar').is_hidden(), 'and a sequence after a part of a flowchart is whole')
+    s.clean()
+
+
+def sequence_syntax(s):
+    p = s.page
+    s.open()
+    draw(p, SEQ_RICH)
+    seen = p.evaluate("""()=>[...document.querySelectorAll('#stage > svg [data-et="message"]')].map(e=>[+e.dataset.flNum,e.dataset.from,e.dataset.to])""")
+    check([x[0] for x in seen] == list(range(1, 14)), 'every kind of message is known, 13 of 13 (%s)' % seen)
+    check(not any(shown(p)), "with autonumber on, Flow Lens adds no numbers of its own")
+    auto = "()=>[...document.querySelectorAll('#stage > svg .sequenceNumber')].map(e=>getComputedStyle(e).display!=='none')"
+    check(p.evaluate(auto) == [True] * 13 and nums_on(p), 'the 13 the diagram asked for are shown')
+    check(arrow_nums(p) == [str(i) for i in range(1, 14)], 'and used in the side pane')
+    r = rows(p)
+    check('Gate way' in r[0] and 'POST /orders key' in r[0], 'a <br> in a name or a message reads as a space (%r)' % r[0])
+    check('loop: every minute' in r[5] and 'and: two' in r[8] and 'critical: save' in r[9] and 'option: slow' in r[10] and 'break: gone' in r[11] and ':' not in r[12].replace('→', ''),
+          'every kind of block is named (%s)' % r[5:])
+    p.locator('#numsBtn').click()
+    check(p.evaluate(auto) == [False] * 13, 'the Numbers button hides those too')
+    p.locator('#numsBtn').click()
+    p.locator('#stage > svg [data-et="participant"][data-id="W"]').click()
+    check(seq_lit(p)['msgs'] == [6, 7], 'a participant created on the way can be picked (%s)' % seq_lit(p)['msgs'])
+    p.keyboard.press('Escape')
+    p.locator('#stage > svg .sequenceNumber').nth(2).click()
+    check(seq_lit(p)['msgs'] == [3], 'a click on a number the diagram drew picks its message (%s)' % seq_lit(p)['msgs'])
+    p.keyboard.press('Escape')
+    draw(p, SEQ_RICH.replace('  autonumber\n', ''))
+    over = p.evaluate("""()=>{const r=e=>e.getBoundingClientRect(),v=document.querySelector('#stage > svg'),w=[...v.querySelectorAll('text.actor')].map(r),hit=[];
+        v.querySelectorAll('.fl-badge').forEach(b=>{const q=r(b.querySelector('rect'));if(w.some(t=>t.width&&q.left<t.right&&q.right>t.left&&q.top<t.bottom&&q.bottom>t.top))hit.push(b.dataset.flEdge)});return hit}""")
+    check(len(badges(p)) == 13 and over == [], "without it Flow Lens's 13 numbers cover no participant's name (%s)" % over)
+    draw(p, SEQ_RICH.replace('autonumber', 'autonumber 10 5'))
+    check(arrow_nums(p)[:3] == ['10', '15', '20'], 'numbering from 10 in fives is used as drawn (%s)' % arrow_nums(p)[:3])
+    press(p, '/')
+    p.locator('#findInput').fill('15')
+    res = p.locator('#findList [role=option]').all_inner_texts()
+    check(len(res) == 1 and 'check ok' in res[0], 'and Find takes it (%s)' % res)
+    p.keyboard.press('Escape')
+    draw(p, SEQ.replace('Place order', '1. Place order').replace('check the basket', '2. check the basket').replace('POST', '3. POST'))
+    check(not any(shown(p)) and arrow_nums(p)[:4] == ['1', '2', '3', ''], 'messages numbered by hand keep those numbers (%s)' % arrow_nums(p))
+    press(p, 'n')
+    check(all(shown(p)), "and the button shows Flow Lens's")
+    draw(p, 'sequenceDiagram\n  participant A\n  participant B')
+    press(p, 'ArrowRight')
+    check(p.locator('#walkBar').is_hidden(), 'a sequence with no messages has nothing to walk, and nothing breaks')
+    draw(p, SEQ)
+    p.locator('#pageThemeBtn').click()
+    p.wait_for_timeout(600)
+    node_click(p, 'O')
+    check(seq_lit(p)['msgs'] == [3, 4, 5, 6, 7], 'it works on a dark page too')
+    s.clean()
+
+
+def sequence_phone(browser, base):
+    s = Session(browser, base, viewport=(390, 844))
+    try:
+        p = s.page
+        s.open()
+        long = SEQ + ''.join('\n  W->>O: ask %d\n  O-->>W: answer %d' % (i, i) for i in range(12))
+        draw(p, long)
+        px = p.evaluate("()=>{const t=document.querySelector('#stage > svg text.messageText');return +(parseFloat(getComputedStyle(t).fontSize)*t.getScreenCTM().a/document.querySelector('#stage > svg').ownerDocument.defaultView.visualViewport.scale).toFixed(1)}")
+        check(10 <= px <= 14, 'on a phone a sequence opens at a readable size (%s px)' % px)
+        check(on_stage(p, 'U'), 'at its first participant')
+        check(p.locator('#heads').is_hidden(), "the names are the drawing's own while they are on the screen")
+        three = long.replace('  participant D as Database\n', '').replace('Note over O,D', 'Note over O').replace('O->>D', 'O->>O').replace('D-->>O', 'O-->>O')
+        draw(p, three)
+        o = p.evaluate("()=>{const s=document.querySelector('#stage').getBoundingClientRect(),q=[...document.querySelectorAll('#stage > svg [data-et=\"participant\"]')].map(e=>e.getBoundingClientRect());return [Math.min(...q.map(r=>r.left))-s.left,s.right-Math.max(...q.map(r=>r.right))].map(Math.round)}")
+        check(min(o) >= 0, 'when its whole width is readable, every participant is on the screen (%s px to spare)' % o)
+        draw(p, long)
+        press(p, 'ArrowRight')
+        for _ in range(19):
+            p.keyboard.press('ArrowRight')
+        settled(p)
+        q = msg_point(p, 20)
+        check(in_view(p, q), 'walking brings each message into view (%s)' % q)
+        names = p.locator('#heads span').all()
+        vis = [n.inner_text() for n in names if n.is_visible()]
+        check(p.locator('#heads').is_visible() and 'Web app' in vis, 'and the names stay at the top once they have scrolled away (%s)' % vis)
+        over = p.evaluate("()=>{const x=document.querySelector('#stage > svg [data-et=\"life-line\"][data-id=\"W\"]').getBoundingClientRect(),h=[...document.querySelectorAll('#heads span')].find(e=>e.textContent==='Web app').getBoundingClientRect();return Math.round(Math.abs(x.x+x.width/2-h.x-h.width/2))}")
+        check(over <= 2, 'each over its own line (%d px off)' % over)
+        p.keyboard.press('Escape'); p.keyboard.press('Escape')
+        draw(p, FAST)
+        press(p, 'ArrowRight')
+        for _ in range(5):
+            p.keyboard.press('ArrowRight')
+        settled(p)
+        q = msg_point(p, 6)
+        check(p.locator('#walkStep').inner_text() == 'Step 6 of 6' and in_view(p, q), 'stepping faster than the view slides still ends on the message (%s)' % q)
+        wide = p.evaluate('()=>document.documentElement.scrollWidth-window.innerWidth')
+        check(wide <= 0, 'no sideways scroll (%d)' % wide)
+        s.clean()
+    finally:
+        s.close()
+
+
 # ------------------------------------------------------------------ show only part, walk a path, big drawings
 def drawn_boxes(p):
     """The ids of the boxes in the drawing (not the group frames)."""
@@ -1733,8 +2071,9 @@ def text_px(p):
 
 
 def on_stage(p, node):
-    """Is the whole box inside the visible stage?"""
-    return p.evaluate("""n=>{const g=[...document.querySelectorAll('#stage svg [data-fl-node]')].find(e=>e.dataset.flNode===n).getBoundingClientRect(),
+    """Is the whole box inside the visible stage? (A sequence draws each participant at the bottom too: the top one.)"""
+    return p.evaluate("""n=>{const all=[...document.querySelectorAll('#stage svg [data-fl-node]')].filter(e=>e.dataset.flNode===n),
+        g=(all.find(e=>e.dataset.et==='participant')||all[0]).getBoundingClientRect(),
         st=document.getElementById('stage').getBoundingClientRect();
         return g.left>=st.left-1&&g.right<=st.right+1&&g.top>=st.top-1&&g.bottom<=st.bottom+1;}""", node)
 
@@ -2210,7 +2549,8 @@ def main():
                                  ('find', finding, {}), ('copy', copying, {}), ('live files', live, {'init': PICK_STUB}),
                                  ('live editor look', live_look, {}), ('live editor look, dark', live_look_dark, {'scheme': 'dark'}),
                                  ('panes', panes, {}),
-                                 ('other diagram types', other_types, {}),
+                                 ('other diagram types', other_types, {}), ('opens whole', opens_whole, {}),
+                                 ('sequence', sequences, {}), ('sequence syntax', sequence_syntax, {}),
                                  ('show only part', focusing, {}), ('walk a path', walking, {}), ('big drawings', readable, {}),
                                  ('big diagram', big, {}), ('reduced motion', motion, {'motion': 'reduce'}),
                                  ('storage blocked', no_storage, {'init': BLOCK}), ('strip', strip, {})):
@@ -2221,6 +2561,7 @@ def main():
                     s.close()
             run_section('fit and zoom', fitting, browser, base)
             run_section('big drawings on a phone', readable_phone, browser, base)
+            run_section('sequence on a phone', sequence_phone, browser, base)
             run_section('from disk', from_disk, browser)
             run_section('standalone', standalone, browser)
             run_section('layouts', layouts, browser, base)

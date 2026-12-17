@@ -246,15 +246,16 @@ The repo is public and the address carries a real name, so the page has `noindex
 Phrases and guilt pairs are the `GROUPS` and `PAIRS` arrays at the top of the page's script. To check it:
 `python tools/check-steady-pace.py`. `PACE_SHOTS=<folder>` saves a screenshot of each layout.
 
-## Flow Lens: Mermaid flowcharts you can trace
+## Flow Lens: Mermaid flowcharts and sequence diagrams you can trace
 
 `docs/flow-lens.html`, built from `site/flow-lens.html`, is linked from Home's Career list. Paste Mermaid text, open
-files or a whole folder, or drop them on the page, and it draws the diagram fitted to the screen, then:
+files or a whole folder, or drop them on the page, and it draws the diagram fitted to the screen. For a flowchart
+(sequence diagrams have their own table below):
 
 | What | How it works |
 |---|---|
 | Numbers on the arrows | In the order the arrows are written in the text (since 17 Dec 2026), which is how diagrams drawn from code number theirs. Style → Number order can make it **Level by level** instead, as it was before: breadth-first from the start boxes (no arrow in), each box's arrows in the order written; loops with no start box continue from the first box written. The **Numbers** button on the zoom bar, or N, hides and shows them, and that is remembered. |
-| A diagram with its own numbers | Flow Lens adds none on top. When the arrow labels are numbered (`1. Save`, `(2) Save`, `3: Save`, `Step 4`, `5a.`, `1.2`, `F01`, circled or keycap digits, or plain `6 Save`), the side pane, Find, Copy and the walk use those numbers, and an arrow the diagram left unnumbered is named by its boxes. When at least half of the boxes are numbered instead, the arrows get no number at all. The status line and the side pane say so. The Numbers button (N) shows Flow Lens's numbers instead, for that diagram only: the next one opened starts with its own again; edits and live saves keep the choice. |
+| A diagram with its own numbers | Flow Lens adds none on top. When the arrow labels are numbered (`1. Save`, `(2) Save`, `3: Save`, `Step 4`, `5a.`, `1.2`, `F01`, circled or keycap digits, or plain `6 Save`), the side pane, Find, Copy and the walk use those numbers, and an arrow the diagram left unnumbered is named by its boxes. When at least half of the boxes are numbered instead, the arrows get no number at all. A plain number of 100 or more beside a numbered label (`201 Created` beside `1. POST`) is not taken for a step. The status line and the side pane say so. The Numbers button (N) shows Flow Lens's numbers instead, for that diagram only: the next one opened starts with its own again; edits and live saves keep the choice. |
 | Click a box or an arrow | **After** (the default) lights everything reachable after it, down to every end box, and fades the rest. **Before** lights, in blue, everything that leads into it, back to the start boxes. **Both** shows the two at once; an arrow on both sides (a loop through the pick) is drawn as the way on. The side panel lists each separate path, in reading order; a path stops at an end or start box, or where it meets a box it already passed ("loops back to X", "round a loop from X"). Click a path to show only it. At most 500 paths are listed each way. The choice of way is kept. |
 | Just this | The fourth choice beside Before, After and Both: a click lights only what you clicked. On an arrow: that arrow and its two boxes. On a box: the box, its own arrows one step each way (the ways in blue, the ways out orange) and the boxes at their other ends, listed under "Leads here" and "Goes on from here", one row per arrow. A self-loop counts as a way out. Copy all starts with "Arrows in and out of box …" or "Just arrow 3 (…)". The choice is kept, like the others. |
 | Pick arrows one at a time | Ctrl+click an arrow (its line, number or label; Shift+click and Cmd+click work too) to add it to the picked arrows; Ctrl+click a picked one to drop it. Only the picked arrows and their boxes light up, with each number ringed, whatever way is chosen. If an arrow was already selected by a plain click, it becomes the first pick. The panel lists them in the order picked, each with a copy button and a × that drops it; the title reads "Arrows 1, 4, 3", and Copy all gives "3 picked arrows" then one numbered line each. Ctrl+click on a box or on empty space changes nothing; a plain click starts afresh; Esc clears. Ctrl+click in the panel's list of arrows picks too. No walking (each row is one arrow). An edit keeps the picks that are still in the text. A phone has no Ctrl key, so picking needs a keyboard. |
@@ -273,12 +274,32 @@ files or a whole folder, or drop them on the page, and it draws the diagram fitt
 | Hiding the side panes | Each pane has a hide button in its header (the text on the left, the paths on the right). A hidden pane leaves a thin strip at the edge: click it to bring the pane back. The right strip shows how many paths the current trace has. Hidden stays hidden, also when you trace something and after a reload, until you open it again; the Text and Steps buttons in the bar do the same. The close button (×) is different: it clears the trace, and the next click opens the pane again. On a phone there are no strips; the bar's buttons do it. |
 | SVG and PNG | The whole drawing as shown (numbers, colours, highlight), PNG at twice the size. |
 
+A sequence diagram (since 17 Dec 2026; before that it was drawn cropped to one participant, on the page and in both
+downloads, and nothing in it could be clicked):
+
+| What | How it works |
+|---|---|
+| Numbers on the messages | 1, 2, 3 down the page, on the sender's line. With `autonumber` the numbers Mermaid drew are kept and used instead (whatever they start from or step by), and numbers typed into the messages are kept as in a flowchart. The Numbers button and N hide and show them. |
+| Walk through it | → starts at the first message (or goes on from the one picked) and lights one message and its two ends at a time; the ones already seen stay clearer than those to come. ← steps back, Esc stops. The bar at the top gives the message and the block it is in ("Message 5: Database → Orders (ok) · alt: in stock"). The view moves only when the message cannot be read where it is. |
+| Click a participant | Its top or bottom box, its line or an activation bar: only its messages stay lit, those it receives in blue and those it sends in orange, with their notes. The side pane lists them in order with the block each is in, and **Walk its messages** goes through only those. |
+| Click a message | Its line, its text or its number lights it and its two ends, and marks it in the side pane's list of all messages. A row in the list does the same. |
+| Find and Copy | `/` finds a participant or a message by its text, or a message by its number. **Copy all** copies the messages listed, one a line: `6. Orders → Web app: 201 Created [alt: in stock]`. |
+| Names at the top | Once the participants have scrolled off the top, their names stay there, each over its own line. |
+| Where it opens | Whole when its text is at least 9 px that way, else at the top at a readable size (9 to 11 px): as wide as the screen if that can be read, else at the participant who sends the first message. Same switch as for big drawings. |
+
+Before, After and Both, Show only this and Ctrl+click are not offered for a sequence: it is one line in time, so
+everything above a message is before it.
+
 How it knows the boxes and arrows: Mermaid's own parser (`mermaid.mermaidAPI.getDiagramFromText`, then the flowchart
 db's vertices, edges and subgraphs), matched to the drawing by id: a box's `<g>` is `<svg id>-<domId>`, an arrow's
 path carries `data-id` = the edge id; a self-loop is one such path under ELK and three paths named
 `<box>-cyclic-special-1/mid/2` under Dagre. Labels are HTML (`htmlLabels: true`), as in the Live Editor; Chrome still
 draws them into the PNG export without tainting the canvas (checked on Mermaid 12.4.1 in Dec 2026). Mermaid 12 writes
-an inline `stroke-dasharray` on every arrow under the neo look, so the traced-flow dashes are `!important`. Other diagram
+an inline `stroke-dasharray` on every arrow under the neo look, so the traced-flow dashes are `!important`. In a sequence
+the model is the db's `getActors()` and `getMessages()` (each message's kind is a number named in `LINETYPE`), and the
+drawing carries `data-et` and `data-id` on every participant, lifeline, message line and note; a message's text has no
+id but is drawn just before its line, and its `autonumber` just after. A sequence has no `g.root`, which is why it was
+once measured by its first `<g>`, a single participant. Other diagram
 types are drawn as they are, without numbers or tracing: the first official example of each of the 34 types in
 Mermaid 12.4.1's docs (class, sequence, ER, state, mindmap, architecture, block, C4, Cynefin, event modeling, Gantt, git,
 Ishikawa, kanban, packet, pie, quadrant, radar, the four railroad kinds, requirement, Sankey, swimlane, timeline,

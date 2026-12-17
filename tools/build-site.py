@@ -500,7 +500,7 @@ assert not _dupes, 'duplicate function declarations in steady pace (the later on
 wr('docs/steady-pace.html', sp)
 
 # ---------------------------------------------------------------- Flow Lens
-# A tool, not an app: it draws Mermaid flowcharts, numbers the arrows and traces paths, keeping only its settings and
+# A tool, not an app: it draws Mermaid flowcharts and sequences, numbers the arrows and traces paths, keeping only its settings and
 # the last diagram in this browser, so no Drive code. Mermaid itself is vendored (docs/vendor, see its README.txt), so
 # the built page also works offline, opened straight from disk. Linked from Home's Career list, like Steady Pace.
 fl = rd('site/flow-lens.html')
