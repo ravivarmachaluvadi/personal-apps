@@ -11,7 +11,9 @@
 <meta name="theme-color" content="#E9ECF1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14171C" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2215%22 fill=%22#E0562B%22/%3E%3Cpath d=%22M40 40l12.5 12.5%22 stroke=%22#FFFFFF%22 stroke-width=%228.5%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2228%22 cy=%2228%22 r=%2218.5%22 fill=%22#FFFFFF%22/%3E%3Cpath d=%22M28 24.5L21.5 33%22 stroke=%22#1C2129%22 stroke-width=%223.2%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M28 24.5L34.5 33%22 stroke=%22#E0562B%22 stroke-width=%223.2%22 stroke-linecap=%22round%22/%3E%3Crect x=%2223%22 y=%2216.5%22 width=%2210%22 height=%228%22 rx=%222.2%22 fill=%22#1C2129%22/%3E%3Ccircle cx=%2221%22 cy=%2235.5%22 r=%224%22 fill=%22#1C2129%22/%3E%3Ccircle cx=%2235%22 cy=%2235.5%22 r=%224%22 fill=%22#E0562B%22/%3E%3C/svg%3E">
-<script>/* the light/dark choice for this page on this device, applied before first paint */try{var pageTheme=JSON.parse(localStorage.getItem('flowlens.theme'));if(pageTheme==='light'||pageTheme==='dark')document.documentElement.setAttribute('data-theme',pageTheme);}catch(e){}</script>
+<script>/* the light/dark choice for this page on this device, applied before first paint. Inside Review Buddy (an IntelliJ
+   plugin, ?embed=1) the IDE's theme comes in the address instead (&theme=dark) and nothing of this device's is used */
+try{if(/[?&]embed=1(?:&|$)/.test(location.search)){document.documentElement.setAttribute('data-embed','');var ideTheme=/[?&]theme=(light|dark)(?:&|$)/.exec(location.search);if(ideTheme)document.documentElement.setAttribute('data-theme',ideTheme[1]);}else{var pageTheme=JSON.parse(localStorage.getItem('flowlens.theme'));if(pageTheme==='light'||pageTheme==='dark')document.documentElement.setAttribute('data-theme',pageTheme);}}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -244,6 +246,10 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
 @media (max-width:600px){
   #minimap{left:8px;bottom:56px}   /* above the zoom bar, which takes the bottom row */
 }
+/* inside Review Buddy: the diagram comes from the plugin, so no text, files, samples or page theme (the site's strip
+   leaves itself out when <html> has data-embed) */
+html[data-embed] #editor,html[data-embed] #edRail,html[data-embed] #editorBtn,html[data-embed] #sampleSel,html[data-embed] #openBtn,
+html[data-embed] #folderBtn,html[data-embed] #reopenBtn,html[data-embed] #pageThemeBtn,html[data-embed] #drop{display:none!important}
 @media (max-width:600px){
   .brand{font-size:0;gap:0;margin-right:0}
   #oneBtn,.zoombar .nlbl{display:none}
@@ -397,6 +403,10 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   var NS = 'http://www.w3.org/2000/svg';
   var CAP = 500;   /* paths listed at most; a lattice can have millions */
   var FL = window.FlowLens = { lastTraceMs: null, focusSource: null, gliding: false };
+  /* ?embed=1: shown inside Review Buddy (an IntelliJ plugin), which hands in each diagram and hears about double-clicks and
+     walk steps through FL.load / select / onOpen / onWalk / theme (set up at the end). Nothing of it changes the page
+     without ?embed=1, except that a page that defines window.FLOW_LENS_SOURCE opens that diagram */
+  var EMBED = document.documentElement.hasAttribute('data-embed'), HOOK = { open: null, walk: null };
   /* a drawing whose text would show smaller than MIN_TEXT px at Fit opens at READ_TEXT px instead (labels are 14 px) */
   var MIN_TEXT = 6, READ_TEXT = 11;
 
@@ -1028,7 +1038,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   async function draw(src, keepView) {
     var my = ++SEQ, holder = null;
     src = String(src == null ? '' : src).replace(/\r\n?/g, '\n');
-    save('src', src);
+    if (!EMBED) save('src', src);   /* the plugin's diagram is not this page's last one */
     if (!src.trim()) {
       if (CUR) CUR.svg.remove();
       CUR = null; SEL = null; TR = null; FOCUS = null; WALK = null;
@@ -1542,7 +1552,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     walkShow();
   }
   function walkStop() { if (!WALK) return; WALK = null; walkBar(); light(); if (isSeq()) renderPanel(); }
-  function walkShow() { walkBar(); light(); walkView(); }
+  function walkShow() { walkBar(); light(); walkView(); tellWalk(); }
   function walkBar() {
     $('#walkBar').hidden = !WALK;
     if (!WALK) return;
@@ -1934,10 +1944,12 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     if (!ownUsed()) return vis.sort(function (a, b) { return a.num - b.num; });
     return vis.every(function (x) { return x.own; }) ? vis.sort(function (a, b) { return a.ownV - b.ownV || a.own.localeCompare(b.own, undefined, { numeric: true }); }) : vis;
   }
-  function showPanel() { S.panelOff = false; if (!SEL) S.pinned = true; keep(); renderPanel(); }
+  /* inside Review Buddy the pane opens only from its button (and then stays): opened by a click it would move the drawing
+     between the two clicks of a double-click, and in a narrow tool window it takes half the height */
+  function showPanel() { S.panelOff = false; if (!SEL || EMBED) S.pinned = true; keep(); renderPanel(); }
   function hidePanel() { S.panelOff = true; S.pinned = false; keep(); renderPanel(); }
   function renderPanel() {
-    var G = CUR && CUR.G, open = !!G && !S.panelOff && (S.pinned || !!SEL);
+    var G = CUR && CUR.G, open = !!G && !S.panelOff && (S.pinned || (!!SEL && !EMBED));
     $('#panelBtn').setAttribute('aria-pressed', String(open));
     panel.hidden = !open;
     railMark(G, open);
@@ -2280,7 +2292,9 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     zoomAt(Math.exp(-e.deltaY * k * 0.0015), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
   stage.addEventListener('dblclick', function (e) {
-    if (e.target.closest('[data-fl-node],[data-fl-edge],.zoombar,#find,#minimap,#stageTop')) return;
+    if (e.target.closest('.zoombar,#find,#minimap,#stageTop')) return;
+    var hit = e.target.closest('[data-fl-node],[data-fl-edge]');
+    if (hit) { tell('open', hitInfo(hit)); return; }   /* a single click still traces; a double-click is for the embedding page */
     fit();
   });
 
@@ -2749,6 +2763,7 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
   window.addEventListener('drop', function (e) {
     if (!hasFiles(e)) return;
     e.preventDefault();
+    if (EMBED) return;   /* the plugin decides what is drawn; a dropped file must not open, nor replace the page */
     dragDepth = 0;
     $('#drop').hidden = true;
     var dt = e.dataTransfer, entries = [], hps = [], files = Array.from(dt.files || []);
@@ -2946,6 +2961,82 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     else if (e.key === ']') libStep(1);
   });
 
+  /* ---------------------------------------------------------------- embedded in Review Buddy */
+  /* what the embedding page is told: a box by its id, a flowchart arrow with its two ends, a sequence message by its
+     place in the text (1 = the first message written) */
+  function edgeInfo(e) {
+    return CUR.G.seq ? { kind: 'message', index: CUR.G.edges.indexOf(e) + 1, from: e.from, to: e.to } : { kind: 'edge', id: e.id, from: e.from, to: e.to };
+  }
+  function hitInfo(el) {
+    var G = CUR && CUR.G;
+    if (!G) return null;
+    if (el.hasAttribute('data-fl-node')) { var id = el.getAttribute('data-fl-node'); return G.nodes.has(id) ? { kind: 'node', id: id } : null; }
+    var eid = el.getAttribute('data-fl-edge'), e = G.edges.filter(function (x) { return x.id === eid; })[0];
+    return e ? edgeInfo(e) : null;
+  }
+  function tell(name, info) {
+    var fn = HOOK[name];
+    if (!fn || !info) return;
+    try { fn(info); } catch (err) { if (window.console) console.warn('Flow Lens: the embedding page failed on ' + name + ':', err); }
+  }
+  function tellWalk() {
+    if (!WALK || !HOOK.walk || !CUR || !CUR.G) return;
+    var p = walked(), e = p && p.edges[WALK.k - 1];
+    if (!e) return;
+    var info = edgeInfo(e);
+    info.step = WALK.k;
+    info.of = p.edges.length;
+    tell('walk', info);
+  }
+  /* a box the plugin selects is brought into view only when it is off screen, so the caret moving doesn't shake the view */
+  function intoView(el) {
+    if (!el) return;
+    var r = el.getBoundingClientRect(), z = stage.getBoundingClientRect();
+    if (r.left < z.left || r.top < z.top || r.right > z.right || r.bottom > z.bottom) zoomTo(el);
+  }
+  Object.assign(FL, {
+    /* draws a Mermaid text; { keepView: true } keeps the zoom and position, for a redraw of the same diagram */
+    load: function (src, opts) {
+      srcEl.value = String(src == null ? '' : src);
+      return draw(srcEl.value, !!(opts && opts.keepView && CUR));
+    },
+    /* lights a box by its id (as a click would), a sequence message as { message: k }, or nothing with null.
+       Says whether it found it */
+    select: function (what) {
+      if (!CUR || !CUR.G) return false;
+      if (what == null) { select(null); return true; }
+      var G = CUR.G;
+      if (typeof what === 'string') {
+        var n = G.nodes.get(what);
+        if (!n) return false;
+        select({ kind: 'node', id: what });
+        intoView(n.el);
+        return true;
+      }
+      if (G.seq && what && typeof what.message === 'number') {
+        var e = G.edges[what.message - 1];
+        if (!e || what.message < 1) return false;
+        select({ kind: 'edge', id: e.id });
+        return true;
+      }
+      return false;
+    },
+    onOpen: function (fn) { HOOK.open = typeof fn === 'function' ? fn : null; },
+    onWalk: function (fn) { HOOK.walk = typeof fn === 'function' ? fn : null; },
+    /* the IDE's light or dark theme, not saved as this device's choice */
+    theme: function (t) {
+      if (t !== 'light' && t !== 'dark') return false;
+      document.documentElement.setAttribute('data-theme', t);
+      themeChanged();
+      return true;
+    }
+  });
+  if (EMBED) {
+    var emptyEl = $('#empty');
+    emptyEl.textContent = '';
+    emptyEl.appendChild(h('div', {}, [h('b', { text: 'Nothing to show yet' }), 'The diagram appears here.']));
+  }
+
   /* ---------------------------------------------------------------- start */
   setEditor(S.editor);
   if (typeof mermaid === 'undefined') {
@@ -2953,13 +3044,16 @@ kbd{font:11px "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line
     done();
     return;
   }
-  if (window.indexedDB) {
+  if (window.indexedDB && !EMBED) {
     idb('readonly', function (st) { return st.get('last'); }).then(function (v) {
       if (v && v.handles && v.handles.length && !LAST) { LAST = v; showReopen(); }
     }).catch(function () { /* no storage here: nothing to reopen */ });
   }
-  var first = load('src', null);
-  srcEl.value = typeof first === 'string' && first.trim() ? first : SAMPLES[0].src;
+  /* the plugin hands its diagram in later (FL.load); a page that defines FLOW_LENS_SOURCE (the plugin's fallback, a copy
+     opened in a normal browser) opens that one; otherwise the last diagram, or the first sample */
+  var given = typeof window.FLOW_LENS_SOURCE === 'string' ? window.FLOW_LENS_SOURCE : null;
+  var first = given != null ? given : EMBED ? '' : load('src', null);
+  srcEl.value = given != null || EMBED ? first : typeof first === 'string' && first.trim() ? first : SAMPLES[0].src;
   draw(srcEl.value);
 })();
 </script>

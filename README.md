@@ -332,6 +332,22 @@ written into it, its icon is a data URI, and the Google Fonts links are dropped,
 and needs nothing beside it: copy it anywhere and double-click it. It is a snapshot, so run the command again after
 changing Flow Lens. `check-flow-lens.py --only=standalone` makes one in a temporary folder and checks it.
 
+**Embed mode (`?embed=1`), for Review Buddy:** Review Buddy is a separate project, an IntelliJ plugin that shows code
+paths as diagrams. It carries the standalone file and shows it inside the IDE with `?embed=1&theme=dark` (or `light`).
+The page without `?embed=1` is unchanged.
+
+| | In embed mode |
+|---|---|
+| Hidden | The text pane, Samples, Open, Folder, Reopen, the light/dark button and the strip. A dropped file is ignored. Style, Steps, Find, the map, Numbers, walk and SVG/PNG stay |
+| Starts | Empty ("Nothing to show yet"). It never opens the last diagram and never saves the plugin's, and it doesn't use this device's saved theme |
+| Steps pane | Opens only from its button, then stays. Opened by a click, it would move the drawing between the two clicks of a double-click |
+| Calls the plugin makes | `FlowLens.load(src, {keepView})`, `FlowLens.select(id)` or `select({message: k})` (says whether it found it; brings an off-screen box into view), `FlowLens.theme('light' or 'dark')` |
+| What the plugin hears | `FlowLens.onOpen(fn)`: a double-click on a box `{kind:'node', id}`, an arrow `{kind:'edge', id, from, to}` or a sequence message `{kind:'message', index, from, to}` (index 1 = the first message written). `FlowLens.onWalk(fn)`: each walk step, the same plus `step` and `of`. A callback that throws is logged as a warning and the page carries on |
+
+A page that defines `window.FLOW_LENS_SOURCE` before Flow Lens starts opens that diagram (embed mode or not). That is the
+plugin's fallback when the IDE has no built-in browser: a copy opened in a normal one. `check-flow-lens.py
+--only=embed` checks all of it, on the served page and on a standalone file opened from disk.
+
 To check it: `python -I tools/check-flow-lens.py` (several minutes, headless Chrome, every outside request blocked;
 one section opens the file from disk, and real drops go through Chrome's own drag input over CDP). Chrome's pickers
 are its own dialogs, which a test cannot click, so the live-files section drops a real folder or file, keeps its

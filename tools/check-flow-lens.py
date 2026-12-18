@@ -4,6 +4,7 @@
   python -I tools/check-flow-lens.py --headed   # watch it
   FLOW_SHOTS=<folder> python -I tools/check-flow-lens.py   # also save screenshots of each layout
   python -I tools/check-flow-lens.py --only=standalone      # one section (repeat --only for more)
+  python -I tools/check-flow-lens.py --only=embed           # the embed mode Review Buddy (an IntelliJ plugin) uses
 
 The page draws Mermaid flowcharts with the vendored Mermaid (docs/vendor), numbers every arrow as written, and
 lights up everything downstream of a clicked box or arrow, with the separate paths listed (or upstream, both ways, or
@@ -15,7 +16,7 @@ opens the built file straight from disk (file://), the way it is used offline on
 
 Exit code 0 means every check passed; each failure is printed with the section it came from.
 """
-import functools, http.server, os, pathlib, re, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.parse
+import functools, http.server, json, os, pathlib, re, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.parse
 import xml.etree.ElementTree as ET
 from playwright.sync_api import sync_playwright
 
@@ -2499,6 +2500,204 @@ def standalone(browser):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+# ------------------------------------------------------------------ embed mode (Review Buddy, an IntelliJ plugin)
+# What Review Buddy hands Flow Lens for its demo branch: the snapshots in its MermaidGeneratorTest, copied as they are.
+# The boxes carry their own change colours (classDef), which must win over Flow Lens's role colours.
+RB_FLOW = """flowchart TD
+  ep(["POST /orders"])
+  n1["OrderController.create<br>Signature changed"]
+  n2["OrderService.placeOrder<br>Signature changed"]
+  n3["OrderService.calculateTotal<br>Modified"]
+  n4["OrderService.applyDiscount<br>Added"]
+  n5["DiscountPolicy.apply<br>Added"]
+  n6["OrderRepository.save<br>outside this project"]
+  ep --> n1
+  n1 --> n2
+  n2 --> n3
+  n2 --> n4
+  n4 --> n5
+  n2 --> n6
+  classDef added fill:#DCF3E2,stroke:#2E9E4F,color:#12361E
+  classDef modified fill:#FFEFD1,stroke:#C98500,color:#3D2A00
+  classDef signature fill:#FCE1DE,stroke:#CF4338,color:#3F0F0B
+  classDef outside fill:#ECEFF3,stroke:#8A93A0,color:#454D59,stroke-dasharray:4 3
+  class n4,n5 added
+  class n3 modified
+  class n1,n2 signature
+  class n6 outside"""
+RB_SEQ = """sequenceDiagram
+  autonumber
+  actor c as Client
+  participant p1 as OrderController
+  participant p2 as OrderService
+  participant p3 as DiscountPolicy
+  participant p4 as OrderRepository
+  rect rgba(207, 67, 56, 0.16)
+    c->>p1: POST /orders → create · Signature changed
+  end
+  rect rgba(207, 67, 56, 0.16)
+    p1->>p2: placeOrder · Signature changed
+  end
+  rect rgba(201, 133, 0, 0.18)
+    p2->>p2: calculateTotal · Modified
+  end
+  rect rgba(46, 158, 79, 0.16)
+    p2->>p2: applyDiscount · Added
+  end
+  rect rgba(46, 158, 79, 0.16)
+    p2->>p3: apply · Added
+  end
+  p2->>p4: save · outside this project"""
+EMBED_HIDDEN = ('#editor', '#editorBtn', '#sampleSel', '#openBtn', '#folderBtn', '#reopenBtn', '#pageThemeBtn', '#edRail', '.appnav')
+EMBED_KEPT = ('#styleMenu', '#panelBtn', '#svgBtn', '#pngBtn', '#findBtn', '#mapBtn', '#numsBtn')
+
+
+def fl_load(p, src, keep=False):
+    """Hand Flow Lens a diagram the way the plugin does, and wait until it is drawn."""
+    n = renders(p)
+    p.evaluate('([s,k])=>{window.FlowLens.load(s,{keepView:k});}', [src, keep])
+    redrawn(p, n)
+
+
+def seq_ids(p):
+    """The messages of a drawn sequence, in the order written: their Flow Lens ids."""
+    return p.evaluate("""()=>{const out=[];document.querySelectorAll('#stage svg .fl-msg[data-fl-edge]').forEach(e=>{
+        if(!out.includes(e.dataset.flEdge))out.push(e.dataset.flEdge);});return out;}""")
+
+
+def embedded(p, where):
+    """The checks shared by the served page and the standalone file the plugin carries."""
+    hidden = [sel for sel in EMBED_HIDDEN if p.locator(sel).count() and any(p.locator(sel).nth(i).is_visible() for i in range(p.locator(sel).count()))]
+    check(hidden == [], '%s: no text pane, samples, files, page theme button or site strip (%s still shows)' % (where, hidden))
+    kept = [sel for sel in EMBED_KEPT if not p.locator(sel).is_visible()]
+    check(kept == [], '%s: style, steps, SVG/PNG, find, map and numbers stay (%s missing)' % (where, kept))
+    check(badges(p) == [] and p.locator('#empty').is_visible() and 'Paste' not in p.locator('#empty').inner_text(),
+          '%s: it opens empty, not with a sample or the last diagram, and asks for no pasting (%r)' % (where, p.locator('#empty').inner_text()))
+    check(p.evaluate("()=>document.documentElement.getAttribute('data-theme')") == 'dark', '%s: &theme=dark from the plugin wins over the device' % where)
+
+    fl_load(p, RB_FLOW)
+    check(drawn_boxes(p) == ['ep', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6'], '%s: FlowLens.load draws the plugin\'s flowchart (%s)' % (where, drawn_boxes(p)))
+    check(len(badges(p)) == 6, '%s: with its 6 arrows numbered (%d)' % (where, len(badges(p))))
+    own = {n: fills(p, n) for n in ('n1', 'n3', 'n4', 'n6')}
+    want = {'n1': 'rgb(252, 225, 222)', 'n3': 'rgb(255, 239, 209)', 'n4': 'rgb(220, 243, 226)', 'n6': 'rgb(236, 239, 243)'}
+    check(all(want[n] in own[n] for n in want), '%s: the change colours stay, not role colours (%s)' % (where, own))
+    check(p.evaluate("()=>localStorage.getItem('flowlens.src')") is None, '%s: the plugin\'s diagram is not saved as the page\'s last one' % where)
+
+    check(p.evaluate("()=>window.FlowLens.select('n4')") is True, '%s: select() says it found the box' % where)
+    check('n4' in lit(p)['nodes'] and p.locator('#stage svg [data-fl-node="n4"].fl-sel').count() > 0, '%s: and lights it (%s)' % (where, lit(p)))
+    check(not p.locator('#panel').is_visible(), '%s: without opening the Steps pane over the drawing' % where)
+    check(p.evaluate("()=>window.FlowLens.select('nope')") is False, '%s: an unknown box is refused' % where)
+    p.evaluate('()=>window.FlowLens.select(null)')
+    check(lit(p)['nodes'] == [], '%s: select(null) clears it' % where)
+
+    p.evaluate('()=>{window.opened=[];window.FlowLens.onOpen(x=>window.opened.push(x));}')
+    p.locator('#stage svg [data-fl-node="n4"]').first.dblclick()
+    check(p.evaluate('()=>window.opened') == [{'kind': 'node', 'id': 'n4'}], '%s: a double-click on a box tells the plugin which (%s)' % (where, p.evaluate('()=>window.opened')))
+    x, y = edge_point(p, 'L_n2_n4_0')
+    p.mouse.dblclick(x, y)
+    check(p.evaluate('()=>window.opened.slice(1)') == [{'kind': 'edge', 'id': 'L_n2_n4_0', 'from': 'n2', 'to': 'n4'}],
+          '%s: and on an arrow, with its two ends (%s)' % (where, p.evaluate('()=>window.opened.slice(1)')))
+    check(not p.locator('#panel').is_visible(), '%s: a click lights the paths but leaves the Steps pane shut, so the drawing stays put' % where)
+    p.locator('#panelBtn').click()
+    check(p.locator('#panel').is_visible(), '%s: the Steps button opens it' % where)
+    p.locator('#stage svg [data-fl-node="n3"]').first.dblclick()
+    check(p.evaluate('()=>window.opened.slice(2)') == [{'kind': 'node', 'id': 'n3'}] and p.locator('#panel').is_visible(),
+          '%s: and with it open a double-click still reaches the plugin (%s)' % (where, p.evaluate('()=>window.opened.slice(2)')))
+    p.locator('#panelBtn').click()
+    p.evaluate('()=>window.FlowLens.onOpen(()=>{throw new Error("plugin failed")})')
+    p.locator('#stage svg [data-fl-node="n5"]').first.dblclick()
+    check(p.locator('#stage svg [data-fl-node="n5"]').count() > 0, '%s: a failing plugin callback doesn\'t break the page' % where)
+
+    p.evaluate('()=>window.FlowLens.select(null)')
+    p.evaluate('()=>{window.walked=[];window.FlowLens.onWalk(x=>window.walked.push(x));}')
+    node_click(p, 'ep')
+    p.keyboard.press('ArrowRight')
+    p.keyboard.press('ArrowRight')
+    w = p.evaluate('()=>window.walked')
+    check(len(w) == 2 and w[0]['kind'] == 'edge' and w[0]['id'] == 'L_ep_n1_0' and (w[0]['from'], w[0]['to'], w[0]['step']) == ('ep', 'n1', 1)
+          and (w[1]['to'], w[1]['step']) == ('n2', 2) and w[0]['of'] >= 3, '%s: each step of a walk tells the plugin where it is (%s)' % (where, w))
+    p.keyboard.press('Escape')
+    p.keyboard.press('Escape')
+
+    p.keyboard.press('+')
+    p.keyboard.press('+')
+    settled(p)
+    before = view(p)
+    fl_load(p, RB_FLOW.replace('Added"]', 'Added "]'), keep=True)
+    check(view(p) == before, '%s: a redraw of the same flow keeps the view (%s, %s)' % (where, before, view(p)))
+    fl_load(p, RB_FLOW)
+    settled(p)
+    check(view(p) != before, '%s: a new diagram is fitted again' % where)
+
+    fl_load(p, RB_SEQ)
+    ids = seq_ids(p)
+    check(len(ids) == 6, '%s: the plugin\'s sequence draws its 6 messages (%s)' % (where, ids))
+    if len(ids) == 6:
+        p.evaluate('()=>{window.opened=[];window.FlowLens.onOpen(x=>window.opened.push(x));}')
+        p.locator('#stage svg .fl-msg[data-fl-edge="%s"]' % ids[4]).first.dblclick()
+        check(p.evaluate('()=>window.opened') == [{'kind': 'message', 'index': 5, 'from': 'p2', 'to': 'p3'}],
+              '%s: a double-click on message 5 says message 5, as written in the text (%s)' % (where, p.evaluate('()=>window.opened')))
+        check(p.evaluate('()=>window.FlowLens.select({message:5})') is True, '%s: select({message:5}) finds it' % where)
+        p.evaluate('()=>{window.walked=[];}')
+        p.keyboard.press('ArrowRight')
+        w = p.evaluate('()=>window.walked')
+        check(len(w) == 1 and (w[0]['kind'], w[0]['index'], w[0]['from'], w[0]['to'], w[0]['step']) == ('message', 6, 'p2', 'p4', 6),
+              '%s: walking on from it reports message 6 (%s)' % (where, w))
+        check(p.evaluate('()=>window.FlowLens.select({message:9})') is False, '%s: a message that isn\'t there is refused' % where)
+
+    p.evaluate("()=>window.FlowLens.theme('light')")
+    check(p.evaluate("()=>document.documentElement.getAttribute('data-theme')") == 'light', '%s: theme() follows the IDE\'s theme' % where)
+    check(p.evaluate("()=>localStorage.getItem('flowlens.theme')") is None, '%s: without saving it as the page\'s own choice' % where)
+    fl_load(p, '')
+    check(p.locator('#empty').is_visible() and badges(p) == [], '%s: an empty diagram clears the drawing' % where)
+
+
+def embed(browser, base):
+    """?embed=1 is how Review Buddy shows Flow Lens inside IntelliJ: the plugin hands it each diagram through
+    window.FlowLens, and hears about double-clicks and walk steps so it can open the code. The public page is unchanged."""
+    s = Session(browser, base, viewport=(640, 720))   # about a tool window's size
+    try:
+        s.page.goto(s.base + PAGE + '?embed=1&theme=dark')
+        s.page.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
+        embedded(s.page, 'served')
+        over = s.page.evaluate('()=>document.documentElement.scrollWidth-window.innerWidth')
+        check(over <= 0, 'no sideways scroll at 640 px (%d px over)' % over)
+        s.clean()
+    finally:
+        s.close()
+
+    # without ?embed=1 nothing of it shows, and the plugin's fallback (a normal browser) can hand a diagram in
+    s = Session(browser, base, init='window.FLOW_LENS_SOURCE = %s;' % json.dumps(RB_FLOW))
+    try:
+        s.open()
+        p = s.page
+        check(p.locator('#editor').is_visible() and p.locator('#sampleSel').is_visible(), 'the normal page still has its text and samples')
+        check(drawn_boxes(p) == ['ep', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6'] and p.locator('#src').input_value() == RB_FLOW,
+              'window.FLOW_LENS_SOURCE opens that diagram, text and all (%s)' % drawn_boxes(p))
+        s.clean()
+    finally:
+        s.close()
+
+    # the standalone file is what the plugin carries: the same, opened from disk
+    tmp = tempfile.mkdtemp()
+    out = os.path.join(tmp, 'web', 'flow-lens.html')
+    try:
+        r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'standalone-flow-lens.py'), out], capture_output=True, text=True)
+        if not check(r.returncode == 0, 'the standalone file is written (%s)' % (r.stdout + r.stderr).strip()[-200:]):
+            return
+        s = Session(browser, None, viewport=(640, 720))
+        try:
+            s.page.goto(pathlib.Path(out).as_uri() + '?embed=1&theme=dark')
+            s.page.wait_for_function("()=>+document.documentElement.dataset.flRenders>0", timeout=60000)
+            embedded(s.page, 'standalone')
+            check(s.blocked == [], 'standalone: it asked for nothing outside the file (%s)' % s.blocked[:3])
+            check(s.errors == [], 'standalone: no page errors (%s)' % s.errors[:3])
+        finally:
+            s.close()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def layouts(browser, base):
     for scheme in ('light', 'dark'):
         for w, h in ((390, 844), (768, 1000), (1280, 800)):
@@ -2564,6 +2763,7 @@ def main():
             run_section('sequence on a phone', sequence_phone, browser, base)
             run_section('from disk', from_disk, browser)
             run_section('standalone', standalone, browser)
+            run_section('embed', embed, browser, base)
             run_section('layouts', layouts, browser, base)
             browser.close()
     finally:

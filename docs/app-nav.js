@@ -280,6 +280,9 @@
     }
   }
 
+  /* a page shown inside another app gets no strip: Flow Lens marks <html data-embed> when Review Buddy, an IntelliJ
+     plugin, shows it with ?embed=1 */
+  if (document.documentElement.hasAttribute('data-embed')) return;
   if (document.body) build();
   else document.addEventListener('DOMContentLoaded', build);
 })();
