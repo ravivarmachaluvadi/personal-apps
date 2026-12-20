@@ -30,7 +30,7 @@ var PRECACHE = [
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'data/keycap-atlas.json',
   'asana-rounds.html', 'drop-tray.html', 'strongroom.html', 'hack-shelf.html', 'shoebox.html',
   'tally-board.html', 'spine-bell.html', 'dumbbell-dojo.html', 'keycap-atlas.html', 'event-log.html',
-  'sign-desk.html', 'order-again.html', 'steady-pace.html', 'flow-lens.html'
+  'sign-desk.html', 'order-again.html', 'time-took.html', 'steady-pace.html', 'flow-lens.html'
 ];
 var WAIT_MS = 4000, BAD_MS = 30000;
 var badUntil = 0;   // the network failed or was slow a moment ago: until then, a page's files go out from the saved copy at once

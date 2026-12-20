@@ -1,4 +1,4 @@
-/* app-nav.js — the strip across the top of every Personal Apps page: Home, the twelve apps, then Games.
+/* app-nav.js — the strip across the top of every Personal Apps page: Home, the thirteen apps, then Games.
  *
  * tools/build-site.py puts <script src="app-nav.js"></script> right after each app page's <body>, and Home has
  * it by hand, so the strip is in place before the page's own content is parsed and nothing jumps on load.
@@ -49,7 +49,8 @@
     { file: 'keycap-atlas.html', name: 'Keycap Atlas', short: 'Keycap', icon: '⌨️' },
     { file: 'event-log.html', name: 'Event Log', short: 'Event Log', icon: '🗓️' },
     { file: 'sign-desk.html', name: 'Sign Desk', short: 'Sign', icon: '✍️' },
-    { file: 'order-again.html', name: 'Order Again', short: 'Order', icon: '🍽️' }
+    { file: 'order-again.html', name: 'Order Again', short: 'Order', icon: '🍽️' },
+    { file: 'time-took.html', name: 'Time Took', short: 'Took', icon: '⏳' }
   ];
   var NS = 'http://www.w3.org/2000/svg';
   var ICON = { home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z', back: 'M15 5l-7 7 7 7' };
@@ -69,9 +70,10 @@
     if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
   }
 
-  /* items are padded 5 px a side with no gap between them (9 px until Sign Desk made eleven apps, then 7 px with a
-     2 px gap until Order Again made twelve): at 1280 px every name then fits, with about 33 px to spare in Chrome on
-     Windows (measured Dec 2026); when they do not fit, the strip shows icons only (appnav-compact) */
+  /* items are padded 4 px a side with no gap between them and 4 px between icon and name (9 px padding until Sign
+     Desk made eleven apps, then 7 px with a 2 px gap until Order Again made twelve, then 5 px and a 6 px icon gap until
+     Time Took made thirteen): at 1280 px every name then fits, with about 27 px to spare in Chrome on Windows
+     (measured 20 Dec 2026); when they do not fit, the strip shows icons only (appnav-compact) */
   var CSS = '.appnav{display:block;position:sticky;top:0;z-index:15;margin:0;padding:0;background:var(--surface,#fff);color:var(--text,#1c2129);' +
       'border-bottom:1px solid var(--line,#d4d9e1);font:600 13.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0;' +
       '-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;text-align:left}' +
@@ -80,8 +82,8 @@
     '.appnav-list{display:flex;align-items:center;gap:0;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;position:relative}' +
     '.appnav-list::-webkit-scrollbar{display:none}' +
     '.appnav-list.appnav-more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}' +
-    '.appnav a.appnav-item,.appnav button.appnav-back{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;box-sizing:border-box;' +
-      'min-width:38px;height:38px;margin:0;padding:0 5px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;' +
+    '.appnav a.appnav-item,.appnav button.appnav-back{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;box-sizing:border-box;' +
+      'min-width:38px;height:38px;margin:0;padding:0 4px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;' +
       'text-decoration:none;white-space:nowrap;cursor:pointer;box-shadow:none}' +
     '.appnav a.appnav-item:hover,.appnav button.appnav-back:hover{background:var(--surface-2,#f2f4f7);text-decoration:none}' +
     '.appnav a.appnav-item[aria-current="page"]{background:var(--surface-2,#f2f4f7);box-shadow:inset 0 -3px 0 var(--accent,#e0562b)}' +

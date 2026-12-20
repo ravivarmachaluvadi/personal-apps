@@ -1,9 +1,9 @@
 # Personal Apps
 
-Twelve single-file web apps that keep everything in **your own Google Drive**, not in any app's database. Eleven
+Thirteen single-file web apps that keep everything in **your own Google Drive**, not in any app's database. Twelve
 of them store their data as one JSON file each (Drop Tray also keeps the pictures and files you send through it,
 Sign Desk the signed copies you choose to keep, and Order Again the dish photos, as ordinary files beside its JSON
-file); the twelfth,
+file); the thirteenth,
 **Shoebox**, is a calmer way to look after the photos and PDFs already in your Drive. Open them from a laptop or a phone, sign in with Google once per device, and every device sees the
 same data. The **Continue with Google** button sits in the header of every page; until you tap it on a device,
 that device keeps its data only in its own browser (the header then says *changes waiting*).
@@ -22,12 +22,13 @@ that device keeps its data only in its own browser (the header then says *change
 | Drop Tray | `docs/drop-tray.html` | `drop-tray.json` — text you sent between devices; pictures and files in `Drop Tray/` ([details](#drop-tray-one-clipboard-for-all-your-devices)) |
 | Sign Desk | `docs/sign-desk.html` | `sign-desk.json` — your named signatures and initials, and the clear-after setting; signed copies you keep in `Sign Desk/` ([details](#sign-desk-sign-a-pdf-or-a-photo-anywhere)) |
 | Order Again | `docs/order-again.html` | `order-again.json` — restaurants, the dishes tried at each and how they were; dish photos in `Order Again/` ([details](#order-again-the-dish-worth-ordering-again)) |
+| Time Took | `docs/time-took.html` | `time-took.json` — activities and every timing of them: details, trip legs, running timers ([details](#time-took-how-long-things-take)) |
 
-`docs/index.html` is the **Home** page: today's to-dos (`home.json`), then a launcher for all twelve apps, the
+`docs/index.html` is the **Home** page: today's to-dos (`home.json`), then a launcher for all thirteen apps, the
 Learning Hub, career links, the tools that run only on this laptop, and the games. In a browser tab every link
 opens in a new tab, so Home stays open (the build checks every link). It can be installed on a phone as an app;
 see [Home](#home-todays-to-dos-and-every-link). Every page, Home included, has a strip across the top with Home and
-all twelve apps; see [Moving between apps](#moving-between-apps-the-strip-home-and-back). `docs/drive-sync.js` is the shared storage layer; `docs/config.js`
+all thirteen apps; see [Moving between apps](#moving-between-apps-the-strip-home-and-back). `docs/drive-sync.js` is the shared storage layer; `docs/config.js`
 holds the one setting you must fill in (the Google OAuth client ID).
 
 ## How the storage works
@@ -76,7 +77,7 @@ On a phone: open the site, sign in, and use *Install app* (see [Home](#home-toda
 | Section | What it holds |
 |---|---|
 | Today | The to-do list: add (with an optional due date), tick, untick, delete with *Undo*, and *Paste a list* (one to-do per line; `-`, `*`, `1.` and `[ ]` bullets are dropped) |
-| Apps | The twelve app cards; on a phone (560 px or narrower) two columns, icon and name only |
+| Apps | The thirteen app cards; on a phone (560 px or narrower) two columns, icon and name only |
 | Learning | The Learning Hub on GitHub Pages and its seven tools |
 | Career | Portfolio, the Java practice website (Code Viewer's website copy on the Learning Hub) and the `java-interview-practice` repo |
 | On this laptop | Code Viewer (`127.0.0.1:8025`), Java Concurrency Learning Tool (`127.0.0.1:8028`), Home Hub (`localhost:8765`); each starts from its Desktop icon and works only while running |
@@ -120,10 +121,10 @@ links are exactly the planned ones, the manifest and its icons, the service work
 
 ## Moving between apps: the strip, Home and Back
 
-Every page (Home and the twelve apps) starts with a strip: **Home**, then the twelve apps in Home's order, then
+Every page (Home and the thirteen apps) starts with a strip: **Home**, then the thirteen apps in Home's order, then
 **Games** (Home's Games section). Home and the strip list the apps most used first, going by when each last saved
 something to Drive (checked 7 Nov 2026): Asana Rounds, Drop Tray, Strongroom, Hack Shelf, then Shoebox (it keeps
-no file of its own, so it cannot be dated), Tally Board, Spine Bell, Dumbbell Dojo, Keycap Atlas, Event Log, Sign Desk (new on 8 Nov 2026) and Order Again (new on 5 Dec 2026). On a
+no file of its own, so it cannot be dated), Tally Board, Spine Bell, Dumbbell Dojo, Keycap Atlas, Event Log, Sign Desk (new on 8 Nov 2026), Order Again (new on 5 Dec 2026) and Time Took (new on 20 Dec 2026). On a
 phone the first few are on screen without scrolling the strip. It is `docs/app-nav.js`, one shared file, loaded right after `<body>` (the build
 adds the tag to every app page; Home has it by hand), so it is in place before the page's own content and nothing
 jumps. It stays stuck to the top while you scroll.
@@ -166,7 +167,7 @@ matter.
 **Worth knowing.** Leaving Strongroom locks the vault. An upload still running in Drop Tray or Shoebox is cut off
 if you switch away. The games keep their full screen and have no strip.
 
-**One list.** The twelve apps (file, name, icon) live in `app-nav.js`'s `PAGES`; the build refuses to ship it if it
+**One list.** The thirteen apps (file, name, icon) live in `app-nav.js`'s `PAGES`; the build refuses to ship it if it
 differs from Home's cards in file, order, name or icon, so adding an app means adding it in both places.
 
 **Tab icons.** Each app's browser tab shows the same emoji as its card on Home (🧘 Asana Rounds, 🔔 Spine Bell
@@ -213,7 +214,7 @@ open with no signal too (a gym basement, a bus), on any device that has opened t
 
 | What | How |
 |---|---|
-| Saved in advance | When the worker installs: Home, the twelve apps, Steady Pace, Flow Lens, `app-nav.js`, `drive-sync.js`, `config.js`, `sign.js`, the manifest, the icons and the Keycap Atlas starter set (`PRECACHE`; the build checks every name exists and every app is in it) |
+| Saved in advance | When the worker installs: Home, the thirteen apps, Steady Pace, Flow Lens, `app-nav.js`, `drive-sync.js`, `config.js`, `sign.js`, the manifest, the icons and the Keycap Atlas starter set (`PRECACHE`; the build checks every name exists and every app is in it) |
 | Saved on first use | Anything else on the site (Flow Lens's 5 MB Mermaid, the games), the first time it is opened online |
 | Online | Network first: you always get the newest version, and the saved copy is refreshed with it |
 | No answer | The saved copy, if the network fails or says nothing for 4 seconds; that slow answer still refreshes the copy when it comes. For 30 seconds after, a page's scripts and files take the saved copy at once, so they do not each wait 4 seconds again; opening a page always tries the network first |
@@ -362,7 +363,7 @@ Every page starts on **Auto** and follows the device. Where to switch:
 
 | Page | Switch |
 |---|---|
-| Launcher, Keycap Atlas, Dumbbell Dojo, Tally Board, Spine Bell, Asana Rounds, Shoebox, Drop Tray, Sign Desk, Order Again | Sun/moon button in the header |
+| Launcher, Keycap Atlas, Dumbbell Dojo, Tally Board, Spine Bell, Asana Rounds, Shoebox, Drop Tray, Sign Desk, Order Again, Time Took | Sun/moon button in the header |
 | Strongroom | Sun/moon button in the header and on the lock screen, plus Settings → Appearance |
 | Event Log, Hack Shelf | Settings → Appearance (Auto / Light / Dark), saved with the page's data |
 
@@ -387,8 +388,8 @@ the browser keeps drawing dark-scheme controls (Dumbbell Dojo's day names were w
 - **Notifications**: Android Chrome shows the Spine Bell, Tally Board, Dumbbell Dojo and Event Log banners
   through `docs/sw.js` (Android refuses page-level notifications).
 - **iPhone sound**: Safari gives web audio the "ambient" session, which the ring/silent switch mutes, and after a
-  locked screen, a call or another app's sound it leaves the sound "interrupted". All three timers (Asana Rounds,
-  Spine Bell, Dumbbell Dojo's rest bell) wake interrupted sound on a tap, on return to the page and before the bell.
+  locked screen, a call or another app's sound it leaves the sound "interrupted". All four timers (Asana Rounds,
+  Spine Bell, Dumbbell Dojo's rest bell, Time Took's ring) wake interrupted sound on a tap, on return to the page and before the bell.
   Ringing **with the silent switch on** needs the "playback" session (iOS 17 and later), which also pauses music
   playing from another app, so it is a choice:
 
@@ -397,6 +398,7 @@ the browser keeps drawing dark-scheme controls (Dumbbell Dojo's day names were w
   | Asana Rounds | always (confirmed on the iPhone, Dec 2026) | not changeable |
   | Spine Bell | yes by default | Rhythm → *Ring on silent* (`silentRing` in `spinebell.settings`) |
   | Dumbbell Dojo | no by default, so gym music keeps playing | the rest bar's ⚙ → *Ring on silent (pauses music)* (`dd-silentring`) |
+  | Time Took | yes by default (the ring is there so the milk does not boil over) | Settings → *Ring on silent* (`timetook.silentRing`) |
 
   Both switches are per device and show only where the browser has audio sessions (Safari). Off, the page never
   touches the session (and gives it back if it had asked for playback), so the bell is heard only with the silent
@@ -1032,6 +1034,77 @@ phone and a laptop on the fake Google Drive from `check-drop-tray.py`, then the 
 `--only=places`, `near`, `photos`, `backup`, `layout` or `site` runs one part. Not covered: a real camera, a real GPS
 fix and its permission prompt, and HEIC photos from an iPhone.
 
+## Time Took: how long things take
+
+For the everyday things worth timing: how long 1 litre of milk takes to warm on the small stove (and that it
+boils over at 26 minutes), or how long home to office takes by walk and two buses against the metro. Time Took
+keeps each timing with the details that explain it, so next time it can say how long it usually takes, ring a
+little before that, and show what makes it faster or slower.
+
+| Screen | What it does |
+|---|---|
+| Now (opens first) | The running timers, then one button per activity (most recently used first, with "usually 24 min · 5 runs"), **+ New activity** and **✎ Already happened**. An empty page offers two examples to start from, *Warm milk* and *Home → Office* |
+| A running timer | Big elapsed clock from the stored start time (so it survives a locked phone, a reload or another device). **Started earlier?** −1 / −2 / −5 min or a typed start time; the details as editable rows; the ring; for a trip, the legs; **■ Stop** and **Discard** (with Undo). Several can run at once |
+| Stop | Saves the end time at once, then asks how it went: the details again plus the ones asked only at the stop (like *Outcome*), the legs, a note. **Later** keeps it as it is |
+| ✎ Already happened | The activity (or a new one), the date, start and end times *or* start and minutes *or* just minutes, the details, the legs with their minutes (they add up to the total when no total is given), a note |
+| Log | Every finished timing, newest first, by day: duration, time range, detail chips, and for a trip a bar split by leg with "🚶 8 · 🧍 6 · 🚌 500D 32" under it. A filter per activity. A tap opens it to edit or delete (with Undo) |
+| Insights | Per activity: runs, usually (the median), fastest, slowest, the last ten; **Compare by** any detail, the start hour or (trips) the route, each with its median and count; for a trip, the usual route leg by leg, the slowest part and the usual waiting. Rename, mark as a trip, or delete the activity here |
+
+**Details.** Each timing carries free *detail = value* pairs. An activity remembers its details in order; a detail
+added at the stop is an *end detail* (asked at the stop, never filled in at the start). Starting fills the start
+details from the last timing (1 L, small stove), and each row offers the values it has had as one-tap chips, most
+used first. Values are compared ignoring case, accents, punctuation and spacing.
+
+**The ring.** The usual time is the median of the finished timings whose start details match this one (same
+Quantity, same Stove); with none, of all timings of the activity. The ring is offered at that minus 15 %, at least a
+minute early, rounded: 26 min rings at 22, 19 at 16. It says what it is based on ("based on 3 runs with Quantity =
+1 L, Stove = small"). Changing a detail moves it, unless a ring time was typed by hand. It is on by default except
+for trips; switching it off is remembered per activity (`ring` on the activity). When it comes due it chimes every
+3 s until tapped, for at most a minute, and the run keeps `rungAt` so another device does not ring it too. A page
+that comes back to a ring time up to 2 minutes late rings then (a phone that slept through it); later than that the
+card only says *Ring time passed*. While a ring waits or rings, the page asks the browser to keep the screen on.
+**No web page can ring while the phone is locked or another app is in front**, so the page must stay open on
+screen; it says so beside the ring and in Settings.
+
+**Trips in legs.** An activity marked *It has parts, like a commute* times legs: **Next leg** chips for Walk, Wait,
+Bus, Metro, Train, Auto, Cab, Bike and Other, each with an optional label (the bus number). The last trip's route
+comes back one leg at a time as the first chip (*Bus 500D ›*), so a usual commute is one tap per change, and a
+new trip starts on the usual first leg. **↶ Undo last leg** takes back a wrong tap. A leg lasts from its tap to the
+next one; the first starts with the timer.
+
+### Data shape
+
+| kind | id | What it holds |
+|---|---|---|
+| `activity` | `a…` | `name`, `trip`, `keys` (start details), `endKeys` (stop details), `ring` (the last on/off choice, when made), `createdAt` |
+| `run` | `r…` | `activityId`, `start` and `end` (ms; `end` is null while it runs), `mins` (typed, with no times), `day` (local `YYYY-MM-DD`), `fields` (`[{k, v}]`), `legs` (`[{mode, label, at}]` timed or `[{mode, label, mins}]` typed), `note`, `ringOn`, `ringMin`, `ringAuto`, `rungAt`, `createdAt` |
+
+Leg modes are stored as `walk`, `wait`, `bus`, `metro`, `train`, `auto`, `cab`, `bike`, `other`: never rename them. A
+running timer is an ordinary item, so it syncs like any other and the newest change wins. Settings › **Export a
+backup** writes `time-took-YYYY-MM-DD.json` (`format: 'time-took'`); **Import a backup** keeps whichever copy of
+each entry is newer and refuses another app's file.
+
+Kept on this device only (`localStorage`): `timetook.theme`, `timetook.silentRing`, `timetook.rang` (rings this
+device already rang or found too late, so a reload does not ring again), and `timetook.local` for the browser-only
+copy. Leaving a half-typed timing through the strip asks first; running timers simply keep running.
+
+**Testing.** `python -I tools/check-time-took.py` (about 3 minutes, headless Chrome) drives the built page on
+Playwright's fake clock, so a 26-minute wait is a jump, and the fake Google Drive from `check-drop-tray.py`. Tones
+are counted as oscillators started and the screen-awake lock is a stub. It covers:
+
+| Part | Checked |
+|---|---|
+| Timer | The examples; start at once; details saved as typed; Started earlier; the stop saved at once and the finish form; last time's start details but not its outcome; the ring offered at 22 and its basis; the screen kept on; two timers at once; the chime, again 3 s later, stopped by a tap; *Rang*; Later; Discard with Undo; a reload |
+| Ring | The ring moving with the details and their chips; a typed ring time kept; 20 minutes late: no ring and *passed*; 1 minute late: it rings; ring off remembered per activity; *Ring on silent* asking for and giving back the playback session |
+| Legs | The first leg; leg minutes from taps; the bus number; Undo last leg; four timed legs saved; the usual route offered one tap at a time with its label; 44 px buttons at 390 px |
+| Already happened | Refused with no time; minutes only; start and end; start and minutes; value chips most used first; a new activity in the form; a new trip from Now; legs adding up to the total |
+| Insights and Log | Tiles, last runs, compare by a detail, by hour and by route against the same sums done in Python; leg by leg, slowest leg, waiting; rename; Log order by day, the leg bar's proportions and its words, chips, the filter; an edit keeping leg times; delete with Undo |
+| Phone and laptop | A timer started on the phone shows on the laptop from the same moment with its details, is stopped there, and leaves the phone |
+| Layout | 390 and 1280 px in both themes: no sideways scroll, 4.5:1 contrast |
+
+`--only=timer`, `ring`, `legs`, `past`, `insights`, `devices`, `layout` or `site` runs one part. Not covered: a real
+iPhone (the ring with the silent switch, the screen staying on, a timer surviving a locked phone on a bus).
+
 ## Sign-in details worth knowing
 
 - The Google token lasts one hour. After that the pages show *Continue with Google* again; one tap, no consent
@@ -1054,7 +1127,7 @@ the old `Documents/FromClaude/FromClaude/Personal` folder and are linked from th
 
 ## Repository layout
 
-- `docs/` — the site. `tools/build-site.py` regenerates the twelve pages from the sources below (and adds the
+- `docs/` — the site. `tools/build-site.py` regenerates the thirteen pages from the sources below (and adds the
   strip's script to each); run it after editing any source. It leaves `docs/data/keycap-atlas.json` alone unless the gitignored `seed/export/` folder
   is present. `docs/sw.js` is the service worker: the offline copies and the notifications (not built, edit in
   place; see [Opening with no signal](#opening-with-no-signal)).
@@ -1090,11 +1163,14 @@ the old `Documents/FromClaude/FromClaude/Personal` folder and are linked from th
 - `site/order-again.html` — page source for Order Again, built like Drop Tray (every markup-string API, a duplicate
   function, a `DELETE` request and an *Empty Trash* call are refused). The build also asserts its photos folder.
 - `tools/check-order-again.py` — Order Again's checker (see *Testing* in the Order Again section).
+- `site/time-took.html` — page source for Time Took, built like Order Again (every markup-string API, a duplicate
+  function and a `DELETE` request are refused); it keeps no files beside its JSON.
+- `tools/check-time-took.py` — Time Took's checker (see *Testing* in the Time Took section).
 - `docs/index.html` — Home, hand-written in place. The build checks that every link opens in a new tab, that the
   manifest and its icons exist, that `sw.js` is registered and the `home.json` store is wired, and refuses every
   markup-string API and a duplicate function.
 - `docs/app-nav.js` — the strip at the top of every page (not built, edit in place). The build adds its script tag
-  right after `<body>` on the twelve app pages and checks that every page loads it exactly once, that its app list
+  right after `<body>` on the thirteen app pages and checks that every page loads it exactly once, that its app list
   matches Home's cards and that it uses no markup-string API.
 - `tools/check-nav.py` — the strip's checker (see *Testing* in Moving between apps).
 - `tools/check-offline.py` — the offline checker (see [Opening with no signal](#opening-with-no-signal)).

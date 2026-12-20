@@ -18,12 +18,14 @@
       (Drive-native like Drop Tray; its signer docs/sign.js is Home Hub's web/sign.js, unchanged)
   site/order-again.html               ->  docs/order-again.html
       (Drive-native like Drop Tray: photos beside the JSON, no DELETE request)
+  site/time-took.html                 ->  docs/time-took.html
+      (Drive-native like Order Again, no files beside the JSON)
   seed/export/keycap/shortcuts/*.json ->  docs/data/keycap-atlas.json (starter set)
 
-Every page also gets the strip across the top (docs/app-nav.js: Home, the twelve apps, Games), loaded right after
+Every page also gets the strip across the top (docs/app-nav.js: Home, the thirteen apps, Games), loaded right after
 <body> so it is in place before the page's own content.
 
-Each of the twelve apps also gets its tab icon: the emoji on its card on Home, drawn by the device's own emoji
+Each of the thirteen apps also gets its tab icon: the emoji on its card on Home, drawn by the device's own emoji
 font inside a tiny SVG written into the page (a data: URL), so there is no file to fetch and it shows offline too.
 
 Every replacement asserts that its anchor text exists, so a drifted source fails loudly.
@@ -42,7 +44,7 @@ def rd(p):
 def wr(p, s):
     f = p[len('docs/'):] if p.startswith('docs/') else ''
     if f in TAB_EMOJI:
-        # One of the twelve apps: its tab shows its Home emoji. It goes at the end of the first <head>, not after the
+        # One of the thirteen apps: its tab shows its Home emoji. It goes at the end of the first <head>, not after the
         # <title>: Tally Board closes its <head> on line 1 and keeps its <title> in the body, and Chrome only takes a
         # tab icon from <head>.
         assert '</head>' in s and 'rel="icon"' not in s, p + ': expected a <head> and no tab icon of its own'
@@ -56,7 +58,7 @@ def rep(s, old, new, count=1):
     return s.replace(old, new, count)
 
 
-# Home's twelve app cards (file, emoji, name): the strip in app-nav.js must match them, and so do the tab icons.
+# Home's thirteen app cards (file, emoji, name): the strip in app-nav.js must match them, and so do the tab icons.
 CARD_RE = r'<a class="app" href="([^"]+)"[^>]*><div class="ic">([^<]+)</div><b>([^<]+)</b>'
 TAB_EMOJI = {f: i for f, i, _ in re.findall(CARD_RE, rd('docs/index.html'))}
 
@@ -484,6 +486,23 @@ _dupes = sorted({n for n in _decls if _decls.count(n) > 1})
 assert not _dupes, 'duplicate function declarations in order again (the later one silently wins): ' + ', '.join(_dupes)
 wr('docs/order-again.html', oa)
 
+# ---------------------------------------------------------------- Time Took
+# How long things take, with the details that explain it, timers that ring a little before the usual time, and
+# trips timed leg by leg. Drive-native and built like Order Again, minus the photos: one JSON file, nothing beside it.
+tt = rd('site/time-took.html')
+tt = with_nav(tt, '<body>\n<main id="app">')
+tt = rep(tt, '<title>Time Took</title>',
+         '<title>Time Took</title>\n<script src="config.js"></script>\n<script src="drive-sync.js"></script>')
+assert "file:'time-took.json'" in tt, 'anchor not found: time-took Drive store'
+assert "cacheKey:'timetook.doc'" in tt, 'anchor not found: time-took cache key'
+assert 'DriveStore.files' not in tt and not re.search(r"""['"]DELETE['"]""", tt), 'time took keeps no files and deletes nothing in Drive'
+for _api in ('innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write'):
+    assert _api not in tt, 'time took must build DOM with h(), never ' + _api
+_decls = re.findall(r'^  function ([A-Za-z_$][\w$]*)\s*\(', tt, re.M)
+_dupes = sorted({n for n in _decls if _decls.count(n) > 1})
+assert not _dupes, 'duplicate function declarations in time took (the later one silently wins): ' + ', '.join(_dupes)
+wr('docs/time-took.html', tt)
+
 # ---------------------------------------------------------------- Steady Pace
 # A page to read, not an app: no Drive, no sign-in, so no config.js or drive-sync.js, and it is linked from Home's
 # Career list rather than from the cards and the strip. The repo is public and the address carries a real name, so
@@ -522,7 +541,7 @@ wr('docs/flow-lens.html', fl)
 # launcher stays open (in the installed app, app-nav.js opens them in the same window instead, so Back works)
 _idx = rd('docs/index.html')
 _links = re.findall(r'<a\b[^>]*\bhref="[^"#]*\.html"[^>]*>', _idx)
-assert len(_links) >= 17, 'launcher: expected the twelve apps and five games, found %d page links' % len(_links)
+assert len(_links) >= 18, 'launcher: expected the thirteen apps and five games, found %d page links' % len(_links)
 _all_links = [a for a in re.findall(r'<a\b[^>]*\bhref="[^"]*"[^>]*>', _idx) if not re.search(r'href="#', a)]
 _same_tab = [a for a in _all_links if 'target="_blank"' not in a or 'rel="noopener"' not in a]
 assert not _same_tab, 'launcher links must open in a new tab (target="_blank" rel="noopener"): ' + ', '.join(re.search(r'href="([^"]*)"', a).group(1) for a in _same_tab)
@@ -540,11 +559,11 @@ _dupes = sorted({n for n in _decls if _decls.count(n) > 1})
 assert not _dupes, 'duplicate function declarations in the launcher (the later one silently wins): ' + ', '.join(_dupes)
 
 # ---------------------------------------------------------------- the strip (docs/app-nav.js)
-# One list of pages lives in app-nav.js; it must be Home's twelve cards, in the same order, with the same names and icons.
+# One list of pages lives in app-nav.js; it must be Home's thirteen cards, in the same order, with the same names and icons.
 _nav = rd('docs/app-nav.js')
 _nav_pages = re.findall(r"\{ file: '([^']+)', name: '([^']+)', short: '[^']+', icon: '([^']+)' \}", _nav)
 _cards = re.findall(CARD_RE, _idx)
-assert len(_cards) == 12 and len(TAB_EMOJI) == 12, 'expected twelve app cards on Home (found %d)' % len(_cards)
+assert len(_cards) == 13 and len(TAB_EMOJI) == 13, 'expected thirteen app cards on Home (found %d)' % len(_cards)
 for _f, _i, _n in _cards:
     _pg = rd('docs/' + _f)
     _icons = re.findall(r'<link rel="(?:shortcut )?icon"[^>]*>', _pg)
@@ -584,6 +603,6 @@ docs.sort(key=lambda d: d.get('order', 0))
 if docs:
     with open(os.path.join(DOCS, 'data', 'keycap-atlas.json'), 'w', encoding='utf-8') as f:
         json.dump({'format': 'keycap-atlas', 'v': 1, 'shortcuts': docs}, f, ensure_ascii=False)
-    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk, order-again, data/keycap-atlas.json (%d shortcuts)' % len(docs))
+    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk, order-again, time-took, data/keycap-atlas.json (%d shortcuts)' % len(docs))
 else:
-    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk, order-again (seed/export absent, data/keycap-atlas.json kept as is)')
+    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk, order-again, time-took (seed/export absent, data/keycap-atlas.json kept as is)')
