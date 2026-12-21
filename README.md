@@ -1043,9 +1043,9 @@ little before that, and show what makes it faster or slower.
 
 | Screen | What it does |
 |---|---|
-| Now (opens first) | The running timers, then one button per activity (most recently used first, with "usually 24 min · 5 runs"), **+ New activity** and **✎ Already happened**. An empty page offers two examples to start from, *Warm milk* and *Home → Office* |
+| Now (opens first) | The running timers, then one button per activity (most recently used first, with "usual 26 min" or, learnt from the Log, "usually 24 min · 5 runs"), **+ New activity** and **✎ Already happened**. An empty page offers two examples to start from, *Warm milk* and *Home → Office* |
 | A running timer | Big elapsed clock from the stored start time (so it survives a locked phone, a reload or another device). **Started earlier?** −1 / −2 / −5 min or a typed start time; the details as editable rows; the ring; for a trip, the legs; **■ Stop** and **Discard** (with Undo). Several can run at once |
-| Stop | Saves the end time at once, then asks how it went: the details again plus the ones asked only at the stop (like *Outcome*), the legs, a note. **Later** keeps it as it is |
+| Stop | For an activity that keeps its runs: saves the end time at once, then asks how it went (the details again plus the ones asked only at the stop, like *Outcome*, the legs, a note); **Later** keeps it as it is. For one that keeps none: saves nothing and says how long it took, with **Keep it** to save that one run |
 | ✎ Already happened | The activity (or a new one), the date, start and end times *or* start and minutes *or* just minutes, the details, the legs with their minutes (they add up to the total when no total is given), a note |
 | Log | Every finished timing, newest first, by day: duration, time range, detail chips, and for a trip a bar split by leg with "🚶 8 · 🧍 6 · 🚌 500D 32" under it. A filter per activity. A tap opens it to edit or delete (with Undo) |
 | Insights | Per activity: runs, usually (the median), fastest, slowest, the last ten; **Compare by** any detail, the start hour or (trips) the route, each with its median and count; for a trip, the usual route leg by leg, the slowest part and the usual waiting. Rename, mark as a trip, or delete the activity here |
@@ -1055,10 +1055,16 @@ added at the stop is an *end detail* (asked at the stop, never filled in at the 
 details from the last timing (1 L, small stove), and each row offers the values it has had as one-tap chips, most
 used first. Values are compared ignoring case, accents, punctuation and spacing.
 
-**The ring.** The usual time is the median of the finished timings whose start details match this one (same
-Quantity, same Stove); with none, of all timings of the activity. The ring is offered at that minus 15 %, at least a
-minute early, rounded: 26 min rings at 22, 19 at 16. It says what it is based on ("based on 3 runs with Quantity =
-1 L, Stove = small"). Changing a detail moves it, unless a ring time was typed by hand. It is on by default except
+**Usual time (changed 21 Dec 2026, Ravi's choice).** Warm milk takes 26 minutes every time, so an activity has a
+**usual time** you set: when adding it, or in Insights. It wins over everything else. Only an activity with none
+learns it: the median of the finished timings whose start details match this one (same Quantity, same Stove), or
+with none, of all its timings. Before this, the usual time was always learnt, so a 2-minute test run pulled Warm
+milk to "usually 25".
+
+**The ring** goes off **exactly at the usual time**, pre-filled on every start and changeable for that run; a
+changed time offers *Make 28 min the usual time for Warm milk*. (It used to come 15 % early, 21 for 25, which looked
+wrong.) It says what it is based on ("Your usual time: 26 min", or "based on 3 runs with Quantity = 1 L, Stove =
+small"). Changing a detail moves a learnt ring, unless a ring time was typed by hand. It is on by default except
 for trips; switching it off is remembered per activity (`ring` on the activity). When it comes due it chimes every
 3 s until tapped, for at most a minute, and the run keeps `rungAt` so another device does not ring it too. A page
 that comes back to a ring time up to 2 minutes late rings then (a phone that slept through it); later than that the
@@ -1076,6 +1082,11 @@ card says to tap the page once, and the ringing bar says *No sound? Tap here to 
 at once. **🔊 Test** beside the ring and **Test the ring sound** in Settings play it on demand. Whether this cures the
 iPhone was not yet confirmed on the phone when it shipped.
 
+**Log or not.** Each activity has a switch, *Save each run to the Log*: Warm milk can be just a timer while
+Home → Office saves every trip to compare routes. Trips save by default, others don't; ticking *It has parts* in the
+new-activity form ticks it too. Typing a run in with **✎ Already happened** always saves it, with the minutes
+pre-filled from the usual time.
+
 **Trips in legs.** An activity marked *It has parts, like a commute* times legs: **Next leg** chips for Walk, Wait,
 Bus, Metro, Train, Auto, Cab, Bike and Other, each with an optional label (the bus number). The last trip's route
 comes back one leg at a time as the first chip (*Bus 500D ›*), so a usual commute is one tap per change, and a
@@ -1086,7 +1097,7 @@ next one; the first starts with the timer.
 
 | kind | id | What it holds |
 |---|---|---|
-| `activity` | `a…` | `name`, `trip`, `keys` (start details), `endKeys` (stop details), `ring` (the last on/off choice, when made), `createdAt` |
+| `activity` | `a…` | `name`, `trip`, `keys` (start details), `endKeys` (stop details), `usual` (minutes you set, when set), `keep` (Stop saves runs to the Log; missing means "if it is a trip"), `ring` (the last on/off choice, when made), `createdAt` |
 | `run` | `r…` | `activityId`, `start` and `end` (ms; `end` is null while it runs), `mins` (typed, with no times), `day` (local `YYYY-MM-DD`), `fields` (`[{k, v}]`), `legs` (`[{mode, label, at}]` timed or `[{mode, label, mins}]` typed), `note`, `ringOn`, `ringMin`, `ringAuto`, `rungAt`, `createdAt` |
 
 Leg modes are stored as `walk`, `wait`, `bus`, `metro`, `train`, `auto`, `cab`, `bike`, `other`: never rename them. A
@@ -1104,16 +1115,17 @@ are counted as oscillators started and the screen-awake lock is a stub. It cover
 
 | Part | Checked |
 |---|---|
-| Timer | The examples; start at once; details saved as typed; Started earlier; the stop saved at once and the finish form; last time's start details but not its outcome; the ring offered at 22 and its basis; the screen kept on; two timers at once; the chime, again 3 s later, stopped by a tap; *Rang*; Later; Discard with Undo; a reload |
+| Timer | The examples; start at once; details saved as typed; Started earlier; the stop saved at once and the finish form; last time's start details but not its outcome; the ring offered at the usual time and its basis; the screen kept on; two timers at once; the chime, again 3 s later, stopped by a tap; *Rang*; Later; Discard with Undo; a reload |
 | Ring | The ring moving with the details and their chips; a typed ring time kept; 20 minutes late: no ring and *passed*; 1 minute late: it rings; ring off remembered per activity; *Ring on silent* asking for and giving back the playback session |
 | Legs | The first leg; leg minutes from taps; the bus number; Undo last leg; four timed legs saved; the usual route offered one tap at a time with its label; 44 px buttons at 390 px |
 | Already happened | Refused with no time; minutes only; start and end; start and minutes; value chips most used first; a new activity in the form; a new trip from Now; legs adding up to the total |
 | Insights and Log | Tiles, last runs, compare by a detail, by hour and by route against the same sums done in Python; leg by leg, slowest leg, waiting; rename; Log order by day, the leg bar's proportions and its words, chips, the filter; an edit keeping leg times; delete with Undo |
+| Usual time | A new activity with a usual time: the ring pre-filled and on, "Your usual time", the start button; a changed ring offered as the usual and made so; ringing exactly at it; Stop keeping nothing, with *Keep it* saving one run; changing the usual time and the Log switch in Insights; a set usual time beating learnt runs; Already happened pre-filled and following the activity chosen |
 | Sound asleep | With the context reporting *suspended* (as iOS does): the card asks for a tap, the bar says *Tap here to hear it*, a tap on it chimes at once and the ring goes on; the start tap's silent sample, the keep-awake loop only while a ring waits, and both Test buttons |
 | Phone and laptop | A timer started on the phone shows on the laptop from the same moment with its details, is stopped there, and leaves the phone |
 | Layout | 390 and 1280 px in both themes: no sideways scroll, 4.5:1 contrast |
 
-`--only=timer`, `ring`, `asleep`, `legs`, `past`, `insights`, `devices`, `layout` or `site` runs one part. Not covered: a real
+`--only=timer`, `ring`, `usual`, `asleep`, `legs`, `past`, `insights`, `devices`, `layout` or `site` runs one part. Not covered: a real
 iPhone (the ring with the silent switch, the screen staying on, a timer surviving a locked phone on a bus).
 
 ## Sign-in details worth knowing

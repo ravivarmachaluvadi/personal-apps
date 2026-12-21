@@ -91,7 +91,9 @@ input::placeholder,textarea::placeholder{color:var(--faint)}
 .example small{font-weight:400;font-size:13.5px;color:var(--muted)}
 .nowacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 #newForm label{display:block;font-size:14px;font-weight:500;color:var(--muted);margin:0 0 4px}
-#newForm .tog{margin-top:10px;color:var(--text)}
+#newForm .tog{display:flex;margin-top:10px;color:var(--text)}
+#newForm .nrow{margin-top:12px}
+#nUsual,#aUsual{max-width:9em}
 
 /* Now: a running timer */
 .run{border-left:4px solid var(--accent)}
@@ -259,6 +261,8 @@ details.card[open]>summary::before{transform:rotate(90deg)}
       <label for="nName">What are you timing?</label>
       <input type="text" id="nName" maxlength="60" placeholder="Cook rice, iron shirts, school run…">
       <label class="tog"><input type="checkbox" id="nTrip"><span>It has parts, like a commute (walk, bus, metro…)</span></label>
+      <div class="nrow"><label for="nUsual">Usual time (min, optional): the ring goes off then</label><input type="number" id="nUsual" min="1" max="999" step="any" inputmode="decimal" placeholder="26"></div>
+      <label class="tog"><input type="checkbox" id="nKeep"><span>Save each run to the Log, to compare over time</span></label>
       <div class="fbtns">
         <button class="btn primary" id="nStart" type="submit">Start now</button>
         <button class="btn" id="nAdd" type="button">Just add</button>
@@ -301,6 +305,9 @@ details.card[open]>summary::before{transform:rotate(90deg)}
         <label class="flabel" for="aName">Name</label>
         <input type="text" id="aName" maxlength="60" autocomplete="off">
         <label class="tog"><input type="checkbox" id="aTrip"><span>It has parts, like a commute</span></label>
+        <label class="flabel" for="aUsual">Usual time (min): the ring goes off then. Empty: learnt from the runs in the Log</label>
+        <input type="number" id="aUsual" min="1" max="999" step="any" inputmode="decimal" placeholder="26">
+        <label class="tog"><input type="checkbox" id="aKeep"><span>Save each run to the Log</span></label>
         <div class="fbtns">
           <button class="btn" id="aSave" type="button">Save</button>
           <button class="btn danger" id="aDelete" type="button">Delete activity</button>
@@ -373,7 +380,8 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     <summary>How it works</summary>
     <p><b>Start.</b> Tap an activity and its timer starts at once, with last time's details filled in (1 L, small stove). Started it late? <b>−1 / −2 / −5 min</b>, or type the start time. Several timers can run together.</p>
     <p><b>Details.</b> Each timing carries your own <b>detail = value</b> pairs. The activity remembers its details, and past values come back as one-tap chips. Details you add when you stop (like <b>Outcome: boiled over</b>) are asked again at the next stop, not at the start.</p>
-    <p><b>Ring before it boils over.</b> Once something has been timed, the next start offers <b>Ring at N min</b>: a little before the usual time for the same details. It chimes until tapped, for up to a minute. Trips start with the ring off.</p>
+    <p><b>Usual time and the ring.</b> Give an activity its usual time (Warm milk: 26 min) when you add it, or later in Insights. Every start then offers <b>Ring at 26 min</b>, which you can change for that run; a changed time offers to become the usual. An activity with no usual time learns one from the runs in its Log. The ring chimes until tapped, for up to a minute. Trips start with the ring off.</p>
+    <p><b>Log or not.</b> Each activity has its own switch: Warm milk can be just a timer (Stop saves nothing, with <b>Keep it</b> if you want that one), while Home → Office saves every trip to compare routes. Trips save by default, others don't.</p>
     <p><b>Trips in legs.</b> For a commute, tap <b>Next leg</b> as you switch: walk, wait, bus, metro… with the bus number if you like. The usual route is offered one tap at a time, and Insights shows which leg is slowest.</p>
     <p><b>After the fact.</b> <b>✎ Already happened</b> takes the date, the start and end times or just the minutes, the details and the legs.</p>
     <p><b>Everywhere.</b> A timer started on the phone shows on the laptop and can be stopped there.</p>
@@ -476,7 +484,13 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   function allRuns(){var m=items(),out=[];Object.keys(m).forEach(function(k){if(validRun(m[k]))out.push(m[k]);});return out;}
   function runsOf(aid){return allRuns().filter(function(r){return r.activityId===aid;});}
   function findActByName(nm){var n=norm(nm);return acts().filter(function(a){return norm(a.name)===n;})[0]||null;}
-  function makeAct(name,trip,keys,endKeys){return {id:newId('a'),kind:'activity',name:name,trip:!!trip,keys:(keys||[]).slice(),endKeys:(endKeys||[]).slice(),createdAt:Date.now()};}
+  function makeAct(name,trip,keys,endKeys,usual,keep){
+    var a={id:newId('a'),kind:'activity',name:name,trip:!!trip,keys:(keys||[]).slice(),endKeys:(endKeys||[]).slice(),createdAt:Date.now()};
+    if(usual>0)a.usual=usual;if(typeof keep==='boolean')a.keep=keep;return a;
+  }
+  /* the usual time you set (minutes), or null; and whether Stop saves a run to the Log (trips do by default) */
+  function usualOf(a){var u=+(a&&a.usual);return isFinite(u)&&u>0?u:null;}
+  function keepOf(a){return typeof a.keep==='boolean'?a.keep:!!a.trip;}
 
   function strList(x){return Array.isArray(x)?x.filter(function(k){return typeof k==='string'&&!!k;}):[];}
   function keysOf(a){return strList(a&&a.keys);}
@@ -515,10 +529,12 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   }
 
   /* ---------- the usual time, and when to ring ----------
-     The usual time is the median of the finished runs whose start details match this run's (same Quantity,
-     same Stove); with no such run, of all runs of the activity. The ring comes 15 % of that earlier, at least
-     a minute: 26 min rings at 22. */
+     The usual time is the one you set for the activity (Warm milk: 26 min). Only an activity without one learns
+     it: the median of the finished runs whose start details match this run's (same Quantity, same Stove), or with
+     no such run, of all its runs. The ring goes off exactly at the usual time (Ravi, 21 Dec 2026: 15 % early,
+     21 for 25, looked wrong), and each run can change it. */
   function typical(a,fields,exclude){
+    var u=usualOf(a);if(u)return {mins:u,n:0,filt:[],fixed:true};
     var fin=doneRuns(a.id).filter(function(r){return r.id!==exclude;});
     if(!fin.length)return null;
     var filt=(fields||[]).filter(function(f){return f.k&&f.v&&!isEndKey(a,f.k);});
@@ -526,9 +542,10 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     var use=m.length?m:fin;
     return {mins:median(use.map(function(r){return durMs(r)/MIN;})),n:use.length,filt:m.length?filt:[]};
   }
-  function ringCalc(m){return Math.max(1,Math.round(m-Math.max(1,Math.round(m*0.15))));}
+  function ringCalc(m){return Math.max(1,Math.round(m));}
   function basisText(t){
-    if(!t)return 'First time timing this, so there is no usual time to ring before yet. Type minutes to ring anyway.';
+    if(!t)return 'First time timing this, and no usual time set yet: type the minutes to ring.';
+    if(t.fixed)return 'Your usual time: '+fmtMins(t.mins)+'.';
     return 'Usually '+fmtMins(t.mins)+', based on '+(t.filt.length?plural(t.n,'run')+' with '+t.filt.map(function(f){return f.k+' = '+f.v;}).join(', '):(t.n===1?'1 run':'all '+t.n+' runs'))+'.';
   }
   /* past values of one detail of an activity, most used first, the one already there left out */
@@ -841,6 +858,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
       h('div',{class:'ringline'},[h('label',{class:'tog'},[cb,h('span',{text:'🔔 Ring at'})]),mi,h('span',{class:'hint',text:'min'}),
         h('button',{class:'btn sm','data-act':'testsound',type:'button','aria-label':'Test the ring sound',text:'🔊 Test'}),h('span',{class:'ringState'})]),
       h('p',{class:'ringBasis hint'}),
+      h('button',{class:'btn sm quiet mkUsual','data-act':'setusual',type:'button',hidden:''}),
       h('p',{class:'ringNote hint',text:'Keep this page open on screen to hear it: a phone can\'t ring from a locked screen or another app.'})]);
   }
   function updateRing(el,r){
@@ -852,6 +870,8 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     el.querySelector('.ringBasis').textContent=basisText(typical(a,startFieldsOf(a,r),r.id));
     var note=el.querySelector('.ringNote');note.hidden=!on||!!st;
     paintNote(note);
+    var mk=el.querySelector('.mkUsual'),offer=r.ringMin>0&&r.ringMin!==usualOf(a);
+    mk.hidden=!offer;if(offer)mk.textContent='Make '+r.ringMin+' min the usual time for '+a.name;
   }
   function paintNote(note){note.textContent=soundAsleep()?'The sound is asleep: tap anywhere on this page once so the ring can be heard, and keep the page open on screen.':'Keep this page open on screen to hear it: a phone can\'t ring from a locked screen or another app.';}
   /* only the notes: a tap is still on its way to its own target (a ring checkbox), which must not be redrawn under it */
@@ -894,7 +914,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     var list=actsByUse();
     list.forEach(function(a){
       var d=doneRuns(a.id),on=runsOf(a.id).filter(isRunning).length;
-      var sub=d.length?'usually '+fmtMins(median(d.map(function(r){return durMs(r)/MIN;})))+' · '+plural(d.length,'run'):'not timed yet';
+      var u=usualOf(a),sub=u?'usual '+fmtMins(u)+(d.length?' · '+plural(d.length,'run'):''):d.length?'usually '+fmtMins(median(d.map(function(r){return durMs(r)/MIN;})))+' · '+plural(d.length,'run'):'no usual time yet';
       if(on)sub='running now · '+sub;
       st.appendChild(h('button',{class:'start',type:'button','data-id':a.id},[
         h('span',{class:'shead'},[h('span',{class:'sic','aria-hidden':'true',text:a.trip?'🧭':'⏱️'}),h('span',{class:'sname',text:a.name})]),
@@ -934,8 +954,15 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   function stopRun(id){
     var r=runById(id);if(!r||!isRunning(r))return;
     if(RINGING&&RINGING.id===id)silence();
-    var c=copy(r);c.end=Date.now();put([c]);
-    delete RANG[id];saveRang();updateWake();
+    var c=copy(r);c.end=Date.now();
+    delete RANG[id];
+    var a=actById(r.activityId);
+    if(a&&!keepOf(a)){
+      put([{id:id,kind:'run',deleted:true}]);saveRang();updateWake();renderAll();
+      toast(a.name+' took '+fmtMins(durMs(c)/MIN)+'. Not kept in the Log.','Keep it',function(){put([copy(c)]);go('#fin='+encodeURIComponent(id));});
+      return;
+    }
+    put([c]);saveRang();updateWake();
     go('#fin='+encodeURIComponent(id));
   }
   function discardRun(id){
@@ -1016,6 +1043,8 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     $('#insEmpty').hidden=!!runs.length;$('#insData').hidden=!runs.length;
     if(document.activeElement!==$('#aName'))$('#aName').value=a.name;
     $('#aTrip').checked=!!a.trip;
+    if(document.activeElement!==$('#aUsual'))$('#aUsual').value=usualOf(a)?String(usualOf(a)):'';
+    $('#aKeep').checked=keepOf(a);
     if(!runs.length)return;
     var ms=runs.map(function(r){return durMs(r)/MIN;});
     function tile(k,v){document.querySelector('#insTiles .tile[data-k="'+k+'"] b').textContent=v;}
@@ -1119,6 +1148,13 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     if(st)return {err:'How long did it take? Give the end time or the minutes.'};
     return {err:'How long did it take? Give the minutes, or the start and end times.'};
   }
+  /* in Already happened, the minutes start at the activity's usual time (and follow a change of activity,
+     unless typed over) */
+  function prefillMins(a){
+    if(!FORM||FORM.mode!=='add')return;
+    var m=$('#fMins');if(m.value&&m.value!==FORM.pre)return;
+    var u=a&&usualOf(a);m.value=u&&!$('#fStart').value&&!$('#fEnd').value?String(u):'';FORM.pre=m.value;
+  }
   function updateTook(){
     if(!FORM)return;
     var t=formTiming(),m=0;
@@ -1139,6 +1175,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     $('#fNote').value=run?run.note||'':'';
     $('#fMsg').textContent='';
     drawFormFields();drawLegs(run);showLegs();
+    if(r.mode==='add')prefillMins(a);
     var d=run?durMs(run)/MIN:0;
     $('#formTitle').textContent=r.mode==='fin'?a.name+' took '+fmtMins(d):r.mode==='edit'?'Edit · '+a.name:'Already happened';
     $('#formHint').textContent=r.mode==='fin'?'Add how it went, or just Save. Details you add here are asked again at the next stop.':r.mode==='add'?'Type in something you timed without the timer.':'';
@@ -1274,12 +1311,13 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   function newFromForm(start){
     var nm=clean($('#nName').value,60);if(!nm){$('#nName').focus();return;}
     var a=findActByName(nm);
-    if(!a){a=makeAct(nm,$('#nTrip').checked);put([a]);}
-    $('#nName').value='';$('#nTrip').checked=false;$('#newForm').hidden=true;
+    if(!a){a=makeAct(nm,$('#nTrip').checked,null,null,parseMins($('#nUsual').value),$('#nKeep').checked);put([a]);}
+    $('#nName').value='';$('#nTrip').checked=false;$('#nUsual').value='';$('#nKeep').checked=false;$('#newForm').hidden=true;
     if(start)startAct(a);else{renderNow();toast('Added '+a.name+'. Tap it to start.');}
   }
   $('#newForm').addEventListener('submit',function(e){e.preventDefault();newFromForm(true);});
   $('#nAdd').addEventListener('click',function(){newFromForm(false);});
+  $('#nTrip').addEventListener('change',function(){$('#nKeep').checked=this.checked;});
   $('#pastBtn').addEventListener('click',function(){go('#add');});
 
   $('#running').addEventListener('click',function(e){
@@ -1292,6 +1330,10 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     else if(act==='stop')stopRun(id);
     else if(act==='discard')discardRun(id);
     else if(act==='testsound')testSound();
+    else if(act==='setusual'){
+      var ua=actById(r.activityId);if(!ua||!(r.ringMin>0))return;
+      var uc=copy(ua);uc.usual=r.ringMin;put([uc]);renderNow();toast(ua.name+': usual time '+fmtMins(r.ringMin));
+    }
   });
   $('#running').addEventListener('change',function(e){
     var t=e.target,card=t.closest('.run');if(!card)return;
@@ -1325,7 +1367,12 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     var a=actById(INS_ID);if(!a)return;
     var nm=clean($('#aName').value,60);if(!nm){$('#aName').focus();return;}
     var other=findActByName(nm);if(other&&other.id!==a.id){toast('There is already an activity called '+other.name+'.');return;}
-    var c=copy(a);c.name=nm;c.trip=$('#aTrip').checked;put([c]);renderIns();toast('Saved '+nm);
+    var c=copy(a);c.name=nm;c.trip=$('#aTrip').checked;c.keep=$('#aKeep').checked;
+    var u=parseMins($('#aUsual').value);if(u)c.usual=u;else delete c.usual;
+    /* running timers whose ring still follows the usual time follow the change */
+    var out=[c];
+    runsOf(a.id).forEach(function(r){if(isRunning(r)&&r.ringAuto&&u&&r.ringMin!==Math.round(u)){var x=copy(r);x.ringMin=ringCalc(u);rearm(x);out.push(x);}});
+    put(out);renderIns();updateWake();toast('Saved '+nm);
   });
   $('#aDelete').addEventListener('click',function(){
     var a=actById(INS_ID);if(!a)return;
@@ -1349,7 +1396,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     var rows=a?rowsFor(a,null,true):[];
     rows.forEach(function(x){var t=typed[norm(x.k)];if(t){x.v=t.v;delete typed[norm(x.k)];}});
     Object.keys(typed).forEach(function(k){rows.push(typed[k]);});
-    FORM.rows=rows;drawFormFields();showLegs();updateTook();
+    FORM.rows=rows;drawFormFields();showLegs();prefillMins(a);updateTook();
     if(v==='__new')$('#fNewName').focus();
   });
   $('#fNewTrip').addEventListener('change',showLegs);

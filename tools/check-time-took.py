@@ -61,8 +61,8 @@ def median(xs):
 
 
 def ring_min(typ):
-    """the page's sum: ring a little before the usual time, at least a minute early"""
-    return max(1, js_round(typ - max(1, js_round(typ * 0.15))))
+    """the page's sum: the ring goes off at the usual time, rounded to the minute"""
+    return max(1, js_round(typ))
 
 
 def fmt_min(m):
@@ -313,6 +313,17 @@ def timer(browser, base):
             check(m and m['keys'] == ['Quantity', 'Stove', 'Vessel'] and m['endKeys'] == ['Outcome'] and not m['trip'],
                   'Warm milk asks for Quantity, Stove, Vessel at the start and Outcome at the end: %s' % m)
             check(c and c['trip'], 'Home → Office has legs')
+            check(m and m.get('keep') is None and not m.get('usual'), 'Warm milk starts with no usual time and the default Log choice')
+            s.tab('insights')
+            p.locator('#insPick .chip[data-id="%s"]' % m['id']).click()
+            check(not p.locator('#aKeep').is_checked(), 'by default milk keeps no runs in the Log')
+            p.locator('#aKeep').check()
+            p.locator('#aSave').click()
+            nap(60)
+            check(s.act_named('Warm milk').get('keep') is True, 'switched on in Insights')
+            p.locator('#insPick .chip[data-id="%s"]' % c['id']).click()
+            check(p.locator('#aKeep').is_checked(), 'a trip keeps its runs by default')
+            s.tab('now')
 
             rid = s.start('Warm milk')
             check(bool(rid), 'tapping Warm milk starts a timer at once')
@@ -395,7 +406,7 @@ def timer(browser, base):
             nap(80)
             check(s.view() == 'nowView' and rid2 not in [x['id'] for x in s.cards()], 'Later leaves the run finished and goes back to Now')
             sub = [x for x in s.starts() if x['name'] == 'Warm milk'][0]['sub']
-            exp = fmt_min(median([26, 22]))
+            exp = fmt_min(median([26, ring_min(26) + 0.15]))
             check(exp in sub, 'two runs, usually %s: %r' % (exp, sub))
 
             s.click_in(rid3, '[data-act="discard"]')
@@ -498,6 +509,109 @@ def late(browser, base):
             check(p.evaluate('navigator.audioSession.type') == 'auto', 'switching it off gives the session back')
             check(s.ls('timetook.silentRing') == 'off', 'kept on this device')
         run_section('ring on silent', flow2)
+        s.report()
+    finally:
+        s.close()
+
+
+# ------------------------------------------------------------------ a fixed usual time, and runs kept or not
+def usual(browser, base):
+    s = S(browser, base, dt.FakeDrive())
+    p = s.page
+    try:
+        def flow():
+            s.open()
+            p.locator('#newBtn').click()
+            check(not p.locator('#nKeep').is_checked(), 'a new activity keeps no runs by default')
+            p.locator('#nTrip').check()
+            check(p.locator('#nKeep').is_checked(), 'ticking "has parts" ticks keeping runs too')
+            p.locator('#nTrip').uncheck()
+            check(not p.locator('#nKeep').is_checked(), 'and unticking it unticks it')
+            p.locator('#nName').fill('Boil eggs')
+            p.locator('#nUsual').fill('12')
+            p.locator('#nStart').click()
+            nap(80)
+            a = s.act_named('Boil eggs')
+            check(a and a.get('usual') == 12 and not a.get('keep'), 'saved with a usual time of 12 min, keeping no runs: %s' % a)
+            k = s.cards()[0] if s.cards() else {}
+            rid = k.get('id')
+            check(k.get('ringOn') and k.get('ringMin') == '12', 'the ring is pre-filled with the usual time and on: %s %r' % (k.get('ringOn'), k.get('ringMin')))
+            check('usual time: 12 min' in k.get('basis', '').lower(), 'and says so: %r' % k.get('basis'))
+            mk = s.card_loc(rid).locator('.mkUsual')
+            check(not mk.is_visible(), 'no "make it the usual" while the ring is the usual')
+            sub = [x for x in s.starts() if x['name'] == 'Boil eggs'][0]['sub']
+            check('usual 12 min' in sub, 'the start button shows the usual time: %r' % sub)
+            loc = s.card_loc(rid).locator('.ringMin')
+            loc.fill('14')
+            loc.dispatch_event('change')
+            nap(60)
+            check(mk.is_visible() and '14 min' in mk.text_content(), 'a changed ring offers to become the usual: %r' % (mk.text_content() if mk.count() else ''))
+            mk.click()
+            nap(60)
+            check(s.act_named('Boil eggs').get('usual') == 14, 'one tap makes 14 min the usual')
+            check(not s.card_loc(rid).locator('.mkUsual').is_visible(), 'and the offer goes')
+            s.jump(14 * MIN)
+            check('Boil eggs' in s.ring_bar(), 'it rings exactly at the usual time, 14 min')
+            p.locator('#ringStop').click()
+            s.click_in(rid, '[data-act="stop"]')
+            check(s.view() == 'nowView' and not s.hash().startswith('#fin'), 'Stop on an activity that keeps no runs stays on Now: %r' % s.hash())
+            check('Not kept' in s.toast() and 'Keep it' in s.toast(), 'and says it was not kept, with Keep it: %r' % s.toast())
+            check(not [r for r in s.runs_of('Boil eggs')], 'nothing is saved')
+            s.run(UNDO_MS + 500)
+            s.tab('log')
+            check(p.locator('#logList li.lrun').count() == 0 and p.locator('#logEmpty').is_visible(), 'the Log stays empty')
+            s.tab('now')
+
+            rid = s.start('Boil eggs')
+            check(s.card(rid)['ringMin'] == '14', 'the next start rings at the new usual time with no runs at all')
+            s.jump(3 * MIN)
+            s.click_in(rid, '[data-act="stop"]')
+            p.locator('#toastAct').click()
+            nap(80)
+            check(s.hash() == '#fin=' + rid, 'Keep it saves this one and asks how it went: %r' % s.hash())
+            p.locator('#fSave').click()
+            nap(80)
+            r = s.runs_of('Boil eggs')
+            check(len(r) == 1 and r[0]['end'] - r[0]['start'] == 3 * MIN, 'that run is in the Log: %s' % r)
+
+            s.tab('insights')
+            p.locator('#insPick .chip[data-id="%s"]' % a['id']).click()
+            check(p.locator('#aUsual').input_value() == '14', 'Insights shows the usual time: %r' % p.locator('#aUsual').input_value())
+            p.locator('#aUsual').fill('10')
+            p.locator('#aKeep').check()
+            p.locator('#aSave').click()
+            nap(60)
+            a2 = s.act_named('Boil eggs')
+            check(a2.get('usual') == 10 and a2.get('keep') is True, 'and changes it, and the Log switch: %s' % a2)
+            s.tab('now')
+            rid = s.start('Boil eggs')
+            check(s.card(rid)['ringMin'] == '10', 'ring at the changed usual time: %r' % s.card(rid)['ringMin'])
+            s.jump(2 * MIN)
+            s.click_in(rid, '[data-act="stop"]')
+            check(s.hash() == '#fin=' + rid, 'now that it keeps runs, Stop asks how it went')
+            p.locator('#fCancel').click()
+            nap(60)
+
+            # a fixed usual time wins over past runs
+            s.import_backup(sample_backup())
+            s.tab('insights')
+            p.locator('#insPick .chip[data-id="a_milk"]').click()
+            check(p.locator('#aUsual').input_value() == '', 'milk learnt from its runs has no fixed time')
+            p.locator('#aUsual').fill('26')
+            p.locator('#aSave').click()
+            nap(60)
+            s.tab('now')
+            rid = s.start('Warm milk')
+            k = s.card(rid)
+            check(k['ringMin'] == '26' and 'usual time: 26 min' in k['basis'].lower(), 'big stove learnt 19, but the fixed 26 wins: %r %r' % (k['ringMin'], k['basis']))
+            s.click_in(rid, '[data-act="discard"]')
+            p.locator('#pastBtn').click()
+            nap(60)
+            p.select_option('#fAct', 'a_milk')
+            check(p.locator('#fMins').input_value() == '26', 'Already happened is pre-filled with the usual time: %r' % p.locator('#fMins').input_value())
+            p.select_option('#fAct', a['id'])
+            check(p.locator('#fMins').input_value() == '10', 'and follows the activity chosen: %r' % p.locator('#fMins').input_value())
+        run_section('usual time', flow)
         s.report()
     finally:
         s.close()
@@ -833,7 +947,11 @@ def two_devices(browser, base):
             p = ph.page
             ph.open()
             ph.sign_in()
-            p.locator('.example[data-ex="milk"]').click()
+            p.locator('#newBtn').click()
+            p.locator('#nName').fill('Warm milk')
+            p.locator('#nKeep').check()
+            p.locator('#nAdd').click()
+            nap(80)
             rid = ph.start('Warm milk')
             ph.set_field(rid, 'Stove', 'small')
 
@@ -961,7 +1079,7 @@ def main():
             only += a[7:].split(',')
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel='chrome', headless=not HEADED)
-        for label, flow in (('timer', timer), ('ring', late), ('asleep', asleep), ('legs', legs), ('past', past), ('insights', insights_and_log),
+        for label, flow in (('timer', timer), ('ring', late), ('usual', usual), ('asleep', asleep), ('legs', legs), ('past', past), ('insights', insights_and_log),
                             ('devices', two_devices), ('layout', layout)):
             if only and label not in only:
                 continue
