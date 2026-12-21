@@ -1066,6 +1066,16 @@ card only says *Ring time passed*. While a ring waits or rings, the page asks th
 **No web page can ring while the phone is locked or another app is in front**, so the page must stay open on
 screen; it says so beside the ring and in Settings.
 
+**iPhone: keeping the sound awake.** On 21 Dec 2026 the iPhone (installed app, screen on, silent switch on) showed
+the ring's banner on time but made no sound, while Android rang. Safari lets a page start sound only inside a tap,
+and the ring comes from the clock many minutes after the last tap, by when iOS has put the unused sound to sleep
+(Asana Rounds rings within a minute of its tap, so it never met this). Since then the tap that starts a timer with a
+ring plays a silent sample, and until the ring has rung a loop of noise far below hearing keeps the sound awake
+(with *Ring on silent* that pauses music from other apps while a ring waits). If the sound is asleep anyway, the
+card says to tap the page once, and the ringing bar says *No sound? Tap here to hear it*: a tap on it plays the ring
+at once. **🔊 Test** beside the ring and **Test the ring sound** in Settings play it on demand. Whether this cures the
+iPhone was not yet confirmed on the phone when it shipped.
+
 **Trips in legs.** An activity marked *It has parts, like a commute* times legs: **Next leg** chips for Walk, Wait,
 Bus, Metro, Train, Auto, Cab, Bike and Other, each with an optional label (the bus number). The last trip's route
 comes back one leg at a time as the first chip (*Bus 500D ›*), so a usual commute is one tap per change, and a
@@ -1099,10 +1109,11 @@ are counted as oscillators started and the screen-awake lock is a stub. It cover
 | Legs | The first leg; leg minutes from taps; the bus number; Undo last leg; four timed legs saved; the usual route offered one tap at a time with its label; 44 px buttons at 390 px |
 | Already happened | Refused with no time; minutes only; start and end; start and minutes; value chips most used first; a new activity in the form; a new trip from Now; legs adding up to the total |
 | Insights and Log | Tiles, last runs, compare by a detail, by hour and by route against the same sums done in Python; leg by leg, slowest leg, waiting; rename; Log order by day, the leg bar's proportions and its words, chips, the filter; an edit keeping leg times; delete with Undo |
+| Sound asleep | With the context reporting *suspended* (as iOS does): the card asks for a tap, the bar says *Tap here to hear it*, a tap on it chimes at once and the ring goes on; the start tap's silent sample, the keep-awake loop only while a ring waits, and both Test buttons |
 | Phone and laptop | A timer started on the phone shows on the laptop from the same moment with its details, is stopped there, and leaves the phone |
 | Layout | 390 and 1280 px in both themes: no sideways scroll, 4.5:1 contrast |
 
-`--only=timer`, `ring`, `legs`, `past`, `insights`, `devices`, `layout` or `site` runs one part. Not covered: a real
+`--only=timer`, `ring`, `asleep`, `legs`, `past`, `insights`, `devices`, `layout` or `site` runs one part. Not covered: a real
 iPhone (the ring with the silent switch, the screen staying on, a timer surviving a locked phone on a bus).
 
 ## Sign-in details worth knowing

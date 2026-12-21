@@ -134,6 +134,7 @@ input::placeholder,textarea::placeholder{color:var(--faint)}
 #ringBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(640px,calc(100% - 24px));z-index:80;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:12px 14px;box-shadow:0 16px 40px rgba(0,0,0,.3);font-weight:600;font-size:15.5px}
 #ringText{flex:1 1 240px;overflow-wrap:anywhere}
 #ringBar .btn{min-height:44px}
+#ringBar.asleep #ringText{text-decoration:underline;cursor:pointer}
 
 /* the log */
 .list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
@@ -359,6 +360,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
       <label class="tog"><input type="checkbox" id="silentRing"><span>Ring on silent (pauses music from other apps while a ring is set)</span></label>
     </div>
     <p class="hint">A web page can't ring while the phone is locked or another app is in front. While a ring is set, keep this page open on screen; it keeps the screen on.</p>
+    <div class="fld"><button class="btn" id="testSound" type="button">🔊 Test the ring sound</button></div>
     <div class="fld">
       <button class="btn" id="exportBtn" type="button">Export a backup</button>
       <button class="btn" id="importBtn" type="button">Import a backup</button>
@@ -661,6 +663,32 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   }
   function chime(){ensureAudio();if(!AC)return;try{var t=AC.currentTime+.02;[523,659,784,1047].forEach(function(f,i){tone(f,t+i*.17,.9,.5);});}catch(e){}}
   function buzz(p){if(navigator.vibrate){try{navigator.vibrate(p);}catch(e){}}}
+  /* iPhone, 21 Dec 2026: the ring's banner came up on time with the screen on, but no sound. Safari lets a page start
+     sound only inside a tap, and the ring comes from the clock 20 minutes after the last tap, by when iOS has let the
+     unused sound go to sleep (Asana Rounds rings within a minute of its tap, so it never met this). So: the tap that
+     starts a timer with a ring plays a silent sample (unlockAudio), and from then until the ring has rung a quiet
+     loop of noise far below hearing keeps the sound awake (keepAlive). With Ring on silent that is the playback
+     session, so music from other apps pauses while a ring waits, as Settings says. If the sound is asleep anyway
+     when it rings, the bar says so and a tap on it plays the ring at once. */
+  var KA=null;
+  function unlockAudio(){
+    ensureAudio();if(!AC)return;
+    try{var s=AC.createBufferSource();s.buffer=AC.createBuffer(1,1,AC.sampleRate||44100);s.connect(AC.destination);s.start(0);}catch(e){}
+  }
+  function keepAlive(on){
+    if(on&&!KA&&AC&&AC.state!=='closed'){
+      try{
+        var sr=AC.sampleRate||44100,b=AC.createBuffer(1,sr,sr),d=b.getChannelData(0);
+        for(var i=0;i<sr;i++)d[i]=(Math.random()*2-1)*0.0002;
+        var s=AC.createBufferSource();s.buffer=b;s.loop=true;s.connect(AC.destination);s.start(0);KA=s;
+      }catch(e){}
+    }else if(!on&&KA){try{KA.stop();}catch(e){}KA=null;}
+  }
+  function soundAsleep(){return !AC||AC.state!=='running';}
+  function testSound(){
+    unlockAudio();chime();
+    toast('Playing the ring. Silent? Turn the volume up'+('audioSession' in navigator&&!silentOn()?', or the silent switch off (Ring on silent is off in Settings)':'')+'.');
+  }
 
   /* which rings this device has already rung (or found too late to ring), so a reload does not ring again */
   var RANG={};
@@ -679,12 +707,13 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     var a=actById(r.activityId);if(!a)return;
     RINGING={id:r.id,until:Date.now()+RING_FOR};RANG[r.id]='rang';saveRang();
     var t=typical(a,startFieldsOf(a,r),r.id);
-    $('#ringText').textContent='🔔 '+a.name+': check it now. '+fmtMins((Date.now()-r.start)/MIN)+' so far'+(t?', usually '+fmtMins(t.mins)+'.':'.');
+    RINGING.msg='🔔 '+a.name+': check it now. '+fmtMins((Date.now()-r.start)/MIN)+' so far'+(t?', usually '+fmtMins(t.mins)+'.':'.');
     $('#ringBar').hidden=false;
-    chime();buzz([300,120,300]);
-    ringT=setInterval(function(){if(!RINGING||Date.now()>=RINGING.until){endRing();return;}chime();buzz([300,120,300]);},RING_EVERY);
+    chime();buzz([300,120,300]);paintRingBar();
+    ringT=setInterval(function(){if(!RINGING||Date.now()>=RINGING.until){endRing();return;}chime();buzz([300,120,300]);paintRingBar();},RING_EVERY);
     refreshRings();updateWake();
   }
+  function paintRingBar(){if(!RINGING)return;var asleep=soundAsleep();$('#ringText').textContent=RINGING.msg+(asleep?' No sound? Tap here to hear it.':'');$('#ringBar').classList.toggle('asleep',asleep);}
   function silence(){if(ringT){clearInterval(ringT);ringT=null;}RINGING=null;$('#ringBar').hidden=true;}
   /* stopped by a tap, or after a minute: the run remembers it rang, so another device does not ring it too */
   function endRing(){
@@ -726,7 +755,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     }catch(e){}
   }
   /* the screen stays on while a ring is waiting or ringing on this device, and only then */
-  function updateWake(){wake(!!RINGING||allRuns().some(armed));}
+  function updateWake(){var on=!!RINGING||allRuns().some(armed);wake(on);keepAlive(on);}
 
   /* ---------- where you are: the address bar's #, so Back works ----------
        (none) Now   #log  the Log   #insights  Insights   #add[=activity]  type one in
@@ -776,7 +805,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     r.ringAuto=true;r.ringMin=t?ringCalc(t.mins):null;
     r.ringOn=!!t&&(typeof a.ring==='boolean'?a.ring:!a.trip);
     put([r]);
-    if(r.ringOn)ensureAudio();
+    if(r.ringOn)unlockAudio();
     renderNow();updateWake();
   }
   function cardEl(id){return document.querySelector('#running .run[data-id="'+id+'"]');}
@@ -809,7 +838,8 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   function ringBox(){
     var cb=h('input',{type:'checkbox',class:'ringOn'}),mi=h('input',{type:'number',class:'ringMin',min:'1',max:'999',step:'1',inputmode:'numeric','aria-label':'Ring at, minutes after the start'});
     return h('div',{class:'ring'},[
-      h('div',{class:'ringline'},[h('label',{class:'tog'},[cb,h('span',{text:'🔔 Ring at'})]),mi,h('span',{class:'hint',text:'min'}),h('span',{class:'ringState'})]),
+      h('div',{class:'ringline'},[h('label',{class:'tog'},[cb,h('span',{text:'🔔 Ring at'})]),mi,h('span',{class:'hint',text:'min'}),
+        h('button',{class:'btn sm','data-act':'testsound',type:'button','aria-label':'Test the ring sound',text:'🔊 Test'}),h('span',{class:'ringState'})]),
       h('p',{class:'ringBasis hint'}),
       h('p',{class:'ringNote hint',text:'Keep this page open on screen to hear it: a phone can\'t ring from a locked screen or another app.'})]);
   }
@@ -820,8 +850,12 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     if(mi&&document.activeElement!==mi)mi.value=r.ringMin>0?String(r.ringMin):'';
     el.querySelector('.ringState').textContent=st;
     el.querySelector('.ringBasis').textContent=basisText(typical(a,startFieldsOf(a,r),r.id));
-    el.querySelector('.ringNote').hidden=!on||!!st;
+    var note=el.querySelector('.ringNote');note.hidden=!on||!!st;
+    paintNote(note);
   }
+  function paintNote(note){note.textContent=soundAsleep()?'The sound is asleep: tap anywhere on this page once so the ring can be heard, and keep the page open on screen.':'Keep this page open on screen to hear it: a phone can\'t ring from a locked screen or another app.';}
+  /* only the notes: a tap is still on its way to its own target (a ring checkbox), which must not be redrawn under it */
+  function refreshNotes(){Array.prototype.forEach.call(document.querySelectorAll('#running .ringNote'),paintNote);}
   function refreshRings(){Array.prototype.forEach.call(document.querySelectorAll('#running .run'),function(el){var r=runById(el.getAttribute('data-id'));if(r)updateRing(el,r);});}
   function buildCard(r){
     var a=actById(r.activityId),now=Date.now();
@@ -1257,6 +1291,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     else if(act==='undoleg'){mutateRun(id,function(c){c.legs=legsOf(c);if(c.legs.length<2)return false;c.legs.pop();});replaceCard(id);}
     else if(act==='stop')stopRun(id);
     else if(act==='discard')discardRun(id);
+    else if(act==='testsound')testSound();
   });
   $('#running').addEventListener('change',function(e){
     var t=e.target,card=t.closest('.run');if(!card)return;
@@ -1266,18 +1301,19 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     else if(t.classList.contains('ringOn')){
       var on=t.checked,c=mutateRun(id,function(x){x.ringOn=on;if(on)rearm(x);});
       var a=actById(r.activityId);if(a&&a.ring!==on){var ac=copy(a);ac.ring=on;put([ac]);}
-      if(on){ensureAudio();if(!(r.ringMin>0))card.querySelector('.ringMin').focus();}
+      if(on){unlockAudio();if(!(r.ringMin>0))card.querySelector('.ringMin').focus();}
       updateRing(card,c||r);updateWake();
     }else if(t.classList.contains('ringMin')){
       var v=parseInt(t.value,10);
       var c2=mutateRun(id,function(x){if(v>0){x.ringMin=Math.min(999,v);x.ringAuto=false;x.ringOn=true;rearm(x);}else{x.ringOn=false;x.ringMin=null;x.ringAuto=true;}});
-      if(v>0)ensureAudio();
+      if(v>0)unlockAudio();
       updateRing(card,c2||r);updateWake();
     }
   });
   $('#running').addEventListener('focusout',function(e){if(NOW_STALE&&(!e.relatedTarget||!this.contains(e.relatedTarget))&&VIEW==='now')renderNow();});
   /* a tap while a ring waits or rings wakes the sound inside the tap, where iPhone Safari allows it */
-  document.addEventListener('click',function(){if(RINGING||allRuns().some(armed))ensureAudio();},true);
+  document.addEventListener('click',function(){if(RINGING||allRuns().some(armed)){unlockAudio();keepAlive(true);refreshNotes();}},true);
+  $('#ringText').addEventListener('click',function(){chime();paintRingBar();});
   $('#ringStop').addEventListener('click',endRing);
   $('#ringStopTimer').addEventListener('click',function(){var id=RINGING&&RINGING.id;endRing();if(id)stopRun(id);});
 
@@ -1358,8 +1394,9 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   $('#silentRing').addEventListener('change',function(){
     lsSet(SILENT_KEY,this.checked?null:'off');
     var as=navigator.audioSession;
-    if(as){if(this.checked){if(RINGING||allRuns().some(armed))ensureAudio();}else if(as.type==='playback')as.type='auto';}
+    if(as){if(this.checked){if(RINGING||allRuns().some(armed))unlockAudio();}else if(as.type==='playback')as.type='auto';}
   });
+  $('#testSound').addEventListener('click',testSound);
   $('#exportBtn').addEventListener('click',exportBackup);
   $('#importBtn').addEventListener('click',function(){$('#importFile').click();});
   $('#importFile').addEventListener('change',function(){var f=this.files&&this.files[0];this.value='';if(f)importBackup(f);});
@@ -1368,10 +1405,10 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(RINGING){endRing();return;}closeAsk();}});
   window.addEventListener('hashchange',onRoute);
   window.addEventListener('focus',function(){if(HAS_DRIVE&&signedIn())STORE.sync();tick();});
-  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){if(wantWake&&!wl)wake(true);tick();}});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){if(wantWake&&!wl)wake(true);tick();refreshRings();paintRingBar();}});
   /* the strip at the top asks before leaving a timing that is half typed; running timers simply keep running */
   window.APPNAV_GUARD=function(){return VIEW==='form'&&FORM&&FORM.dirty?'The timing you are typing is not saved yet.':'';};
-  window.TimeTook={items:function(){return copy(items());}};
+  window.TimeTook={items:function(){return copy(items());},audio:function(){return {keepAlive:!!KA,state:AC?AC.state:''};}};
 
   /* ---------- boot ---------- */
   if(HAS_DRIVE)DriveStore.mountStatus($('#sync'),STORE);else $('#sync').textContent='Saved in this browser only';

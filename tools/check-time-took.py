@@ -31,8 +31,9 @@ UNDO_MS = 6000
 TONES_PER_CHIME = 8   # four notes, two oscillators each
 
 # counts tones and vibrations (headless Chrome plays nothing) and stubs the screen-awake lock
-INIT = """(()=>{window.__tones=0;window.__buzz=0;var C=window.AudioContext||window.webkitAudioContext;
-  if(C){var o=C.prototype.createOscillator;C.prototype.createOscillator=function(){window.__tones++;return o.apply(this,arguments);};}
+INIT = """(()=>{window.__tones=0;window.__buzz=0;window.__srcs=0;var C=window.AudioContext||window.webkitAudioContext;
+  if(C){var o=C.prototype.createOscillator;C.prototype.createOscillator=function(){window.__tones++;return o.apply(this,arguments);};
+    var bs=C.prototype.createBufferSource;C.prototype.createBufferSource=function(){window.__srcs++;return bs.apply(this,arguments);};}
   Object.defineProperty(navigator,'vibrate',{value:function(){window.__buzz++;return true;},configurable:true});
   window.__wl={requests:0,active:0};
   Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:function(){window.__wl.requests++;window.__wl.active++;
@@ -40,6 +41,9 @@ INIT = """(()=>{window.__tones=0;window.__buzz=0;var C=window.AudioContext||wind
     return Promise.resolve(l);}}});})()"""
 # Safari's audio session (iPhone): present only where a test asks for it
 AUDIO_SESSION = "Object.defineProperty(navigator,'audioSession',{configurable:true,value:{type:'auto'}});"
+# iPhone's sound put to sleep: the context reports "suspended" until window.__block is cleared (a tap that worked)
+AUDIO_ASLEEP = """(()=>{window.__block=true;var P=(window.BaseAudioContext||window.AudioContext).prototype,d=Object.getOwnPropertyDescriptor(P,'state');
+  Object.defineProperty(P,'state',{configurable:true,get:function(){return window.__block?'suspended':d.get.call(this);}});})()"""
 
 
 def ms(d):
@@ -73,11 +77,13 @@ def fmt_min(m):
 class S(dt.Session):
     """One device. paused=True puts it on a fake clock that stands at T0 until the checker moves it."""
 
-    def __init__(self, browser, base, fake, viewport=(1280, 900), paused=True, audio_session=False):
+    def __init__(self, browser, base, fake, viewport=(1280, 900), paused=True, audio_session=False, asleep=False):
         dt.Session.__init__(self, browser, base, fake, viewport=viewport)
         self.ctx.add_init_script(INIT)
         if audio_session:
             self.ctx.add_init_script(AUDIO_SESSION)
+        if asleep:
+            self.ctx.add_init_script(AUDIO_ASLEEP)
         if paused:
             self.page.clock.install(time=T0 - datetime.timedelta(seconds=5))
             self.page.clock.pause_at(T0)
@@ -113,6 +119,9 @@ class S(dt.Session):
 
     def wl(self):
         return self.page.evaluate('window.__wl')
+
+    def audio(self):
+        return self.page.evaluate('window.TimeTook.audio()')
 
     def items(self, kind=None, deleted=False):
         its = self.page.evaluate('window.TimeTook.items()')
@@ -352,6 +361,10 @@ def timer(browser, base):
             check(k['ringOn'] and k['ringMin'] == str(ring_min(26)), 'a ring at %d min is offered and on: %s %r' % (ring_min(26), k['ringOn'], k['ringMin']))
             check('26 min' in k['basis'] and '1 run' in k['basis'] and 'Stove = small' in k['basis'], 'it says what that is based on: %r' % k['basis'])
             check(s.wl()['active'] == 1, 'the screen is kept awake while a ring is set: %s' % s.wl())
+            check(p.evaluate('window.__srcs') >= 2 and s.audio()['keepAlive'], 'the start tap unlocks the sound and keeps it awake: %s, %s' % (p.evaluate('window.__srcs'), s.audio()))
+            n = s.tones()
+            s.click_in(rid2, '[data-act="testsound"]')
+            check(s.tones() - n == TONES_PER_CHIME and 'Playing the ring' in s.toast(), 'Test plays the ring once: %d tones, %r' % (s.tones() - n, s.toast()))
 
             rid3 = s.start('Home → Office')
             check(len(s.cards()) == 2, 'two timers run at once')
@@ -374,6 +387,8 @@ def timer(browser, base):
             check(bool(r.get('rungAt')), 'the run remembers it rang, so another device will not')
             check('Rang' in s.card(rid2)['ringState'], 'the card says it rang: %r' % s.card(rid2)['ringState'])
             check(s.wl()['active'] == 0, 'with no ring left to wait for, the screen may sleep again: %s' % s.wl())
+            check(not s.audio()['keepAlive'], 'and the sound is no longer kept awake')
+            check('No sound?' not in p.locator('#ringText').text_content(), 'awake sound: the bar never says it is blocked')
 
             s.click_in(rid2, '[data-act="stop"]')
             p.locator('#fCancel').click()
@@ -483,6 +498,39 @@ def late(browser, base):
             check(p.evaluate('navigator.audioSession.type') == 'auto', 'switching it off gives the session back')
             check(s.ls('timetook.silentRing') == 'off', 'kept on this device')
         run_section('ring on silent', flow2)
+        s.report()
+    finally:
+        s.close()
+
+
+# ------------------------------------------------------------------ the sound asleep when it rings (iPhone)
+def asleep(browser, base):
+    s = S(browser, base, dt.FakeDrive(), asleep=True)
+    p = s.page
+    try:
+        def flow():
+            s.open()
+            s.import_backup(sample_backup())
+            rid = s.start('Warm milk')
+            note = s.card_loc(rid).locator('.ringNote').text_content()
+            check('tap anywhere' in note.lower(), 'with the sound asleep, the card asks for a tap: %r' % note)
+            t0 = s.tones()
+            s.jump(ring_min(median([18, 20])) * MIN)
+            bar = s.ring_bar()
+            check('Tap here to hear it' in bar, 'it rings with the sound asleep: the bar says to tap: %r' % bar)
+            p.evaluate('window.__block=false')
+            n = s.tones()
+            p.locator('#ringText').click()
+            check(s.tones() - n == TONES_PER_CHIME, 'a tap on the bar plays the ring at once (%d tones)' % (s.tones() - n))
+            check(s.ring_bar() and 'Tap here' not in s.ring_bar(), 'and keeps ringing, no longer asking: %r' % s.ring_bar())
+            s.run(3000)
+            check(s.tones() - n == 2 * TONES_PER_CHIME, 'the next chime follows 3 s later')
+            p.locator('#ringStop').click()
+            s.open_settings()
+            n = s.tones()
+            p.locator('#testSound').click()
+            check(s.tones() - n == TONES_PER_CHIME, 'Settings has the same Test')
+        run_section('sound asleep', flow)
         s.report()
     finally:
         s.close()
@@ -913,7 +961,7 @@ def main():
             only += a[7:].split(',')
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel='chrome', headless=not HEADED)
-        for label, flow in (('timer', timer), ('ring', late), ('legs', legs), ('past', past), ('insights', insights_and_log),
+        for label, flow in (('timer', timer), ('ring', late), ('asleep', asleep), ('legs', legs), ('past', past), ('insights', insights_and_log),
                             ('devices', two_devices), ('layout', layout)):
             if only and label not in only:
                 continue
