@@ -151,7 +151,7 @@ class S(dt.Session):
     def cards(self):
         return self.page.eval_on_selector_all('#running .run', """els=>els.map(e=>({id:e.dataset.id,
             name:(e.querySelector('.rname')||{}).textContent||'',elapsed:(e.querySelector('.elapsed')||{}).textContent||'',
-            since:(e.querySelector('.since')||{}).textContent||'',
+            since:(e.querySelector('.since')||{}).textContent||'',left:(e.querySelector('.cd:not([hidden]) .left')||{}).textContent||'',
             ringOn:!!(e.querySelector('.ringOn')||{}).checked,ringMin:(e.querySelector('.ringMin')||{}).value||'',
             basis:(e.querySelector('.ringBasis')||{}).textContent||'',ringState:(e.querySelector('.ringState')||{}).textContent||'',
             legnow:(e.querySelector('.legnow')||{}).textContent||'',legLabel:(e.querySelector('.leglabel')||{}).value||'',
@@ -166,13 +166,23 @@ class S(dt.Session):
     def card_loc(self, rid):
         return self.page.locator('#running .run[data-id="%s"]' % rid)
 
+    def more(self, root):
+        """opens a running card's fold ('Started 7:00 am · details'), as a person would, if it is closed"""
+        d = root.locator('details.more')
+        if d.count() and not d.first.evaluate('d=>d.open'):
+            d.first.locator('summary').click()
+            nap(40)
+
     def click_in(self, rid, sel):
+        if 'earlier' in sel or 'startAt' in sel:
+            self.more(self.card_loc(rid))
         self.card_loc(rid).locator(sel).first.click()
         nap(60)
 
     @staticmethod
     def _set_field(root, key, value):
         """types into the value box of the row whose key is key (a new row if there is none), then leaves it"""
+        S.more(None, root)
         rows = root.locator('.frow')
         for i in range(rows.count()):
             r = rows.nth(i)
@@ -197,6 +207,7 @@ class S(dt.Session):
         nap(60)
 
     def chip(self, root, key, v):
+        self.more(root)
         rows = root.locator('.frow')
         for i in range(rows.count()):
             r = rows.nth(i)
@@ -470,6 +481,7 @@ def late(browser, base):
             check(s.card(rid)['ringMin'] == str(ring_min(median([18, 20]))), 'a discarded run teaches nothing: %r' % s.card(rid)['ringMin'])
             s.jump((ring_min(median([18, 20])) + 1) * MIN)
             check(s.tones() > t0 and s.ring_bar(), 'coming back 1 min after the ring time: it still rings')
+            check('19 min, its usual time. It is 20 min now.' in s.ring_bar(), 'and says the ring time and how late it is: %r' % s.ring_bar())
             p.locator('#ringStop').click()
             s.click_in(rid, '[data-act="discard"]')
             s.run(UNDO_MS + 500)
@@ -615,6 +627,142 @@ def usual(browser, base):
         s.report()
     finally:
         s.close()
+
+
+# ------------------------------------------------------------------ after using it as a person would (21 Dec 2026)
+PHONE_UA = {'iphone': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1',
+            'android': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'}
+
+
+def phone(kind):
+    """pretends to be that phone, and records the links the page opens instead of leaving it"""
+    return ("Object.defineProperty(Navigator.prototype,'userAgent',{configurable:true,get:function(){return %s;}});"
+            "window.__opened=[];window.__ttOpen=function(u){window.__opened.push(u);};" % json.dumps(PHONE_UA[kind]))
+
+
+def polish(browser, base):
+    s = S(browser, base, dt.FakeDrive(), viewport=(390, 844))
+    p = s.page
+    try:
+        def flow():
+            s.open()
+            check(p.locator('#newBtn').count() == 1, 'Now is there')
+            p.locator('#newBtn').click()
+            check(p.locator('#nUsual').get_attribute('placeholder') == 'optional', 'the usual-time box shows no made-up number: %r' % p.locator('#nUsual').get_attribute('placeholder'))
+            p.locator('#nName').fill('Boil eggs')
+            p.locator('#nUsual').fill('12')
+            p.locator('#nStart').click()
+            nap(80)
+            rid = s.cards()[0]['id']
+
+            # 1. a second tap on a running activity goes to its timer
+            p.locator('#starts .start', has=p.locator('.sname', has_text='Boil eggs')).click()
+            nap(80)
+            check(len(s.cards()) == 1, 'tapping a running activity does not start a second timer (%d)' % len(s.cards()))
+            check(p.evaluate("document.activeElement&&document.activeElement.closest('.run')&&document.activeElement.closest('.run').dataset.id") == rid,
+                  'it goes to the running timer instead')
+
+            # 2. countdown to the usual time
+            k = s.card(rid)
+            check(k['left'] == '12:00 left', 'a countdown to the usual time: %r' % k['left'])
+            s.jump(5 * MIN)
+            k = s.card(rid)
+            w = p.evaluate("(()=>{var c=document.querySelector('#running .run .cd');return c.querySelector('.pfill').getBoundingClientRect().width/c.querySelector('.pbar').getBoundingClientRect().width;})()")
+            check(k['left'] == '7:00 left' and abs(w - 5 / 12.0) < 0.02, 'five minutes in: 7:00 left, the bar %.0f%% full (%r)' % (w * 100, k['left']))
+
+            # 3. the card is short: the details and the start time fold away
+            check(not p.locator('#running .run details.more').first.evaluate('d=>d.open'), 'the start time and details start folded')
+            check(not s.card_loc(rid).locator('[data-act="earlier"]').first.is_visible(), 'so Started earlier is out of the way')
+            p.locator('#newBtn').click()
+            p.locator('#nName').fill('Warm milk')
+            p.locator('#nUsual').fill('26')
+            p.locator('#nStart').click()
+            nap(80)
+            p.evaluate('window.scrollTo(0,0)')
+            tops = p.eval_on_selector_all('#running .run [data-act="stop"]', 'els=>els.map(e=>Math.round(e.getBoundingClientRect().bottom))')
+            check(len(tops) == 2 and max(tops) <= 844, 'two timers: both Stop buttons on a phone screen without scrolling: %s' % tops)
+            mid = [c for c in s.cards() if c['name'] == 'Warm milk'][0]['id']
+            s.set_field(mid, 'Stove', 'small')
+            check('small' in s.card_loc(mid).locator('details.more summary').text_content(), 'the fold shows the details in one line: %r' % s.card_loc(mid).locator('details.more summary').text_content())
+            s.click_in(mid, '[data-act="discard"]')
+
+            # 4. it rings at the usual time, and says so plainly
+            s.jump(7 * MIN)
+            bar = s.ring_bar()
+            check('12 min, its usual time' in bar, 'the ring says plainly it is the usual time: %r' % bar)
+            p.locator('#ringStop').click()
+            s.jump(2 * MIN)
+            k = s.card(rid)
+            check(k['left'] == '2:00 over' and s.card_loc(rid).locator('.cd.over').count() == 1, 'after the usual time it counts over: %r' % k['left'])
+            s.click_in(rid, '[data-act="stop"]')
+            s.run(UNDO_MS + 500)
+
+            # 5. Insights: an empty usual time says so, not a grey number
+            s.tab('insights')
+            check(p.locator('#aUsual').get_attribute('placeholder') == 'not set', 'an unset usual time reads "not set"')
+            s.tab('now')
+
+            # 6. the Log shows the last 30 days, older on request
+            items = sample_items()
+            old = dict(items['r1'])
+            old.update({'id': 'rold', 'start': ms(datetime.datetime(2026, 10, 1, 7, 0)), 'end': ms(datetime.datetime(2026, 10, 1, 7, 30)), 'day': '2026-10-01'})
+            items['rold'] = old
+            s.import_backup(json.dumps({'format': 'time-took', 'v': 1, 'items': items}).encode())
+            s.tab('log')
+            ids = p.eval_on_selector_all('#logList li.lrun', 'els=>els.map(e=>e.dataset.id)')
+            check('rold' not in ids and 'r5' in ids, 'a run from October is not drawn at first')
+            more = p.locator('#logMore')
+            check(more.is_visible() and '(1)' in more.text_content(), 'Show older says how many: %r' % (more.text_content() if more.count() else ''))
+            more.click()
+            nap(60)
+            check('rold' in p.eval_on_selector_all('#logList li.lrun', 'els=>els.map(e=>e.dataset.id)'), 'and shows it when asked')
+            check(not p.locator('#logMore').is_visible(), 'then the button goes')
+            check(not p.locator('#running .run [data-act="phonetimer"]').count() or not p.locator('#running .run [data-act="phonetimer"]').first.is_visible(),
+                  'on a computer there is no Phone timer button')
+        run_section('polish', flow)
+        s.report()
+    finally:
+        s.close()
+
+    for kind in ('iphone', 'android'):
+        s = S(browser, base, dt.FakeDrive(), viewport=(390, 844))
+        s.ctx.add_init_script(phone(kind))
+        p = s.page
+        try:
+            def flow2():
+                s.open()
+                p.locator('#newBtn').click()
+                p.locator('#nName').fill('Boil eggs')
+                p.locator('#nUsual').fill('12')
+                p.locator('#nStart').click()
+                nap(80)
+                rid = s.cards()[0]['id']
+                b = s.card_loc(rid).locator('[data-act="phonetimer"]')
+                check(b.is_visible(), '%s: a Phone timer button by the ring' % kind)
+                b.click()
+                nap(60)
+                if kind == 'iphone':
+                    check(p.locator('#scHelp').is_visible() and 'Start Timer' in p.locator('#scHelp').text_content(), 'iPhone: the first tap explains the one-time Shortcut')
+                    check(p.evaluate('window.__opened') == [], 'and opens nothing yet')
+                    p.locator('#scDone').click()
+                    nap(60)
+                    got = p.evaluate('window.__opened')
+                    check(got == ['shortcuts://run-shortcut?name=Time%20Took%20timer&input=text&text=720'], 'then runs the Shortcut with the 720 s to the ring: %s' % got)
+                    check(s.ls('timetook.shortcut') == 'ok' and not p.locator('#scHelp').is_visible(), 'remembered on this phone')
+                    s.jump(2 * MIN)
+                    b.click()
+                    nap(60)
+                    got = p.evaluate('window.__opened')
+                    check(len(got) == 2 and got[1].endswith('text=600'), 'the next tap goes straight there, with the time now left: %s' % got[-1:])
+                else:
+                    got = p.evaluate('window.__opened')
+                    check(len(got) == 1 and got[0].startswith('intent:#Intent;action=android.intent.action.SET_TIMER;i.android.intent.extra.alarm.LENGTH=720;')
+                          and 'MESSAGE=Boil%20eggs' in got[0], 'Android: the Clock app gets a 720 s timer named Boil eggs: %s' % got)
+                check('Clock' in s.toast(), 'it says the Clock app will ring: %r' % s.toast())
+            run_section('phone timer %s' % kind, flow2)
+            s.report()
+        finally:
+            s.close()
 
 
 # ------------------------------------------------------------------ the sound asleep when it rings (iPhone)
@@ -993,7 +1141,7 @@ def two_devices(browser, base):
 HEX_OF = """()=>{var cv=document.createElement('canvas');cv.width=cv.height=1;var x=cv.getContext('2d',{willReadFrequently:true});
   function hex(c){x.clearRect(0,0,1,1);x.fillStyle='#000';x.fillStyle=c;x.fillRect(0,0,1,1);var d=x.getImageData(0,0,1,1).data;return '#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');}
   function bg(e){while(e){var c=getComputedStyle(e).backgroundColor;if(c&&c!=='rgba(0, 0, 0, 0)'&&c!=='transparent')return c;e=e.parentElement;}return getComputedStyle(document.body).backgroundColor;}
-  var out=[];document.querySelectorAll('.sname,.ssub,.rname,.elapsed,.since,.ringBasis,.ringState,.legnow,.nexthead,.leg,.vchip,.kv,.lname,.ldur,.ltime,.lnote,.legtxt,.tile,.tile b,.cmp,.ct,.cn,.lsn,.lst,.hint,.foot,.tab,.chip,.sep,.empty,#fTook,#slowLeg,#waitTotal').forEach(function(e){
+  var out=[];document.querySelectorAll('.sname,.ssub,.rname,.elapsed,.since,.left,.msum,.ringBasis,.ringState,.legnow,.nexthead,.leg,.vchip,.kv,.lname,.ldur,.ltime,.lnote,.legtxt,.tile,.tile b,.cmp,.ct,.cn,.lsn,.lst,.hint,.foot,.tab,.chip,.sep,.empty,#fTook,#slowLeg,#waitTotal').forEach(function(e){
     if(!e.offsetParent)return;out.push([e.className||e.id||e.tagName,hex(getComputedStyle(e).color),hex(bg(e))]);});return out;}"""
 
 
@@ -1079,7 +1227,7 @@ def main():
             only += a[7:].split(',')
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel='chrome', headless=not HEADED)
-        for label, flow in (('timer', timer), ('ring', late), ('usual', usual), ('asleep', asleep), ('legs', legs), ('past', past), ('insights', insights_and_log),
+        for label, flow in (('timer', timer), ('ring', late), ('usual', usual), ('polish', polish), ('asleep', asleep), ('legs', legs), ('past', past), ('insights', insights_and_log),
                             ('devices', two_devices), ('layout', layout)):
             if only and label not in only:
                 continue

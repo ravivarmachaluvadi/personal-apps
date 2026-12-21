@@ -1044,10 +1044,10 @@ little before that, and show what makes it faster or slower.
 | Screen | What it does |
 |---|---|
 | Now (opens first) | The running timers, then one button per activity (most recently used first, with "usual 26 min" or, learnt from the Log, "usually 24 min · 5 runs"), **+ New activity** and **✎ Already happened**. An empty page offers two examples to start from, *Warm milk* and *Home → Office* |
-| A running timer | Big elapsed clock from the stored start time (so it survives a locked phone, a reload or another device). **Started earlier?** −1 / −2 / −5 min or a typed start time; the details as editable rows; the ring; for a trip, the legs; **■ Stop** and **Discard** (with Undo). Several can run at once |
+| A running timer | Big elapsed clock from the stored start time (so it survives a locked phone, a reload or another device), and with a ring time a countdown to it with a filling bar ("17:00 left", then "2:00 over"); for a trip, the legs; the ring line (**🔔 Ring at**, **🔊 Test**, on a phone **⏰ Phone timer**); **■ Stop** and **Discard** (with Undo). The start time (**Started earlier?** −1 / −2 / −5 min or a typed time) and the details fold under one line that still shows them ("Started 7:00 am · 1 L, small"), so two timers fit on a phone screen; while timers run, the page's one-line description steps aside. Several can run at once; tapping an activity that is already running goes to its timer instead of starting a second |
 | Stop | For an activity that keeps its runs: saves the end time at once, then asks how it went (the details again plus the ones asked only at the stop, like *Outcome*, the legs, a note); **Later** keeps it as it is. For one that keeps none: saves nothing and says how long it took, with **Keep it** to save that one run |
 | ✎ Already happened | The activity (or a new one), the date, start and end times *or* start and minutes *or* just minutes, the details, the legs with their minutes (they add up to the total when no total is given), a note |
-| Log | Every finished timing, newest first, by day: duration, time range, detail chips, and for a trip a bar split by leg with "🚶 8 · 🧍 6 · 🚌 500D 32" under it. A filter per activity. A tap opens it to edit or delete (with Undo) |
+| Log | Finished timings of the last 30 days, newest first, by day: duration, time range, detail chips, and for a trip a bar split by leg with "🚶 8 · 🧍 6 · 🚌 500D 32" under it. **Show older (N)** adds 90 days at a time (a year of two trips a day, 730 runs, took about a second to draw at phone speed, measured with Chrome's CPU slowed 4×). A filter per activity. A tap opens it to edit or delete (with Undo) |
 | Insights | Per activity: runs, usually (the median), fastest, slowest, the last ten; **Compare by** any detail, the start hour or (trips) the route, each with its median and count; for a trip, the usual route leg by leg, the slowest part and the usual waiting. Rename, mark as a trip, or delete the activity here |
 
 **Details.** Each timing carries free *detail = value* pairs. An activity remembers its details in order; a detail
@@ -1068,7 +1068,15 @@ small"). Changing a detail moves a learnt ring, unless a ring time was typed by 
 for trips; switching it off is remembered per activity (`ring` on the activity). When it comes due it chimes every
 3 s until tapped, for at most a minute, and the run keeps `rungAt` so another device does not ring it too. A page
 that comes back to a ring time up to 2 minutes late rings then (a phone that slept through it); later than that the
-card only says *Ring time passed*. While a ring waits or rings, the page asks the browser to keep the screen on.
+card only says *Ring time passed*. The bar says the ring time and, when late, how late: "Boil eggs: 12 min, its usual
+time. It is 14 min now. Check it now." While a ring waits or rings, the page asks the browser to keep the screen on.
+
+**⏰ Phone timer** (on a phone, beside the ring) hands the ring to the phone's own Clock app, which rings even when
+the phone is locked. Android takes it straight from a link (`AlarmClock.ACTION_SET_TIMER`, as Spine Bell does).
+iPhone has no such link, so the first tap shows how to make a one-step Shortcut once (*Start Timer* for *Shortcut
+Input* seconds, named **Time Took timer**); after that the button runs
+`shortcuts://run-shortcut?name=Time%20Took%20timer&input=text&text=<seconds left>`. Settings has the same set-up.
+Neither has been tried on a real phone yet.
 **No web page can ring while the phone is locked or another app is in front**, so the page must stay open on
 screen; it says so beside the ring and in Settings.
 
@@ -1105,7 +1113,8 @@ running timer is an ordinary item, so it syncs like any other and the newest cha
 backup** writes `time-took-YYYY-MM-DD.json` (`format: 'time-took'`); **Import a backup** keeps whichever copy of
 each entry is newer and refuses another app's file.
 
-Kept on this device only (`localStorage`): `timetook.theme`, `timetook.silentRing`, `timetook.rang` (rings this
+Kept on this device only (`localStorage`): `timetook.theme`, `timetook.silentRing`, `timetook.shortcut` (the
+iPhone Shortcut was made), `timetook.rang` (rings this
 device already rang or found too late, so a reload does not ring again), and `timetook.local` for the browser-only
 copy. Leaving a half-typed timing through the strip asks first; running timers simply keep running.
 
@@ -1120,12 +1129,14 @@ are counted as oscillators started and the screen-awake lock is a stub. It cover
 | Legs | The first leg; leg minutes from taps; the bus number; Undo last leg; four timed legs saved; the usual route offered one tap at a time with its label; 44 px buttons at 390 px |
 | Already happened | Refused with no time; minutes only; start and end; start and minutes; value chips most used first; a new activity in the form; a new trip from Now; legs adding up to the total |
 | Insights and Log | Tiles, last runs, compare by a detail, by hour and by route against the same sums done in Python; leg by leg, slowest leg, waiting; rename; Log order by day, the leg bar's proportions and its words, chips, the filter; an edit keeping leg times; delete with Undo |
+| Polish | Usual-time boxes with no made-up number; a second tap on a running activity going to its timer; the countdown and its bar; the fold closed by default and showing the details in one line; two timers' Stop buttons on a 390 × 844 screen; the plain ring wording, early and late; counting over; the Log's 30 days and Show older; no Phone timer on a computer |
+| Phone timer | As an iPhone: the first tap explains the Shortcut and opens nothing, then runs it with the 720 s left, remembers it, and the next tap goes straight there with the time now left. As Android: the `SET_TIMER` intent with the seconds and the activity's name |
 | Usual time | A new activity with a usual time: the ring pre-filled and on, "Your usual time", the start button; a changed ring offered as the usual and made so; ringing exactly at it; Stop keeping nothing, with *Keep it* saving one run; changing the usual time and the Log switch in Insights; a set usual time beating learnt runs; Already happened pre-filled and following the activity chosen |
 | Sound asleep | With the context reporting *suspended* (as iOS does): the card asks for a tap, the bar says *Tap here to hear it*, a tap on it chimes at once and the ring goes on; the start tap's silent sample, the keep-awake loop only while a ring waits, and both Test buttons |
 | Phone and laptop | A timer started on the phone shows on the laptop from the same moment with its details, is stopped there, and leaves the phone |
 | Layout | 390 and 1280 px in both themes: no sideways scroll, 4.5:1 contrast |
 
-`--only=timer`, `ring`, `usual`, `asleep`, `legs`, `past`, `insights`, `devices`, `layout` or `site` runs one part. Not covered: a real
+`--only=timer`, `ring`, `usual`, `polish`, `asleep`, `legs`, `past`, `insights`, `devices`, `layout` or `site` runs one part. Not covered: a real
 iPhone (the ring with the silent switch, the screen staying on, a timer surviving a locked phone on a bus).
 
 ## Sign-in details worth knowing

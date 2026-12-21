@@ -92,6 +92,23 @@ input::placeholder,textarea::placeholder{color:var(--faint)}
 #newForm .tog{display:flex;margin-top:10px;color:var(--text)}
 #newForm .nrow{margin-top:12px}
 #nUsual,#aUsual{max-width:9em}
+.cd{display:flex;align-items:center;gap:10px;margin-top:4px}
+.left{font:600 15px var(--mono);color:var(--text);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cd.over .left{color:var(--danger)}
+.pbar{flex:1;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.pfill{height:100%;background:var(--accent);border-radius:99px}
+.cd.over .pfill{background:var(--danger)}
+details.more{margin-top:10px;border-top:1px dashed var(--line);padding-top:4px}
+details.more>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-height:40px;font-size:14px}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:'\25BE';margin-left:auto;color:var(--muted);transition:transform .15s}
+details.more[open]>summary::after{transform:rotate(180deg)}
+.msum{color:var(--muted);overflow-wrap:anywhere}
+.run.flash{box-shadow:0 0 0 3px var(--accent)}
+#logMore{margin-top:12px}
+#scHelp{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));max-height:calc(100vh - 80px);overflow:auto;z-index:85;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 16px 40px rgba(0,0,0,.3)}
+#scHelp ol{margin:8px 0;padding-left:20px}
+#scHelp li{margin:4px 0}
 
 /* Now: a running timer */
 .run{border-left:4px solid var(--accent)}
@@ -232,7 +249,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
       <button class="btn icon" id="themeBtn" type="button" aria-label="Switch theme"></button>
     </div>
   </header>
-  <p class="lead">How long things take, and what makes them faster or slower.</p>
+  <p class="lead" id="lead">How long things take, and what makes them faster or slower.</p>
   <div class="banner" id="authNote" hidden></div>
 
   <div class="tabs" role="tablist">
@@ -258,7 +275,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
       <label for="nName">What are you timing?</label>
       <input type="text" id="nName" maxlength="60" placeholder="Cook rice, iron shirts, school run…">
       <label class="tog"><input type="checkbox" id="nTrip"><span>It has parts, like a commute (walk, bus, metro…)</span></label>
-      <div class="nrow"><label for="nUsual">Usual time (min, optional): the ring goes off then</label><input type="number" id="nUsual" min="1" max="999" step="any" inputmode="decimal" placeholder="26"></div>
+      <div class="nrow"><label for="nUsual">Usual time (min, optional): the ring goes off then</label><input type="number" id="nUsual" min="1" max="999" step="any" inputmode="decimal" placeholder="optional"></div>
       <label class="tog"><input type="checkbox" id="nKeep"><span>Save each run to the Log, to compare over time</span></label>
       <div class="fbtns">
         <button class="btn primary" id="nStart" type="submit">Start now</button>
@@ -272,6 +289,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     <div class="chips" id="logFilter" aria-label="Show"></div>
     <p class="empty" id="logEmpty" hidden>Nothing finished yet. Stop a timer, or tap <b>✎ Already happened</b> on Now to type one in.</p>
     <ul class="list" id="logList" aria-label="Finished timings"></ul>
+    <button class="btn" id="logMore" type="button" hidden></button>
   </section>
 
   <section id="insView" hidden>
@@ -303,7 +321,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
         <input type="text" id="aName" maxlength="60" autocomplete="off">
         <label class="tog"><input type="checkbox" id="aTrip"><span>It has parts, like a commute</span></label>
         <label class="flabel" for="aUsual">Usual time (min): the ring goes off then. Empty: learnt from the runs in the Log</label>
-        <input type="number" id="aUsual" min="1" max="999" step="any" inputmode="decimal" placeholder="26">
+        <input type="number" id="aUsual" min="1" max="999" step="any" inputmode="decimal" placeholder="not set">
         <label class="tog"><input type="checkbox" id="aKeep"><span>Save each run to the Log</span></label>
         <div class="fbtns">
           <button class="btn" id="aSave" type="button">Save</button>
@@ -364,7 +382,8 @@ details.card[open]>summary::before{transform:rotate(90deg)}
       <label class="tog"><input type="checkbox" id="silentRing"><span>Ring on silent (pauses music from other apps while a ring is set)</span></label>
     </div>
     <p class="hint">A web page can't ring while the phone is locked or another app is in front. While a ring is set, keep this page open on screen; it keeps the screen on.</p>
-    <div class="fld"><button class="btn" id="testSound" type="button">🔊 Test the ring sound</button></div>
+    <div class="fld"><button class="btn" id="testSound" type="button">🔊 Test the ring sound</button><button class="btn" id="scSetup" type="button" hidden>⏰ Set up the iPhone timer Shortcut</button></div>
+    <p class="hint" id="phoneHint" hidden>⏰ Phone timer, beside the ring, hands it to the phone's Clock app, which rings even when the phone is locked.</p>
     <div class="fld">
       <button class="btn" id="exportBtn" type="button">Export a backup</button>
       <button class="btn" id="importBtn" type="button">Import a backup</button>
@@ -378,6 +397,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     <p><b>Start.</b> Tap an activity and its timer starts at once, with last time's details filled in (1 L, small stove). Started it late? <b>−1 / −2 / −5 min</b>, or type the start time. Several timers can run together.</p>
     <p><b>Details.</b> Each timing carries your own <b>detail = value</b> pairs. The activity remembers its details, and past values come back as one-tap chips. Details you add when you stop (like <b>Outcome: boiled over</b>) are asked again at the next stop, not at the start.</p>
     <p><b>Usual time and the ring.</b> Give an activity its usual time (Warm milk: 26 min) when you add it, or later in Insights. Every start then offers <b>Ring at 26 min</b>, which you can change for that run; a changed time offers to become the usual. An activity with no usual time learns one from the runs in its Log. The ring chimes until tapped, for up to a minute. Trips start with the ring off.</p>
+    <p><b>Locked phone.</b> A web page can't ring from a locked phone. <b>⏰ Phone timer</b> beside the ring hands it to the phone's own Clock app, which can: on Android straight away, on iPhone through a one-step Shortcut you make once (the first tap shows how).</p>
     <p><b>Log or not.</b> Each activity has its own switch: Warm milk can be just a timer (Stop saves nothing, with <b>Keep it</b> if you want that one), while Home → Office saves every trip to compare routes. Trips save by default, others don't.</p>
     <p><b>Trips in legs.</b> For a commute, tap <b>Next leg</b> as you switch: walk, wait, bus, metro… with the bus number if you like. The usual route is offered one tap at a time, and Insights shows which leg is slowest.</p>
     <p><b>After the fact.</b> <b>✎ Already happened</b> takes the date, the start and end times or just the minutes, the details and the legs.</p>
@@ -387,6 +407,17 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   <p class="foot" id="foot"></p>
 </main>
 <div id="ringBar" role="alert" hidden><span id="ringText"></span><button class="btn" id="ringStop" type="button">Stop ringing</button><button class="btn" id="ringStopTimer" type="button">Stop the timer</button></div>
+<div id="scHelp" role="dialog" aria-labelledby="scTitle" hidden>
+  <b id="scTitle">Ring with the iPhone locked: a one-time Shortcut</b>
+  <ol>
+    <li>Open the <b>Shortcuts</b> app and tap <b>+</b> for a new shortcut.</li>
+    <li>Add the action <b>Start Timer</b>.</li>
+    <li>Tap its time, choose <b>Shortcut Input</b>, and set the unit to <b>seconds</b>.</li>
+    <li>Name the shortcut <b>Time Took timer</b> exactly, then <b>Done</b>.</li>
+  </ol>
+  <p class="hint">After that, ⏰ Phone timer starts the iPhone's own Clock timer for the time left to the ring. The Clock rings even when the phone is locked.</p>
+  <div class="fbtns"><a class="btn" id="scOpen" href="shortcuts://">Open Shortcuts</a><button class="btn primary" id="scDone" type="button">It's made: set the timer</button><button class="btn quiet" id="scCancel" type="button">Cancel</button></div>
+</div>
 <div id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button class="btn sm quiet" id="toastAct" type="button" hidden></button></div>
 
 <script>
@@ -411,7 +442,9 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   var WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
   /* ---------- constants ---------- */
-  var MIN=60000,DAY_MS=86400000,UNDO_MS=6000,RING_EVERY=3000,RING_FOR=60000,LATE_OK=120000,DUP_MS=3000;
+  var MIN=60000,DAY_MS=86400000,UNDO_MS=6000,RING_EVERY=3000,RING_FOR=60000,LATE_OK=120000,LOG_DAYS=30;
+  var UA=navigator.userAgent||'',IS_ANDROID=/Android/i.test(UA),IS_IOS=/iPhone|iPad|iPod/i.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
+  var SHORTCUT='Time Took timer',SC_KEY='timetook.shortcut';
   var THEME_KEY='timetook.theme',SILENT_KEY='timetook.silentRing',RANG_KEY='timetook.rang',HAS_DRIVE=!!window.DriveStore;
   /* leg modes: the ids are stored in Drive, never rename them */
   var MODES=[
@@ -699,6 +732,27 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     }else if(!on&&KA){try{KA.stop();}catch(e){}KA=null;}
   }
   function soundAsleep(){return !AC||AC.state!=='running';}
+  /* ⏰ Phone timer: a web page cannot ring from a locked phone, the phone's own Clock can. Android takes a timer
+     straight from a link (AlarmClock.ACTION_SET_TIMER, as Spine Bell does). iPhone has no such link, so a
+     one-step Shortcut the person makes once ("Start Timer" for Shortcut Input seconds, named Time Took timer) is
+     run by its shortcuts:// link with the seconds left to the ring. Untested on a real phone when written. */
+  var PH_RUN=null;
+  function openExt(u){if(window.__ttOpen){window.__ttOpen(u);return;}location.href=u;}
+  function clockUrl(sec,label){
+    sec=Math.max(1,Math.round(sec));
+    if(IS_ANDROID)return 'intent:#Intent;action=android.intent.action.SET_TIMER;i.android.intent.extra.alarm.LENGTH='+sec+';S.android.intent.extra.alarm.MESSAGE='+encodeURIComponent(label)+';B.android.intent.extra.alarm.SKIP_UI=true;end';
+    if(IS_IOS)return 'shortcuts://run-shortcut?name='+encodeURIComponent(SHORTCUT)+'&input=text&text='+sec;
+    return '';
+  }
+  function phoneTimer(id){
+    var r=runById(id),a=r&&actById(r.activityId);if(!r||!a||!(r.ringMin>0))return;
+    var sec=(dueAt(r)-Date.now())/1000;
+    if(sec<1){toast('The ring time has passed.');return;}
+    if(IS_IOS&&lsGet(SC_KEY,'')!=='ok'){PH_RUN=id;$('#scHelp').hidden=false;$('#scDone').focus();return;}
+    var u=clockUrl(sec,a.name);if(!u)return;
+    toast('Handed to the phone\'s Clock app: it should ring at '+fmtTime(dueAt(r))+', even with the phone locked.');
+    openExt(u);
+  }
   function testSound(){
     unlockAudio();chime();
     toast('Playing the ring. Silent? Turn the volume up'+('audioSession' in navigator&&!silentOn()?', or the silent switch off (Ring on silent is off in Settings)':'')+'.');
@@ -721,7 +775,10 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     var a=actById(r.activityId);if(!a)return;
     RINGING={id:r.id,until:Date.now()+RING_FOR};RANG[r.id]='rang';saveRang();
     var t=typical(a,startFieldsOf(a,r),r.id);
-    RINGING.msg='🔔 '+a.name+': check it now. '+fmtMins((Date.now()-r.start)/MIN)+' so far'+(t?', usually '+fmtMins(t.mins)+'.':'.');
+    /* the ring time itself, and how far past it the page is when it rang late (a phone that slept through it) */
+    var at=fmtMins(r.ringMin),late=Date.now()-dueAt(r);
+    var what=t&&Math.round(t.mins)===r.ringMin?at+', its usual time':t?at+' (usually '+fmtMins(t.mins)+')':at+', the time you set';
+    RINGING.msg='🔔 '+a.name+': '+what+(late>=MIN?'. It is '+fmtMins((Date.now()-r.start)/MIN)+' now':'')+'. Check it now.';
     $('#ringBar').hidden=false;
     chime();buzz([300,120,300]);paintRingBar();
     ringT=setInterval(function(){if(!RINGING||Date.now()>=RINGING.until){endRing();return;}chime();buzz([300,120,300]);paintRingBar();},RING_EVERY);
@@ -809,8 +866,8 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   /* ---------- Now ---------- */
   var CARD_ROWS={},NOW_STALE=false;
   function startAct(a){
-    var now=Date.now();
-    if(runsOf(a.id).some(function(r){return isRunning(r)&&now-r.start<DUP_MS;}))return;   /* a double tap */
+    var now=Date.now(),on=runsOf(a.id).filter(isRunning)[0];
+    if(on){goToCard(on.id);return;}   /* already running: go to it rather than start a second one */
     var prev=doneRuns(a.id)[0],f=[];
     keysOf(a).forEach(function(k){var v=prev?fieldVal(prev,k):'';if(v)f.push({k:k,v:v});});
     var r={id:newId('r'),kind:'run',activityId:a.id,start:now,end:null,mins:null,day:ymd(new Date(now)),fields:f,legs:[],note:'',createdAt:now};
@@ -823,6 +880,12 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     renderNow();updateWake();
   }
   function cardEl(id){return document.querySelector('#running .run[data-id="'+id+'"]');}
+  function goToCard(id){
+    var el=cardEl(id);if(!el)return;
+    try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){el.scrollIntoView();}
+    var b=el.querySelector('[data-act="stop"]');if(b)b.focus({preventScroll:true});
+    el.classList.add('flash');setTimeout(function(){el.classList.remove('flash');},1200);
+  }
   function startStrip(r){
     function eb(n){return h('button',{class:'btn sm','data-act':'earlier','data-min':String(n),type:'button','aria-label':'Started '+n+' min earlier',text:'−'+n+' min'});}
     var si=h('input',{type:'time',class:'startAt','aria-label':'Start time',step:'60'});si.value=timeVal(r.start);
@@ -853,10 +916,12 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     var cb=h('input',{type:'checkbox',class:'ringOn'}),mi=h('input',{type:'number',class:'ringMin',min:'1',max:'999',step:'1',inputmode:'numeric','aria-label':'Ring at, minutes after the start'});
     return h('div',{class:'ring'},[
       h('div',{class:'ringline'},[h('label',{class:'tog'},[cb,h('span',{text:'🔔 Ring at'})]),mi,h('span',{class:'hint',text:'min'}),
-        h('button',{class:'btn sm','data-act':'testsound',type:'button','aria-label':'Test the ring sound',text:'🔊 Test'}),h('span',{class:'ringState'})]),
+        h('button',{class:'btn sm','data-act':'testsound',type:'button','aria-label':'Test the ring sound',text:'🔊 Test'}),
+        (IS_ANDROID||IS_IOS)?h('button',{class:'btn sm','data-act':'phonetimer',type:'button',title:'Let the phone\'s Clock app ring, even when locked',text:'⏰ Phone timer'}):null,
+        h('span',{class:'ringState'})]),
       h('p',{class:'ringBasis hint'}),
       h('button',{class:'btn sm quiet mkUsual','data-act':'setusual',type:'button',hidden:''}),
-      h('p',{class:'ringNote hint',text:'Keep this page open on screen to hear it: a phone can\'t ring from a locked screen or another app.'})]);
+      h('p',{class:'ringNote hint',hidden:''})]);
   }
   function updateRing(el,r){
     var a=actById(r.activityId);if(!el||!a)return;
@@ -864,31 +929,55 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     if(cb)cb.checked=!!r.ringOn;
     if(mi&&document.activeElement!==mi)mi.value=r.ringMin>0?String(r.ringMin):'';
     el.querySelector('.ringState').textContent=st;
-    el.querySelector('.ringBasis').textContent=basisText(typical(a,startFieldsOf(a,r),r.id));
-    var note=el.querySelector('.ringNote');note.hidden=!on||!!st;
-    paintNote(note);
+    var t=typical(a,startFieldsOf(a,r),r.id),bs=el.querySelector('.ringBasis');
+    bs.textContent=basisText(t);
+    /* "Your usual time: 26 min" says nothing the countdown does not, while the ring is at that time */
+    bs.hidden=!!(t&&t.fixed&&r.ringMin===Math.round(t.mins));
+    var note=el.querySelector('.ringNote');note.setAttribute('data-want',on&&!st?'1':'');
+    paintNote(note);paintCountdown(el,r,Date.now());
+    var pt=el.querySelector('[data-act="phonetimer"]');if(pt)pt.hidden=!on||!!st;
     var mk=el.querySelector('.mkUsual'),offer=r.ringMin>0&&r.ringMin!==usualOf(a);
     mk.hidden=!offer;if(offer)mk.textContent='Make '+r.ringMin+' min the usual time for '+a.name;
   }
-  function paintNote(note){note.textContent=soundAsleep()?'The sound is asleep: tap anywhere on this page once so the ring can be heard, and keep the page open on screen.':'Keep this page open on screen to hear it: a phone can\'t ring from a locked screen or another app.';}
+  function paintNote(note){note.hidden=!(note.getAttribute('data-want')&&soundAsleep());note.textContent='The sound is asleep: tap anywhere on this page once so the ring can be heard, and keep the page open on screen.';}
   /* only the notes: a tap is still on its way to its own target (a ring checkbox), which must not be redrawn under it */
   function refreshNotes(){Array.prototype.forEach.call(document.querySelectorAll('#running .ringNote'),paintNote);}
   function refreshRings(){Array.prototype.forEach.call(document.querySelectorAll('#running .run'),function(el){var r=runById(el.getAttribute('data-id'));if(r)updateRing(el,r);});}
+  /* the card keeps on screen what is used on the move (time, countdown, legs, ring, Stop); the start time and the
+     details fold away under one line that still shows them, so two timers fit on a phone screen */
+  var OPEN_MORE={};
   function buildCard(r){
     var a=actById(r.activityId),now=Date.now();
     var rows=CARD_ROWS[r.id]=rowsFor(a,r,false);
     var el=h('article',{class:'run card','data-id':r.id},[
       h('div',{class:'rtop'},[h('b',{class:'rname',text:a.name}),h('span',{class:'elapsed',role:'timer','aria-label':'Time so far',text:fmtClock(now-r.start)})]),
-      h('div',{class:'since',text:'Started '+fmtTime(r.start)}),
-      startStrip(r)]);
+      h('div',{class:'cd',hidden:''},[h('span',{class:'left'}),h('div',{class:'pbar','aria-hidden':'true'},[h('div',{class:'pfill'})])])]);
     if(a.trip)el.appendChild(legsBox(r,a));
-    el.appendChild(fieldsEditor(function(){return actById(r.activityId);},rows,function(){cardFields(r.id);}));
     el.appendChild(ringBox());
+    var more=h('details',{class:'more'},[
+      h('summary',{},[h('span',{class:'since',text:'Started '+fmtTime(r.start)}),h('span',{class:'msum'})]),
+      startStrip(r),
+      fieldsEditor(function(){return actById(r.activityId);},rows,function(){cardFields(r.id);}),
+      h('p',{class:'hint',text:'Keep this page open on screen to hear the ring: a phone can\'t ring from a locked screen or another app. ⏰ Phone timer hands it to the phone\'s Clock, which can.'})]);
+    if(OPEN_MORE[r.id])more.open=true;
+    more.addEventListener('toggle',function(){if(more.open)OPEN_MORE[r.id]=1;else delete OPEN_MORE[r.id];});
+    el.appendChild(more);
+    paintMore(el,r);paintCountdown(el,r,now);
     el.appendChild(h('div',{class:'racts'},[
       h('button',{class:'btn primary','data-act':'stop',type:'button',text:'■ Stop'}),
       h('button',{class:'btn quiet danger','data-act':'discard',type:'button',text:'Discard'})]));
     updateRing(el,r);
     return el;
+  }
+  function paintMore(el,r){var fs=fieldsOf(r),m=el.querySelector('.msum');if(m)m.textContent=fs.length?'· '+fs.map(function(f){return f.v;}).join(', '):'· add details';}
+  /* counting down to the ring time (the usual time unless changed), then counting over it */
+  function paintCountdown(el,r,now){
+    var cd=el.querySelector('.cd');if(!cd)return;
+    var t=r.ringMin>0?r.ringMin*MIN:0;cd.hidden=!t;if(!t)return;
+    var gone=now-r.start,left=t-gone;
+    cd.querySelector('.left').textContent=left>=0?fmtClock(Math.ceil(left/1000)*1000)+' left':fmtClock(-left)+' over';
+    cd.classList.toggle('over',left<0);
+    cd.querySelector('.pfill').style.width=Math.max(0,Math.min(100,gone*100/t))+'%';
   }
   function replaceCard(id){
     var old=cardEl(id),r=runById(id);
@@ -918,6 +1007,8 @@ details.card[open]>summary::before{transform:rotate(90deg)}
         h('span',{class:'ssub',text:sub})]));
     });
     $('#startHead').hidden=!list.length;
+    /* while timers run, the screen is theirs: the page's one-line description steps aside */
+    $('#lead').hidden=!!box.children.length;
     /* the examples stay until both are added, or until an activity of your own exists */
     var exNames={},missing=0;Object.keys(EXAMPLES).forEach(function(k){exNames[norm(EXAMPLES[k].name)]=k;});
     Array.prototype.forEach.call(document.querySelectorAll('#examples .example'),function(b){var have=!!findActByName(EXAMPLES[b.getAttribute('data-ex')].name);b.hidden=have;if(!have)missing++;});
@@ -928,6 +1019,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     var r=runById(id),rows=CARD_ROWS[id];if(!r||!rows)return;
     var a=actById(r.activityId),c=copy(r),a2=learnKeys(a,rows,'start');
     c.fields=rowsToFields(rows);
+    var ce=cardEl(id);if(ce)paintMore(ce,c);
     if(c.ringAuto){var t=typical(a2||a,startFieldsOf(a2||a,c),c.id);if(t){c.ringMin=ringCalc(t.mins);rearm(c);}}
     put(a2?[c,a2]:[c]);
     updateRing(cardEl(id),c);updateWake();
@@ -972,7 +1064,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   }
 
   /* ---------- the Log ---------- */
-  var LOG_ACT='';
+  var LOG_ACT='',LOG_SPAN=LOG_DAYS;
   function runRow(r,a){
     var d=durMs(r),kids=[h('div',{class:'lhead'},[h('span',{class:'lname',text:a.name}),h('span',{class:'ldur',text:fmtMins(d/MIN)})])];
     if(typeof r.start==='number')kids.push(h('div',{class:'ltime',text:fmtRange(r.start,r.end)}));
@@ -999,7 +1091,12 @@ details.card[open]>summary::before{transform:rotate(90deg)}
       list.forEach(function(a){fb.appendChild(h('button',{class:'chip',type:'button','data-id':a.id,'aria-pressed':LOG_ACT===a.id?'true':'false',text:a.name}));});
     }
     fb.hidden=list.length<2;
-    var rows=done.filter(function(r){return !LOG_ACT||r.activityId===LOG_ACT;}).sort(byNewest);
+    var all=done.filter(function(r){return !LOG_ACT||r.activityId===LOG_ACT;}).sort(byNewest);
+    /* a year of commutes is ~730 runs and about a second to draw on a phone, so the Log draws the last LOG_DAYS
+       days and adds 90 more per tap on Show older */
+    var t0=parseDay(today()),cut=ymd(new Date(t0.getFullYear(),t0.getMonth(),t0.getDate()-LOG_SPAN));
+    var rows=all.filter(function(r){return runDay(r)>cut;}),older=all.length-rows.length;
+    $('#logMore').hidden=!older;$('#logMore').textContent='Show older ('+older+')';
     var ul=$('#logList');clear(ul);
     var lastDay=null;
     rows.forEach(function(r){
@@ -1007,7 +1104,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
       if(d!==lastDay){lastDay=d;ul.appendChild(h('li',{class:'sep',text:dayLabel(d)}));}
       ul.appendChild(runRow(r,actById(r.activityId)));
     });
-    $('#logEmpty').hidden=!!rows.length;
+    $('#logEmpty').hidden=!!all.length;
   }
 
   /* ---------- Insights ---------- */
@@ -1243,7 +1340,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     var now=Date.now();
     Array.prototype.forEach.call(document.querySelectorAll('#running .run'),function(el){
       var r=runById(el.getAttribute('data-id'));if(!r||!isRunning(r))return;
-      el.querySelector('.elapsed').textContent=fmtClock(now-r.start);
+      el.querySelector('.elapsed').textContent=fmtClock(now-r.start);paintCountdown(el,r,now);
       var L=legsOf(r),le=el.querySelector('.legel');if(le&&L.length)le.textContent=fmtClock(now-L[L.length-1].at);
     });
     checkRings(now);
@@ -1327,6 +1424,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     else if(act==='stop')stopRun(id);
     else if(act==='discard')discardRun(id);
     else if(act==='testsound')testSound();
+    else if(act==='phonetimer')phoneTimer(id);
     else if(act==='setusual'){
       var ua=actById(r.activityId);if(!ua||!(r.ringMin>0))return;
       var uc=copy(ua);uc.usual=r.ringMin;put([uc]);renderNow();toast(ua.name+': usual time '+fmtMins(r.ringMin));
@@ -1356,6 +1454,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   $('#ringStop').addEventListener('click',endRing);
   $('#ringStopTimer').addEventListener('click',function(){var id=RINGING&&RINGING.id;endRing();if(id)stopRun(id);});
 
+  $('#logMore').addEventListener('click',function(){LOG_SPAN+=90;renderLog();});
   $('#logFilter').addEventListener('click',function(e){var c=e.target.closest('.chip');if(!c)return;LOG_ACT=c.getAttribute('data-id')||'';renderLog();});
   $('#logList').addEventListener('click',function(e){var a=e.target.closest('a[href^="#run="]');if(!a||!plainClick(e))return;e.preventDefault();go(a.getAttribute('href'));});
   $('#insPick').addEventListener('click',function(e){var c=e.target.closest('.chip');if(!c)return;INS_ID=c.getAttribute('data-id');ASK=null;renderAsk('act');renderIns();});
@@ -1441,6 +1540,9 @@ details.card[open]>summary::before{transform:rotate(90deg)}
     if(as){if(this.checked){if(RINGING||allRuns().some(armed))unlockAudio();}else if(as.type==='playback')as.type='auto';}
   });
   $('#testSound').addEventListener('click',testSound);
+  $('#scDone').addEventListener('click',function(){lsSet(SC_KEY,'ok');$('#scHelp').hidden=true;var id=PH_RUN;PH_RUN=null;if(id)phoneTimer(id);else toast('Set. ⏰ Phone timer now starts the iPhone\'s Clock timer.');});
+  $('#scCancel').addEventListener('click',function(){$('#scHelp').hidden=true;PH_RUN=null;});
+  $('#scSetup').addEventListener('click',function(){PH_RUN=null;$('#scHelp').hidden=false;});
   $('#exportBtn').addEventListener('click',exportBackup);
   $('#importBtn').addEventListener('click',function(){$('#importFile').click();});
   $('#importFile').addEventListener('change',function(){var f=this.files&&this.files[0];this.value='';if(f)importBackup(f);});
@@ -1457,6 +1559,7 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   /* ---------- boot ---------- */
   if(HAS_DRIVE)DriveStore.mountStatus($('#sync'),STORE);else $('#sync').textContent='Saved in this browser only';
   if('audioSession' in navigator){$('#silentRow').hidden=false;$('#silentRing').checked=silentOn();}
+  $('#scSetup').hidden=!IS_IOS;$('#phoneHint').hidden=!(IS_IOS||IS_ANDROID);
   var foot=$('#foot');
   foot.appendChild(document.createTextNode(HAS_DRIVE?'Activities and timings are saved to ':'This copy saves only in this browser. The hosted page saves activities and timings to '));
   foot.appendChild(h('code',{text:'Personal Apps/time-took.json'}));
