@@ -907,7 +907,7 @@ def typed_zoom(p, where):
         k = zoom_real(p) / 100
         return abs(a[0] - b[0]) * k <= px and abs(a[1] - b[1]) * k <= px
 
-    for text, want in (('75', 75), ('75%', 75), (' 140 % ', 140), ('62.5', 62.5), ('62,5', 62.5), ('+90', 90)):
+    for text, want in (('75', 75), ('75%', 75), (' 140 % ', 140), ('62.5', 62.5), ('44,4', 44.4), ('+90', 90)):
         m = middle(p)
         type_zoom(p, text)
         check(abs(zoom_real(p) - want) < 0.3, '%s: %r and Enter zooms to %s%% (%.2f)' % (where, text, want, zoom_real(p)))
@@ -929,12 +929,16 @@ def typed_zoom(p, where):
         p.keyboard.press('Enter')
         check(zoom_shown(p) == '110%' and view(p) == v, '%s: %r is no number: the old value is back (%r)' % (where, text, zoom_shown(p)))
 
-    lit_before = lit(p)
+    p.evaluate("()=>window.FlowLens.select(document.querySelector('#stage svg [data-fl-node]').getAttribute('data-fl-node'))")
+    settled(p)
+    v, lit_before = view(p), lit(p)
     type_zoom(p, '300', 'Escape')
     check(zoom_shown(p) == '110%' and view(p) == v, '%s: Esc brings the old value back (%r)' % (where, zoom_shown(p)))
-    check(p.evaluate("()=>document.activeElement.id") != 'zoomLbl' and lit(p) == lit_before, '%s: and only leaves the field' % where)
+    check(p.evaluate("()=>document.activeElement.id") != 'zoomLbl' and lit_before['nodes'] and lit(p) == lit_before, '%s: and only leaves the field: what was lit stays (%s)' % (where, lit(p)))
+    p.evaluate('()=>window.FlowLens.select(null)')
 
-    m = middle(p)
+    settled(p)
+    v, m = view(p), middle(p)
     type_zoom(p, '55', None)
     check(view(p) == v, '%s: nothing moves while typing' % where)
     p.keyboard.press('Tab')

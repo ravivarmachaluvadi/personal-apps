@@ -2248,7 +2248,7 @@ html[data-embed] #folderBtn,html[data-embed] #reopenBtn,html[data-embed] #pageTh
   function endZoom(use) {
     var s = use && ZTYPED ? typedZoom(zoomLbl.value) : NaN;
     ZTYPED = false;
-    if (CUR && VS && !isNaN(s)) zoomCenter(Math.min(8, Math.max(0.02, s)) / VS.s);   /* the limits first: zoomAt multiplies */
+    if (CUR && VS && !isNaN(s)) zoomCenter(s / VS.s);   /* zoomAt keeps the limits */
     showZoom();
   }
   zoomLbl.addEventListener('focus', function () { zoomLbl.select(); });
