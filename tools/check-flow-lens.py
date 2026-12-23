@@ -377,6 +377,21 @@ def view(p):
     return p.evaluate("()=>document.querySelector('#stage svg').getAttribute('viewBox').split(/[ ,]+/).map(Number)")
 
 
+def zoom_shown(p):
+    """What the zoom bar says, e.g. '125%'."""
+    return p.locator('#zoomLbl').input_value().strip()
+
+
+def zoom_real(p):
+    """The zoom of the drawing itself, in percent: the stage's width on screen over the width it shows."""
+    return p.evaluate("()=>document.querySelector('#stage').getBoundingClientRect().width/document.querySelector('#stage svg').viewBox.baseVal.width*100")
+
+
+def middle(p):
+    v = view(p)
+    return v[0] + v[2] / 2, v[1] + v[3] / 2
+
+
 def fills(p, node):
     """Computed fills of a box's own shape (not its text), ignoring parts drawn with no fill."""
     return p.evaluate("""n=>{const g=[...document.querySelectorAll('#stage svg [data-fl-node]')].find(e=>e.dataset.flNode===n);
@@ -839,11 +854,11 @@ def fitting(browser, base):
         p.locator('#fitBtn').click()
         check(abs(view(p)[2] - v0[2]) < 1, 'Fit returns to the fitted view')
         p.locator('#oneBtn').click()
-        check(p.locator('#zoomLbl').inner_text().strip() == '100%', '1:1 shows 100%% (%r)' % p.locator('#zoomLbl').inner_text())
+        check(zoom_shown(p) == '100%', '1:1 shows 100%% (%r)' % zoom_shown(p))
         p.locator('#zoomIn').click()
-        check(p.locator('#zoomLbl').inner_text().strip() == '125%', '+ zooms to 125%% (%r)' % p.locator('#zoomLbl').inner_text())
+        check(zoom_shown(p) == '125%', '+ zooms to 125%% (%r)' % zoom_shown(p))
         p.locator('#zoomOut').click()
-        check(p.locator('#zoomLbl').inner_text().strip() == '100%', '- zooms back to 100%')
+        check(zoom_shown(p) == '100%', '- zooms back to 100%')
         p.locator('#stage').click(position={'x': 5, 'y': 5})
         p.keyboard.press('f')
         check(abs(view(p)[2] - v0[2]) < 1, 'F fits again')
@@ -867,6 +882,127 @@ def fitting(browser, base):
         s.clean()
     finally:
         s.close()
+
+
+def type_zoom(p, text, end='Enter'):
+    p.locator('#zoomLbl').click()
+    p.keyboard.type(text)
+    if end:
+        p.keyboard.press(end)
+
+
+def typed_zoom(p, where):
+    """The percentage in the zoom bar is a field: a number typed there is the zoom, around the middle of the view."""
+    p.keyboard.press('Escape')
+    p.locator('#oneBtn').click()
+    p.locator('#zoomIn').click()
+    check(zoom_shown(p) == '125%', '%s: the field shows the zoom (%r)' % (where, zoom_shown(p)))
+    box = p.locator('#stage').bounding_box()
+    p.mouse.move(box['x'] + 60, box['y'] + 90)
+    p.mouse.wheel(0, 100)   # off the middle, and no round number
+    p.wait_for_timeout(60)
+
+    def near(a, b, px=1.0):
+        """within a pixel on screen, of two points in the drawing"""
+        k = zoom_real(p) / 100
+        return abs(a[0] - b[0]) * k <= px and abs(a[1] - b[1]) * k <= px
+
+    for text, want in (('75', 75), ('75%', 75), (' 140 % ', 140), ('62.5', 62.5), ('62,5', 62.5), ('+90', 90)):
+        m = middle(p)
+        type_zoom(p, text)
+        check(abs(zoom_real(p) - want) < 0.3, '%s: %r and Enter zooms to %s%% (%.2f)' % (where, text, want, zoom_real(p)))
+        check(zoom_shown(p) == '%d%%' % (want + 0.5), '%s: and the field says so (%r)' % (where, zoom_shown(p)))
+        check(near(middle(p), m), '%s: the middle of the view stays (%s, was %s)' % (where, middle(p), m))
+        check(p.evaluate("()=>document.activeElement.id") != 'zoomLbl', '%s: and Enter leaves the field' % where)
+
+    for text, want in (('1', 2), ('0', 2), ('-40', 2), ('801', 800), ('99999', 800)):
+        type_zoom(p, text)
+        check(zoom_shown(p) == '%d%%' % want and abs(zoom_real(p) - want) < want / 100, '%s: %s takes the nearest limit, %d%% (%r, %.2f)' % (where, text, want, zoom_shown(p), zoom_real(p)))
+
+    type_zoom(p, '110')
+    v = view(p)
+    for text in ('abc', '', '%', '12x', '1e3', '5 5', '--5', '1,000'):
+        p.locator('#zoomLbl').click()
+        p.keyboard.press('Delete')   # clicking selected all of it
+        p.keyboard.type(text)
+        check(p.locator('#zoomLbl').input_value() == text, '%s: the field was selected, so typing replaces it (%r)' % (where, p.locator('#zoomLbl').input_value()))
+        p.keyboard.press('Enter')
+        check(zoom_shown(p) == '110%' and view(p) == v, '%s: %r is no number: the old value is back (%r)' % (where, text, zoom_shown(p)))
+
+    lit_before = lit(p)
+    type_zoom(p, '300', 'Escape')
+    check(zoom_shown(p) == '110%' and view(p) == v, '%s: Esc brings the old value back (%r)' % (where, zoom_shown(p)))
+    check(p.evaluate("()=>document.activeElement.id") != 'zoomLbl' and lit(p) == lit_before, '%s: and only leaves the field' % where)
+
+    m = middle(p)
+    type_zoom(p, '55', None)
+    check(view(p) == v, '%s: nothing moves while typing' % where)
+    p.keyboard.press('Tab')
+    check(abs(zoom_real(p) - 55) < 0.3 and near(middle(p), m), '%s: leaving the field applies it (%.2f)' % (where, zoom_real(p)))
+    type_zoom(p, '65', None)
+    p.locator('#stage').click(position={'x': 5, 'y': 60})
+    check(abs(zoom_real(p) - 65) < 0.3, '%s: also with a click on the drawing (%.2f)' % (where, zoom_real(p)))
+
+    # the value shown is rounded: going through the field without typing must not move the drawing
+    p.mouse.move(box['x'] + 60, box['y'] + 90)
+    p.mouse.wheel(0, 37)
+    p.wait_for_timeout(60)
+    v = view(p)
+    p.locator('#zoomOut').focus()
+    p.keyboard.press('Tab')
+    check(p.evaluate("()=>document.activeElement.id") == 'zoomLbl', '%s: Tab reaches the field' % where)
+    p.keyboard.press('Tab')
+    p.locator('#zoomLbl').click()
+    p.keyboard.press('Enter')
+    check(view(p) == v, '%s: passing through it changes nothing (%s, was %s)' % (where, view(p), v))
+
+    # the page's own keys belong to the field while typing
+    nums, map_on = p.locator('#numsBtn').get_attribute('aria-pressed'), p.locator('#mapBtn').get_attribute('aria-pressed')
+    p.locator('#zoomLbl').click()
+    for k in 'fF0+-=_nNmM/[]':
+        p.keyboard.press(k)
+    check(view(p) == v and not p.locator('#find').is_visible() and p.locator('#numsBtn').get_attribute('aria-pressed') == nums
+          and p.locator('#mapBtn').get_attribute('aria-pressed') == map_on, '%s: F, 0, +, -, N, M and / do nothing while typing' % where)
+    check(p.locator('#zoomLbl').input_value() == 'fF0+-=_nNmM/[]', '%s: they are just typed (%r)' % (where, p.locator('#zoomLbl').input_value()))
+    p.keyboard.press('Escape')
+    p.keyboard.press('0')
+    check(zoom_shown(p) == '100%', '%s: and they work again after it (%r)' % (where, zoom_shown(p)))
+
+    # a zoom from elsewhere while something is typed: the text stays, and what is typed counts when the field is left
+    p.locator('#zoomLbl').click()
+    p.keyboard.type('80')
+    p.mouse.move(box['x'] + 60, box['y'] + 90)
+    p.mouse.wheel(0, -200)
+    p.wait_for_timeout(60)
+    check(p.locator('#zoomLbl').input_value() == '80' and zoom_real(p) > 101, '%s: the wheel doesn\'t overwrite what is being typed (%r)' % (where, p.locator('#zoomLbl').input_value()))
+    p.keyboard.press('Enter')
+    check(zoom_shown(p) == '80%' and abs(zoom_real(p) - 80) < 0.3, '%s: and Enter still applies it (%r)' % (where, zoom_shown(p)))
+    p.keyboard.press('f')
+
+
+def typing_zoom(browser, base):
+    for vp in ((1280, 800), (390, 844)):
+        s = Session(browser, base, viewport=vp)
+        try:
+            p = s.page
+            s.open()
+            if vp[0] > 600:
+                draw(p, EXAMPLE)
+                typed_zoom(p, 'page')
+                draw(p, '')
+                old = zoom_shown(p)
+                type_zoom(p, '50')
+                check(old != '50%' and zoom_shown(p) == old, 'with no diagram the old value comes back (%r, was %r)' % (zoom_shown(p), old))
+            else:
+                draw(p, EXAMPLE)
+                type_zoom(p, '90')
+                check(zoom_shown(p) == '90%', 'on a phone too (%r)' % zoom_shown(p))
+                check(p.evaluate('()=>document.documentElement.scrollWidth-window.innerWidth') <= 0, 'and the bar still fits the phone')
+            field = p.locator('#zoomLbl')
+            check(field.get_attribute('aria-label') and field.get_attribute('title'), 'the field says what it is')
+            s.clean()
+        finally:
+            s.close()
 
 
 # ------------------------------------------------------------------ styling
@@ -1481,13 +1617,13 @@ def live(s):
         check('3 diagrams' in p.locator('#libTitle').inner_text(), 'Folder (through the picker) lists the folder (%r)' % p.locator('#libTitle').inner_text())
         check(p.locator('#live').is_visible() and p.locator('#live').get_attribute('data-state') == 'on', 'a diagram from a file is marked Live')
         p.locator('#zoomIn').click()
-        zl = p.locator('#zoomLbl').inner_text()
+        zl = zoom_shown(p)
         p.locator('#stage [data-fl-node="B"]').click()
         n = renders(p)
         rewrite(guide, '  B --> C\n', '  B --> C\n  C --> D\n')
         p.wait_for_function("n=>+document.documentElement.dataset.flRenders>n", arg=n, timeout=10000)
         check(len(badges(p)) == 3 and 'C --> D' in p.locator('#src').input_value(), 'saving the file redraws it by itself (%d arrows)' % len(badges(p)))
-        check(p.locator('#zoomLbl').inner_text() == zl, 'the zoom stays as it was (%s, was %s)' % (p.locator('#zoomLbl').inner_text(), zl))
+        check(zoom_shown(p) == zl, 'the zoom stays as it was (%s, was %s)' % (zoom_shown(p), zl))
         check(p.locator('#selTitle').inner_text() == 'B' and 'D' in lit(p)['nodes'], 'the selection stays, and now reaches the new box')
         check('updated' in (p.locator('#live').get_attribute('title') or ''), 'Live says when it last updated (%r)' % p.locator('#live').get_attribute('title'))
 
@@ -2645,6 +2781,10 @@ def embedded(p, where):
               '%s: walking on from it reports message 6 (%s)' % (where, w))
         check(p.evaluate('()=>window.FlowLens.select({message:9})') is False, '%s: a message that isn\'t there is refused' % where)
 
+    fl_load(p, RB_FLOW)
+    settled(p)
+    typed_zoom(p, where)
+
     p.evaluate("()=>window.FlowLens.theme('light')")
     check(p.evaluate("()=>document.documentElement.getAttribute('data-theme')") == 'light', '%s: theme() follows the IDE\'s theme' % where)
     check(p.evaluate("()=>localStorage.getItem('flowlens.theme')") is None, '%s: without saving it as the page\'s own choice' % where)
@@ -2759,6 +2899,7 @@ def main():
                 finally:
                     s.close()
             run_section('fit and zoom', fitting, browser, base)
+            run_section('typed zoom', typing_zoom, browser, base)
             run_section('big drawings on a phone', readable_phone, browser, base)
             run_section('sequence on a phone', sequence_phone, browser, base)
             run_section('from disk', from_disk, browser)
