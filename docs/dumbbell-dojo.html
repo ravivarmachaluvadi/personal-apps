@@ -252,6 +252,34 @@
   details.sec .exlist{gap:8px}
   .listhead{display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:13.5px; margin:0 2px 4px}
   .linkbtn{min-height:28px}
+  .asana-line{display:inline-block; font-size:13.5px; font-weight:600; color:var(--pull); text-decoration:none; padding:4px 0}
+  .asana-line:hover{text-decoration:underline} .asana-slot:not(:empty){margin:-6px 0 12px}
+  #tallyact{display:block; margin:6px 0 2px} #tallyact,#pgex{max-width:100%; min-height:44px; font:inherit; font-size:15px; color:var(--ink); background:var(--panel); border:1.5px solid var(--line); border-radius:8px; padding:6px 10px}
+  /* ---- Progress ---- */
+  :root{--chart:#1971C2} :root[data-theme="dark"]{--chart:#3B8FE0}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--chart:#3B8FE0} }
+  .pgtiles{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:0 0 16px; max-width:760px}
+  .pgtile{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px}
+  .pgtile span,.pgtile small{display:block; font-size:12.5px; color:var(--muted); line-height:1.3} .pgtile b{font-size:28px; line-height:1.25}
+  .sbox.pg{margin:0 0 16px; max-width:760px}
+  .readout{min-height:1.5em; margin:4px 0 6px; font-size:14px; color:var(--muted)} .readout b{color:var(--ink); margin-right:4px}
+  #pgday{min-height:3em}      /* room for two lines, so the grid never moves under a finger */
+  .pggrid{display:grid; grid-template-columns:34px repeat(12,minmax(0,34px)); gap:3px}
+  .pgm,.pgd{font-size:11.5px; color:var(--muted); align-self:center; white-space:nowrap} .pgm{width:0}
+  .pgcell{appearance:none; border:0; padding:0; margin:0; aspect-ratio:1; border-radius:5px; cursor:pointer}
+  .pgcell[data-s="done"],.pgkey i[data-s="done"]{background:var(--good)}
+  .pgcell[data-s="part"],.pgkey i[data-s="part"]{background:color-mix(in srgb, var(--good) 45%, var(--surface))}
+  .pgcell[data-s="none"],.pgkey i[data-s="none"]{background:var(--line)}
+  .pgcell[data-s="future"]{background:transparent; box-shadow:inset 0 0 0 1px var(--line)}
+  .pgcell.now{outline:2px solid var(--ink); outline-offset:1px} .pgcell.on:not(.now){outline:2px solid var(--muted); outline-offset:1px}
+  .pgkey{display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--muted); margin:10px 0 0} .pgkey i{width:14px; height:14px; border-radius:4px; margin-left:8px} .pgkey i:first-child{margin-left:0}
+  .chart svg{display:block; max-width:100%; touch-action:pan-y; border-radius:6px}
+  .chart text{font-size:12px; fill:var(--muted)} .chart .grid{stroke:var(--line); stroke-width:1} .chart .cross{stroke:var(--muted); stroke-width:1}
+  .chart polyline{fill:none; stroke:var(--chart); stroke-width:2; stroke-linejoin:round; stroke-linecap:round}
+  .chart .pt{fill:var(--chart); stroke:var(--surface); stroke-width:2} .chart .pt.on{r:6px}
+  .pgempty{color:var(--muted); margin:6px 0}
+  .pgtable{font-size:14px; margin-top:6px} .pgtable summary{cursor:pointer; color:var(--pull); font-weight:600; min-height:28px}
+  .pgtable table{border-collapse:collapse; margin-top:4px} .pgtable th,.pgtable td{text-align:left; padding:4px 18px 4px 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums}
   .chipbar{display:block; height:4px; border-radius:2px; background:var(--line); overflow:hidden; margin-top:6px}
   .chippct{font:600 11px 'IBM Plex Mono',monospace; color:var(--good)}
   .ring{--p:0; width:76px; height:76px; border-radius:50%; flex:none; display:grid; place-items:center; background:conic-gradient(var(--good) calc(var(--p)*1%), var(--line) 0)}
@@ -551,6 +579,7 @@
   <nav role="tablist" aria-label="Sections">
     <button class="tab" role="tab" id="tab-today" data-view="today" aria-selected="true" aria-controls="view-today">Today</button>
     <button class="tab" role="tab" id="tab-week" data-view="week" aria-selected="false" aria-controls="view-week">Week plan</button>
+    <button class="tab" role="tab" id="tab-progress" data-view="progress" aria-selected="false" aria-controls="view-progress">Progress</button>
     <button class="tab" role="tab" id="tab-library" data-view="library" aria-selected="false" aria-controls="view-library">All exercises</button>
     <button class="tab" role="tab" id="tab-guide" data-view="guide" aria-selected="false" aria-controls="view-guide">Guide</button>
     <button class="tab" role="tab" id="tab-care" data-view="care" aria-selected="false" aria-controls="view-care">Back care</button>
@@ -564,6 +593,7 @@
   <main>
     <section id="view-today" role="tabpanel" aria-labelledby="tab-today"></section>
     <section id="view-week" role="tabpanel" aria-labelledby="tab-week" hidden></section>
+    <section id="view-progress" role="tabpanel" aria-labelledby="tab-progress" hidden></section>
     <section id="view-library" role="tabpanel" aria-labelledby="tab-library" hidden></section>
     <section id="view-guide" role="tabpanel" aria-labelledby="tab-guide" hidden></section>
     <section id="view-care" role="tabpanel" aria-labelledby="tab-care" hidden></section>
@@ -2273,13 +2303,14 @@ function mmMini(m){ return `<span class="mm-mini" aria-hidden="true">${mmSVG('fr
 /* ---------- storage: one JSON file in Google Drive, cached in this browser ---------- */
 function sGet(k, fb){ try{ const v = localStorage.getItem(k); return v===null? fb : JSON.parse(v); }catch(e){ return fb; } }
 function sSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
-let mode='ppl6', place='gym', body=cleanBody(null), kit=cleanKit(null), setupDone=false, progress={}, complete={}, customEx={}, logs={}, standEvery=0, setsBy={}, cfg={}, dayPlans={}, checks={};
+let mode='ppl6', place='gym', body=cleanBody(null), kit=cleanKit(null), setupDone=false, progress={}, complete={}, customEx={}, logs={}, standEvery=0, setsBy={}, cfg={}, dayPlans={}, checks={}, links=cleanLinks(null);
 const STORE = DriveStore.open({file:'dumbbell-dojo.json', cacheKey:'dd.doc', empty:()=>({v:1, app:'dumbbell-dojo', items:{}}),
-  onChange:(doc, src)=>{ const prevStand=standEvery; hydrate(); if(src==='remote' && BOOTED){ rendered.delete('library'); renderStrip(); safeRenderToday(); renderWeek(); renderCare(); if(currentView==='setup') renderSetup(); else if(currentView==='library'){ rendered.add('library'); renderLibrary(); } if(standEvery!==prevStand) applyStand(standEvery, true); } }});
+  onStatus:st=>{ if(BOOTED && st.state==='saved') linkSoon(400); },
+  onChange:(doc, src)=>{ const prevStand=standEvery; hydrate(); if(src==='remote' && BOOTED){ rendered.delete('library'); renderStrip(); safeRenderToday(); renderWeek(); renderCare(); if(currentView==='setup') renderSetup(); else if(currentView==='progress') renderProgress(); else if(currentView==='library'){ rendered.add('library'); renderLibrary(); } if(standEvery!==prevStand) applyStand(standEvery, true); } }});
 let BOOTED=false;
 function itemVal(k, fb){ const it=STORE.doc.items[k]; return (it && !it.deleted && it.v!==undefined) ? it.v : fb; }
 function collect(prefix){ const out={}; Object.keys(STORE.doc.items).forEach(k=>{ if(k.startsWith(prefix)){ const it=STORE.doc.items[k]; if(it && !it.deleted && it.v!==undefined) out[k.slice(prefix.length)]=it.v; } }); return out; }
-function hydrate(){ mode=itemVal('mode','ppl6'); if(!SCHEDULES[mode]) mode='ppl6'; place=itemVal('place','gym'); if(!PLACES.includes(place)) place='gym'; const bo=itemVal('body',null), ki=itemVal('kit',null); body=cleanBody(bo); kit=cleanKit(ki); setupDone=!!(bo||ki); progress=cleanProgress(collect('progress:')); complete=collect('complete:'); customEx=cleanCustom(collect('customex:')); logs=cleanLogs(collect('log:')); setsBy=cleanSets(collect('sets:')); cfg=cleanCfg(collect('cfg:')); dayPlans=cleanDays(collect('days:')); checks=cleanChecks(collect('check:')); const st=+itemVal('stand',0); standEvery=[0,30,45,60].includes(st)? st : 0; }
+function hydrate(){ mode=itemVal('mode','ppl6'); if(!SCHEDULES[mode]) mode='ppl6'; place=itemVal('place','gym'); if(!PLACES.includes(place)) place='gym'; const bo=itemVal('body',null), ki=itemVal('kit',null); body=cleanBody(bo); kit=cleanKit(ki); setupDone=!!(bo||ki); progress=cleanProgress(collect('progress:')); complete=collect('complete:'); customEx=cleanCustom(collect('customex:')); logs=cleanLogs(collect('log:')); setsBy=cleanSets(collect('sets:')); cfg=cleanCfg(collect('cfg:')); dayPlans=cleanDays(collect('days:')); checks=cleanChecks(collect('check:')); links=cleanLinks(itemVal('links',null)); const st=+itemVal('stand',0); standEvery=[0,30,45,60].includes(st)? st : 0; }
 function saveKey(k, v){ STORE.mutate(d=>{ d.items[k] = (v===undefined||v===null) ? {id:k, deleted:true, updatedAt:Date.now()} : {id:k, v:v, updatedAt:Date.now()}; }); }
 /* Backups. A v2 file carries every item with its timestamp and its tombstones, so a merge can keep whichever side is newer;
    a v1 file (mode, progress, log, ...) is stamped with its export date. how='merge' keeps the newer of file and Drive per key;
@@ -2298,7 +2329,7 @@ function readBackup(o){
   } else return {err:'not-dojo', app:String(o.app||o.format||'')};
   const clean={};
   Object.keys(items).forEach(k=>{ const it=items[k]; if(!it||typeof it!=='object') return;
-    if(!(k==='mode'||k==='stand'||k==='place'||k==='body'||k==='kit'||/^(progress|complete|customex|log|sets|cfg|days|check):/.test(k))) return;
+    if(!(k==='mode'||k==='stand'||k==='place'||k==='body'||k==='kit'||k==='links'||/^(progress|complete|customex|log|sets|cfg|days|check):/.test(k))) return;
     if(k==='mode' && !it.deleted && !SCHEDULES[it.v]) return;
     if(k==='place' && !it.deleted && !PLACES.includes(it.v)) return;
     if(k==='stand' && !it.deleted && ![0,30,45,60].includes(+it.v)) return;
@@ -2351,6 +2382,7 @@ function persistProgress(dk){ saveKey('progress:'+dk, progress[dk]||null); }
 function persistComplete(dk){ saveKey('complete:'+dk, complete[dk]||null); }
 function persistLog(exId){ saveKey('log:'+exId, logs[exId]||null); }
 function persistMode(){ saveKey('mode',mode); }
+function persistLinks(){ saveKey('links', links); }
 function persistSets(dk){ saveKey('sets:'+dk, setsBy[dk]||null); }
 function persistCfg(id){ saveKey('cfg:'+id, cfg[id]||null); }
 function persistDays(){ saveKey('days:'+mode, dayPlans[mode]||null); }
@@ -2418,7 +2450,7 @@ function recomputeComplete(dayIdx){
   const fin = list.length>0 && list.every(x=>(progress[dk]&&progress[dk][x])||EXR[x].opt);
   const was=!!complete[dk];
   if(fin) complete[dk]=true; else delete complete[dk];
-  if(fin!==was) persistComplete(dk);
+  if(fin!==was){ persistComplete(dk); tallyDay(dk, dayIdx, fin); }
   return fin;
 }
 /* ---------- sets, reps and how much of a day is done ---------- */
@@ -2469,6 +2501,67 @@ function nextStep(id, dk){
   const nw=stepWeight(wa, LESS_IS_HARDER.has(id)? -1 : 1, id);
   if(!wa) return {text:'Twice at the top: add the smallest weight step you have.'};
   return {text:`Twice at the top. Take the smallest step you have, about ${nw}, and start again from ${r.lo}.`, w:nw}; }
+/* ---------- links with the other apps ---------- */
+function cleanLinks(o){ const l={tally:'seed-dumbbell', asana:true}; if(isObj(o)){ if(typeof o.tally==='string') l.tally=o.tally.slice(0,60); if(typeof o.asana==='boolean') l.asana=o.asana; } return l; }
+/* Tally Board: finishing a workout queues a tick, un-finishing it queues the undo. The queue stays on this device until Drive answers. */
+let tallyQ = isObj(sGet('dd-tallyq',null))? sGet('dd-tallyq',{}) : {};   // {date: {on, what, mins}}
+let tallyActs=null;                                                       // [[id, name]] once read; [] = Tally Board has no file yet
+let ASANA=null;                                                           // the Asana Rounds document as last read; never written
+function saveTallyQ(){ sSet('dd-tallyq', tallyQ); }
+function tallyDay(dk, idx, fin){ if(!LINKS_LIVE || !links.tally) return;
+  const {type, list, reset}=effectiveList(idx), on=fin && !reset && !isReset(list); let what=type==='rest'? 'Custom session' : WORKOUTS[type].name, sep=': ';
+  if(on) for(const id of list.filter(x=>isDone(dk,x))){ if((what+sep+EXR[id].name).length>116){ what+=' …'; break; } what+=sep+EXR[id].name; sep=', '; }
+  const st=Object.values(progress[dk]||{}).filter(v=>typeof v==='number'&&v>1e12), mins=st.length>1? Math.round((Math.max(...st)-Math.min(...st))/60000) : 0;
+  tallyQ[dk]= on? {on:true, what, mins:mins>=5&&mins<=240? mins : 0} : {on:false}; saveTallyQ(); linkSoon(1500); }
+/* What the queue does to Tally Board's items: only the days in it, and only ticks marked src 'dojo'. A tick you made by hand, or a session you
+   rewrote there, is yours and is left as it is. Returns the changed activities and the days still waiting for the activity to exist. */
+function tallyApply(items, q, target, now){ const out={}, left=[], get=id=>out[id]||items[id], logOf=(id,dk)=>isObj(get(id).log)? get(id).log[dk] : null;
+  const acts=Object.keys(items).filter(id=>isObj(items[id]) && items[id].kind==='activity' && !items[id].deleted);
+  const put=(id, f)=>{ const a=get(id), c={...a, dates:(Array.isArray(a.dates)? a.dates : []).slice(), log:{...(isObj(a.log)? a.log : {})}}; f(c); c.dates.sort(); c.updatedAt=Math.max(now, (+a.updatedAt||0)+1); out[id]=c; };
+  Object.keys(q).forEach(dk=>{ const e=q[dk];
+    acts.forEach(id=>{ const l=logOf(id,dk); if(l && l.src==='dojo' && (!e.on||id!==target)) put(id, c=>{ c.dates=c.dates.filter(d=>d!==dk); delete c.log[dk]; }); });
+    if(!e.on) return;
+    if(!acts.includes(target)){ left.push(dk); return; }
+    const l=logOf(target,dk), has=(get(target).dates||[]).includes(dk);
+    if(l? l.src!=='dojo' || (has && l.what===e.what && (l.mins||0)===e.mins) : has) return;
+    put(target, c=>{ if(!has) c.dates.push(dk); c.log[dk]={what:e.what, mins:e.mins, effort:'', note:'', at:now, src:'dojo'}; }); });
+  return {out, left}; }
+/* Asana Rounds: the rounds of one day, read from its Drive file or from its own copy in this browser, whichever is newer per record. */
+function asanaItems(){ const c=LINKS_LIVE? sGet('asanarounds.doc',null) : null, a=isObj(ASANA)&&isObj(ASANA.items)? ASANA.items : {}, b=isObj(c)&&isObj(c.doc)&&isObj(c.doc.items)? c.doc.items : {}, out={...a};
+  Object.keys(b).forEach(k=>{ if(!isObj(out[k]) || (isObj(b[k]) && (+b[k].updatedAt||0)>(+out[k].updatedAt||0))) out[k]=b[k]; }); return out; }
+function asanaDay(items, dk){ const rt=isObj(items.routine)? items.routine : {}, ids0=(Array.isArray(rt.poses)? rt.poses : []).filter(isObj).map(p=>p.id), out=[];
+  [['am','morning'],['pm','evening']].forEach(([part,name])=>{ const x=items['s-'+dk+'-'+part]; if(!isObj(x)||x.deleted||x.kind!=='session') return;
+    const own=dk!==todayKey() && Array.isArray(x.poseIds) && x.poseIds.length && x.rounds>=1, ids=own? x.poseIds : ids0, R=+(x.compact||own? x.rounds : rt.rounds)||0;
+    let n=+x.count||0, total=+x.total||0;
+    if(!x.compact){ const m=isObj(x.marks)? x.marks : {}, o=isObj(x.off)? x.off : {}; n=0; total=R*ids.length; for(let r=1;r<=Math.min(R,50);r++) ids.forEach(id=>{ const k=r+':'+id; if((+m[k]||0)>(+o[k]||0)) n++; }); }
+    if(n>0 && total>0 && R>0) out.push(`${name} ${Math.floor(n*R*10/total+1e-9)/10} of ${R}`); });
+  return out; }
+function fillAsana(){ if(!LINKS_LIVE) return; const items=links.asana? asanaItems() : {};
+  document.querySelectorAll('[data-asana]').forEach(b=>{ const got=asanaDay(items, b.dataset.asana), text=got.length? got.join(' · ') : b.dataset.now && items.routine? 'nothing yet today' : '';
+    b.innerHTML= text? `<a class="asana-line" href="asana-rounds.html">🧘 Asana Rounds: ${esc(text)}</a>` : ''; const a=b.firstChild; if(a) a.addEventListener('click', e=>e.stopPropagation()); }); }
+function setLinks(o){ links=cleanLinks({...links, ...o}); persistLinks(); fillAsana(); linkSoon(300); }
+const LINKS_LIVE=true;
+/* Runs only when signed in and after the Dojo's own file has been read. Tally Board's file is opened like that app opens it (same merge), but
+   with a cache of its own that starts empty each time, so neither app can put back what the other has just changed. */
+let TALLY=null, tallyBusy=false, linkT=null, asanaAt=0;
+function linkOK(){ return DriveStore.authState().signedIn && STORE.synced; }
+function linkSoon(ms){ clearTimeout(linkT); linkT=setTimeout(()=>{ if(!linkOK()) return; tallyFlush();
+  if(links.asana && Date.now()-asanaAt>300000){ asanaAt=Date.now(); DriveStore.peek('asana-rounds.json').then(d=>{ ASANA=d; fillAsana(); }, ()=>{ asanaAt=Date.now()-240000; }); } }, ms); }
+async function tallyRead(){                                  // Tally Board's items as Drive has them now, or null: no answer, or no file
+  if(!TALLY){ try{ localStorage.removeItem('dd.tally'); }catch(e){} TALLY=DriveStore.open({file:'tally-board.json', cacheKey:'dd.tally', pollMs:3600000, empty:()=>({v:1, app:'tally-board', items:{}})}); }
+  for(let i=0; i<100 && TALLY.busy; i++) await new Promise(r=>setTimeout(r,100));
+  TALLY.synced=false; await TALLY.pull(true); if(!TALLY.synced) return null;
+  if(!TALLY.fileId){ tallyActs=[]; return null; }
+  const own=sGet('tally.doc',null); if(isObj(own) && own.dirty && isObj(own.doc) && isObj(own.doc.items)) TALLY.merge(own.doc);   // changes that app has not sent from this browser yet
+  const it=TALLY.doc.items; tallyActs=Object.keys(it).filter(k=>isObj(it[k]) && it[k].kind==='activity' && !it[k].deleted).map(k=>[k, String(it[k].name||'')]); return it; }
+async function tallyFlush(){ if(tallyBusy || !Object.keys(tallyQ).length) return; tallyBusy=true; const old=todayKey(plusDays(new Date(),-30));
+  try{ const items=await tallyRead(); if(items){ const q={...tallyQ}, r=tallyApply(items, q, links.tally, Date.now());
+      if(Object.keys(r.out).length){ TALLY.mutate(d=>Object.assign(d.items, r.out)); await TALLY.push(); }
+      Object.keys(q).forEach(dk=>{ if(tallyQ[dk]===q[dk] && (dk<old || (!TALLY.dirty && !r.left.includes(dk)))) delete tallyQ[dk]; }); saveTallyQ(); } }
+  catch(e){ console.warn('Tally Board link', e); } finally{ tallyBusy=false; }
+  if(tallyActs && tallyActs.length && Object.keys(tallyQ).length) linkSoon(20000); }
+async function loadTallyActs(){ if(tallyBusy || !linkOK()) return; tallyBusy=true; try{ await tallyRead(); fillTallyActs(); }catch(e){} finally{ tallyBusy=false; } linkSoon(300); }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') linkSoon(1500); });
 /* ---------- the week, moved your way ---------- */
 function setWeekPlan(a){ if(a.join()===SCHEDULES[mode].join()) delete dayPlans[mode]; else dayPlans[mode]=a; persistDays(); recheckAhead(); renderStrip(); renderWeek(); renderToday(); }
 function setDayType(i, t){ const a=sched().slice(); a[i]=t; setWeekPlan(a); }
@@ -2800,7 +2893,17 @@ const DOS=[
    dont:{glyph:'sharp ✗', cap:'A sharp pinch in a joint or the spine, or pain running down a leg: stop that exercise.', why:'Swap the day for the Spine Reset (button at the top of Today). See a doctor if it persists or any red flag on the Back care tab applies.'}},
   {t:'Sport weeks',
    do:{glyph:'4-day', cap:'Switch to the Upper / Lower plan in a badminton or cricket week and count a match as a leg day.', why:'No Legs the day before a match, no overhead pressing on match day. With a Saturday match, the match is Friday\'s Lower session: skip it or move it to Sunday.'},
-   dont:{glyph:'6 + 2', cap:'Stack six lifting sessions on top of two matches and wonder why the back is angry.', why:'Recovery is where the strength arrives. A missed session on a match week is the plan working, not failing.'}}]}
+   dont:{glyph:'6 + 2', cap:'Stack six lifting sessions on top of two matches and wonder why the back is angry.', why:'Recovery is where the strength arrives. A missed session on a match week is the plan working, not failing.'}}]},
+ {title:'On the road and on the stairs', pairs:[
+  {t:'Speed breakers and potholes on a scooter or motorbike',
+   do:{glyph:'slow', cap:'Slow right down before the bump. Sit tall, feet flat, elbows and grip loose.', why:'The jolt grows with speed. A tall, loose body spreads it; a slumped one sends it into the lower back.'},
+   dont:{glyph:'fast ✗', cap:'Take a pothole or speed breaker at speed, slumped, with a heavy bag on your back.', why:'Put the bag in the footwell or under the seat. Tyres pumped too hard and worn shock absorbers pass on more of every bump, so have them checked.'}},
+  {t:'Long rides',
+   do:{glyph:'stop', cap:'Stop every half hour or so, get off and walk for two minutes. Take the smoother road if there is one.', why:'Sitting still and shaking at the same time is what stiffens a back. A short walk undoes most of it.'},
+   dont:{glyph:'no break', cap:'Ride an hour or more on a day your back is already sore, then lift.', why:'Do the easy core day or the Spine Reset instead and lift tomorrow.'}},
+  {t:'Stairs when a knee complains',
+   do:{glyph:'rail', cap:'Whole foot on the step, a hand on the rail, slow on the way down.', why:'Stairs are not bad for a healthy knee, but they load it more than flat walking does, most of all going down. Strong thighs and hips from the leg days make them easier.'},
+   dont:{glyph:'stairs ✗', cap:'Use a stair climber or long flights as cardio while the knee hurts.', why:'The flat walk and the bike do the same for your heart. A knee that swells, locks or gives way needs a doctor, not a different exercise.'}}]}
 ];
 function renderDos(){
   if(!rendered.has('dos')) return;
@@ -2821,7 +2924,7 @@ function renderDos(){
 /* ============================================================
    Views
    ============================================================ */
-const views=['today','week','library','guide','care','dos','setup'];
+const views=['today','week','progress','library','guide','care','dos','setup'];
 const rendered=new Set(['today','week','guide']);   // library, care and dos render on first visit
 function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
 function ytUrl(q){ return 'https://www.youtube.com/results?search_query='+encodeURIComponent(q); }
@@ -3285,6 +3388,7 @@ function renderToday(){
       ${flareBtn? `<div class="sub">${flareBtn}</div>`:''}</div>
       ${list.length? `<div class="dh-side">${ringHTML('daypct', dayFrac(dayIdx), 'Done')}${muscleMapHTML(dm.p, dm.s, isFlare?'Targets':'Today')}</div>` : ''}
     </div>
+    <div class="asana-slot" data-asana="${dk}"${isRealToday?' data-now="1"':''}></div>
     ${setupCard}
     ${isRealToday && list.length && !isFlare? checkinHTML(dk) : ''}
     ${bodyHtml}
@@ -3299,7 +3403,7 @@ function renderToday(){
   root.querySelectorAll('.flow .restbtn').forEach(b=>b.addEventListener('click', ()=>startTimer(parseInt(b.getAttribute('data-rest'),10))));
   root.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click', ()=>showView(b.getAttribute('data-goto'))));
   root.querySelectorAll('details.sec').forEach(d=>d.addEventListener('toggle', ()=>sSet('dd-fold:'+d.dataset.sec, d.open)));
-  mountCheckin(root, dk);
+  mountCheckin(root, dk); fillAsana();
   const cm=document.getElementById('cardmode'); if(cm) cm.addEventListener('click', ()=>{ cardMode=cardMode==='one'?'all':'one'; openCard=undefined; foldedCards.clear(); sSet('dd-cards', cardMode); renderToday(); });
   const jt=document.getElementById('jumptoday');
   if(jt) jt.addEventListener('click', ()=>{ selectedDay=wd; openCard=undefined; renderToday(); renderStrip(); });
@@ -3353,6 +3457,7 @@ function renderWeek(){
           ${list.length?'<ul>'+list.map(id=>'<li>'+esc(EXR[id].name)+(baseList(t).includes(id)?'':' <span class="added" title="not in the base plan">+</span>')+'</li>').join('')+'</ul>':''}
           ${edited?'<div class="edited">edited · reset from the Today tab</div>':''}
           ${list.length? `<span class="chipbar"><i style="width:${pct(dayFrac(i))}%"></i></span>`:''}
+          <div data-asana="${dk}"></div>
           <details class="dayedit"${dayEdit===i?' open':''}><summary>Change or move</summary>
             <label>Workout <select class="daysel">${Object.keys(WORKOUTS).map(x=>`<option value="${x}"${x===t?' selected':''}>${esc(WORKOUTS[x].name)}</option>`).join('')}</select></label>
             <label>Trade places with <select class="daymove"><option value="">choose a day</option>${week.map((x,j)=>j===i?'':`<option value="${j}">${DAY_NAMES[j]} (${esc(STRIP_LABEL[x])})</option>`).join('')}</select></label>
@@ -3373,6 +3478,7 @@ function renderWeek(){
   const go=el=>{ selectedDay=parseInt(el.getAttribute('data-day'),10); openCard=undefined; renderStrip(); showView('today'); };
   root.querySelectorAll('.wkgo').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); go(b); }));
   root.querySelectorAll('.wk-card').forEach(card=>card.addEventListener('click', ()=>go(card)));
+  fillAsana();
   root.querySelectorAll('.dayedit').forEach(d=>{ const i=+d.closest('.wk-card').dataset.day; d.addEventListener('click', e=>e.stopPropagation());
     d.addEventListener('toggle', ()=>{ if(d.open) dayEdit=i; else if(dayEdit===i) dayEdit=null; });
     d.querySelector('.daysel').addEventListener('change', e=>setDayType(i, e.target.value));
@@ -3423,6 +3529,10 @@ function foldify(box, tag, firstOpen){ if(!box) return; const kids=[...box.child
   keep.forEach(el=>box.appendChild(el)); }
 
 /* ---------- My setup: body switches, equipment, plan ---------- */
+function fillTallyActs(){ const sel=document.getElementById('tallyact'); if(!sel) return; const acts=(tallyActs||[]).slice();
+  if(links.tally && !acts.some(a=>a[0]===links.tally)) acts.unshift([links.tally, links.tally==='seed-dumbbell'? 'Dumbbells' : 'the activity you chose']);
+  sel.innerHTML=[...acts, ['','Do not tick anything']].map(([id,n])=>`<option value="${escA(id)}"${id===links.tally?' selected':''}>${esc(n)}</option>`).join('');
+  document.getElementById('tallynote').textContent= !tallyActs? '' : !tallyActs.length? 'Tally Board has no record in your Drive yet. Open it once and ticks will follow.' : links.tally && !tallyActs.some(a=>a[0]===links.tally)? 'That activity is no longer in Tally Board. Choose another.' : ''; }
 function renderSetup(){
   const root=document.getElementById('view-setup');
   const out=id=>Object.keys(TAGS).filter(x=>!AVOID.has(x) && TAGS[x].some(t=>BODY.find(b=>b.id===id).tags.includes(t))).map(x=>EXR[x].name);
@@ -3445,18 +3555,107 @@ function renderSetup(){
         <p class="gsub">Dumbbells and the floor are assumed. A bench adds presses, the hip thrust and, if it tilts, the chest-supported row.</p>
         <div class="modegroup" role="group" aria-label="Bench at home">${BENCHES.map(([id,n])=>`<button class="modebtn" type="button" data-bench="${id}" aria-pressed="${kit.bench===id}">${n}</button>`).join('')}</div>
       </section>
+      <section class="sbox" id="links"><h2>Links with your other apps</h2>${LINKS_LIVE? `
+        <label class="srow"><span><b>Tally Board</b><small>A finished workout ticks this activity for the day, with what you did. Undoing the workout takes back only that tick; one you made by hand stays.</small>
+          <select id="tallyact" aria-label="Tally Board activity to tick"></select><small id="tallynote"></small></span></label>
+        <label class="srow"><input type="checkbox" id="asanaon"${links.asana?' checked':''}><span><b>Asana Rounds</b><small>Show the day's morning and evening rounds on Today and Week plan. That app's record is only read, never changed.</small></span></label>
+        <p class="gsub">Both need you to be signed in to Google Drive at the top of the page.</p>` : `
+        <p class="gsub">Tally Board and Asana Rounds are linked on the published site, where every app keeps its record in Google Drive.</p>`}
+      </section>
       <section class="sbox"><h2>Recommended plan for a sore back</h2>
         <p><b>Strong Back</b>: the whole body on Monday, Wednesday and Friday, a short weighted-core and easy-cardio day on Tuesday and Saturday, rest on Thursday and Sunday. Each muscle gets worked three times a week in small doses, which is easier on a sore or tired body than one long day per muscle.</p>
         <button class="modebtn" type="button" data-mode="back5" aria-pressed="${mode==='back5'}">${mode==='back5'?'Strong Back is your plan ✓':'Use the Strong Back plan'}</button>
         <p class="gsub">You are on: ${esc(MODE_LABELS[mode])}. All plans are on the <button class="linkbtn" type="button" data-goto="week">Week plan</button> tab.</p>
       </section>
     </div>`;
+  if(LINKS_LIVE){ fillTallyActs(); loadTallyActs();
+    document.getElementById('tallyact').addEventListener('change', e=>setLinks({tally:e.target.value}));
+    document.getElementById('asanaon').addEventListener('change', e=>setLinks({asana:e.target.checked})); }
   root.querySelectorAll('[data-body]').forEach(x=>x.addEventListener('change', ()=>setBody(x.getAttribute('data-body'), x.checked)));
   root.querySelectorAll('[data-kit]').forEach(x=>x.addEventListener('change', ()=>setKit(x.getAttribute('data-kit'), x.checked)));
   root.querySelectorAll('[data-bench]').forEach(x=>x.addEventListener('click', ()=>{ setBench(x.getAttribute('data-bench')); renderSetup(); }));
   root.querySelectorAll('[data-mode]').forEach(x=>x.addEventListener('click', ()=>{ setMode(x.getAttribute('data-mode')); renderSetup(); }));
   root.querySelectorAll('[data-goto]').forEach(x=>x.addEventListener('click', ()=>showView(x.getAttribute('data-goto'))));
 }
+
+/* ---------- Progress: what the record shows, drawn from the same items as everything else ---------- */
+const PG_WEEKS=12;
+let pgEx=null, pgWidth=0, pgT=null;
+function plusDays(d, n){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()+n); }
+function dayNo(dk){ const [y,m,d]=dk.split('-').map(Number); return Math.round(Date.UTC(y,m-1,d)/864e5); }
+function setCount(dk){ return Object.values(setsBy[dk]||{}).reduce((n,a)=>n+a.length,0); }
+function trainedOn(dk){ return setCount(dk)>0 || Object.keys(progress[dk]||{}).some(k=>EXR[k] && !EXR[k].rxLabel); }
+/* 'plate 5' and '12.5 kg' are different scales: a chart keeps the unit of the newest entry */
+function weightOf(t){ const m=/\d+(?:[.,]\d+)?/.exec(t||''); return m? {v:parseFloat(m[0].replace(',','.')), u:/plate/i.test(t)? 'plate' : /lb/i.test(t)? 'lb' : 'kg'} : null; }
+function weightPoints(id){ const by={};
+  (logs[id]||[]).forEach(e=>{ const m=/^(.*?)\s*[x×*]\s*\d/i.exec(e.v), w=weightOf(m? m[1] : /kg|lb|plate/i.test(e.v)? e.v : ''); if(w) by[e.d]=w; });
+  Object.keys(setsBy).forEach(dk=>{ const ws=(setsBy[dk][id]||[]).map(x=>weightOf(x.w)).filter(Boolean); if(ws.length) by[dk]=ws.filter(w=>w.u===ws[ws.length-1].u).reduce((a,b)=>b.v>a.v? b : a); });
+  const ds=Object.keys(by).sort(), u=ds.length? by[ds[ds.length-1]].u : ''; return ds.filter(d=>by[d].u===u).map(d=>({d, v:by[d].v, u})); }
+function lineChart(box, o){
+  const W=Math.max(240, box.clientWidth), H=o.h||150, L=o.left||34, R=14, T=14, B=24, a=dayNo(o.from), b=Math.max(a+1, dayNo(o.to)), P=o.pts;
+  const x=d=>L+(dayNo(d)-a)/(b-a)*(W-L-R), y=v=>T+(o.y1-v)/(o.y1-o.y0)*(H-T-B), f=n=>n.toFixed(1), mid=todayKey(plusDays(new Date(o.from+'T12:00'), Math.round((b-a)/2)));
+  box.innerHTML=`<p class="readout" role="status"></p><svg width="${W}" height="${H}" tabindex="0" role="img" aria-label="${escA(o.name)}: ${P.length} days. Arrow keys read them one by one.">
+    ${o.ticks.map(([v,t])=>`<line class="grid" x1="${L}" x2="${W-R}" y1="${f(y(v))}" y2="${f(y(v))}"/><text x="${L-7}" y="${f(y(v)+4)}" text-anchor="end">${esc(String(t))}</text>`).join('')}
+    <text x="${L}" y="${H-6}">${fmtDate(o.from)}</text>${W>330&&b-a>20? `<text x="${f(x(mid))}" y="${H-6}" text-anchor="middle">${fmtDate(mid)}</text>`:''}<text x="${W-R}" y="${H-6}" text-anchor="end">${fmtDate(o.to)}</text>
+    <line class="cross" y1="${T}" y2="${H-B}" x1="0" x2="0"/>
+    ${P.length>1? `<polyline points="${P.map(p=>f(x(p.d))+','+f(y(p.v))).join(' ')}"/>`:''}
+    ${P.map(p=>`<circle class="pt" data-v="${p.v}" cx="${f(x(p.d))}" cy="${f(y(p.v))}" r="${P.length>40?3:4}"/>`).join('')}</svg>`;
+  const svg=box.querySelector('svg'), out=box.querySelector('.readout'), cr=box.querySelector('.cross'), dots=[...box.querySelectorAll('.pt')]; let at=P.length-1;
+  const show=i=>{ at=Math.min(P.length-1, Math.max(0,i)); const p=P[at]; out.innerHTML=`<b>${fmtDate(p.d)}</b> ${esc(o.say(p))}`; dots.forEach((c,k)=>c.classList.toggle('on', k===at)); cr.setAttribute('x1', x(p.d)); cr.setAttribute('x2', x(p.d)); };
+  const near=e=>{ const px=e.clientX-svg.getBoundingClientRect().left; let k=0; P.forEach((p,i)=>{ if(Math.abs(x(p.d)-px)<Math.abs(x(P[k].d)-px)) k=i; }); show(k); };
+  svg.addEventListener('pointermove', near); svg.addEventListener('pointerdown', near);
+  svg.addEventListener('keydown', e=>{ const s=e.key==='ArrowLeft'? -1 : e.key==='ArrowRight'? 1 : 0; if(s){ e.preventDefault(); show(at+s); } });
+  show(at); }
+function pgTable(id, head, rows){ return `<details class="pgtable" id="${id}"><summary>Show as a table</summary><table><thead><tr>${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`; }
+const ENERGY=['','low','okay','good'];
+function drawWeight(){ const box=document.getElementById('pgweight'); if(!box) return; const P=weightPoints(pgEx), u=P[0].u, say=v=>u==='plate'? 'plate '+v : v+' '+u, vs=P.map(p=>p.v), lo=Math.min(...vs), hi=Math.max(...vs);
+  const step=[1,2,2.5,5,10,20,25,50,100].find(q=>(hi-lo)/q<=3)||200, y0=Math.max(0, Math.floor(lo/step)*step-(lo===hi&&lo>0?step:0)), y1=Math.max(Math.ceil(hi/step)*step, y0+step), ticks=[]; for(let v=y0; v<=y1+1e-9; v+=step) ticks.push([v, Math.round(v*10)/10]);
+  const today=todayKey(), four=todayKey(plusDays(new Date(),-28));
+  lineChart(box, {name:'Heaviest set of '+EXR[pgEx].name, pts:P, from:P[0].d<four? P[0].d : four, to:today, y0, y1, ticks, left:40, say:p=>say(p.v)+' was the heaviest set'});
+  document.getElementById('pgweight-t').outerHTML=pgTable('pgweight-t', ['Day','Heaviest set'], P.slice().reverse().map(p=>[fmtDate(p.d), say(p.v)])); }
+function renderProgress(){
+  const root=document.getElementById('view-progress'), today=todayKey(), start=plusDays(dateForWeekday(0), -7*(PG_WEEKS-1)), now=new Date();
+  const days=Array.from({length:7*PG_WEEKS},(_,i)=>{ const d=plusDays(start,i), dk=todayKey(d); return {d, dk, i, s: dk>today? 'future' : complete[dk]? 'done' : trainedOn(dk)? 'part' : 'none'}; });
+  const SAY={done:'workout finished', part:'part of a workout', none:'no workout', future:'still to come'};
+  const say=x=>{ const n=setCount(x.dk), c=checks[x.dk]||{}; return `<b>${x.d.toLocaleDateString(undefined,{weekday:'short'})} ${fmtDate(x.dk)}</b> ${SAY[x.s]}${n? `, ${n} set${n===1?'':'s'}`:''}${c.pain!==undefined? `, back pain ${c.pain} of 10`:''}`; };
+  const span=(a,b,fn)=>{ let n=0; for(let i=a;i<b;i++) n+=fn(todayKey(plusDays(now,-i))); return n; }, w1=span(0,28,k=>complete[k]?1:0), w0=span(28,56,k=>complete[k]?1:0), sets=span(0,28,setCount), streak=weekStreak();
+  const ex=Object.keys(EXR).filter(id=>takesWeight(id) && weightPoints(id).length).map(id=>[id, weightPoints(id)]).sort((a,b)=>b[1][b[1].length-1].d<a[1][a[1].length-1].d? -1 : 1);
+  if(!ex.some(e=>e[0]===pgEx)) pgEx=ex.length? ex[0][0] : null;
+  const ck=Object.keys(checks).filter(k=>k>=days[0].dk && k<=today).sort(), pain=ck.filter(k=>checks[k].pain!==undefined).map(k=>({d:k, v:checks[k].pain})), en=ck.filter(k=>checks[k].energy!==undefined).map(k=>({d:k, v:checks[k].energy}));
+  let lastM=-1;
+  const months=Array.from({length:PG_WEEKS},(_,w)=>{ const d=days[w*7].d, m=d.getMonth(), show=m!==lastM && !(w===0 && days[7].d.getMonth()!==m); lastM=m; return `<span class="pgm">${show? d.toLocaleDateString(undefined,{month:'short'}) : ''}</span>`; }).join('');
+  root.innerHTML=`
+    <div class="dayhead"><h1>Your <span class="accent">Progress</span></h1><div class="sub">The last ${PG_WEEKS} weeks, from your own ticks, sets and check-ins</div></div>
+    <div class="pgtiles">
+      <div class="pgtile"><span>Workouts, last 4 weeks</span><b>${w1}</b><small>${w0} in the 4 weeks before</small></div>
+      <div class="pgtile"><span>Sets, last 4 weeks</span><b>${sets}</b><small>counted from the set buttons</small></div>
+      <div class="pgtile"><span>Streak</span><b>${streak}</b><small>planned sessions in a row</small></div>
+    </div>
+    <section class="sbox pg"><h2>Days you trained</h2>
+      <p class="readout" id="pgday" role="status">${say(days.find(x=>x.dk===today))}</p>
+      <div class="pggrid" role="group" aria-label="Days of the last ${PG_WEEKS} weeks"><span></span>${months}${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((n,r)=>`<span class="pgd">${n}</span>${Array.from({length:PG_WEEKS},(_,w)=>{ const x=days[w*7+r]; return `<button type="button" class="pgcell${x.dk===today?' now':''}" data-d="${x.dk}" data-i="${x.i}" data-s="${x.s}" tabindex="${x.dk===today?0:-1}" aria-label="${escA(say(x).replace(/<[^>]*>/g,''))}"></button>`; }).join('')}`).join('')}</div>
+      <p class="pgkey"><i data-s="done"></i>finished <i data-s="part"></i>part <i data-s="none"></i>none</p>
+    </section>
+    <section class="sbox pg"><h2>Weight by exercise</h2>
+      ${ex.length? `<select id="pgex" aria-label="Exercise">${ex.map(([id])=>`<option value="${id}"${id===pgEx?' selected':''}>${esc(EXR[id].name)}</option>`).join('')}</select>
+      <div class="chart" id="pgweight"></div><div id="pgweight-t"></div>` : `<p class="pgempty">Tap a set with a weight on Today and its line starts here.</p>`}
+    </section>
+    <section class="sbox pg"><h2>Back pain before training</h2>
+      ${pain.length? `<div class="chart" id="pgpain"></div>${pgTable('pgpain-t', ['Day','Back pain, 0 to 10'], pain.slice().reverse().map(p=>[fmtDate(p.d), p.v]))}
+      <p class="gsub">Weights should climb while this line stays level or falls. If it climbs for a few weeks, train lighter and show it to a physiotherapist or doctor.</p>` : `<p class="pgempty">Answer "Before you start" on Today and your back pain is drawn here.</p>`}
+    </section>
+    <section class="sbox pg"><h2>Energy before training</h2>
+      ${en.length? `<div class="chart" id="pgenergy"></div>${pgTable('pgenergy-t', ['Day','Energy'], en.slice().reverse().map(p=>[fmtDate(p.d), ENERGY[p.v]]))}
+      <p class="gsub">Low on most days for weeks, whatever you train? That is worth telling your doctor.</p>` : `<p class="pgempty">The same check-in fills this one.</p>`}
+    </section>`;
+  const cells=[...root.querySelectorAll('.pgcell')], pick=c=>{ cells.forEach(b=>{ b.tabIndex=b===c?0:-1; b.classList.toggle('on', b===c); }); root.querySelector('#pgday').innerHTML=say(days[+c.dataset.i]); };
+  cells.forEach(c=>{ c.addEventListener('click', ()=>pick(c)); c.addEventListener('pointerenter', ()=>pick(c)); c.addEventListener('focus', ()=>pick(c)); });
+  root.querySelector('.pggrid').addEventListener('keydown', e=>{ const s={ArrowLeft:-7, ArrowRight:7, ArrowUp:-1, ArrowDown:1}[e.key], c=e.target.closest('.pgcell'); if(!s||!c) return; e.preventDefault(); const n=cells.find(b=>+b.dataset.i===+c.dataset.i+s); if(n) n.focus(); });
+  if(pgEx){ drawWeight(); root.querySelector('#pgex').addEventListener('change', e=>{ pgEx=e.target.value; drawWeight(); }); }
+  if(pain.length) lineChart(document.getElementById('pgpain'), {name:'Back pain', pts:pain, from:days[0].dk, to:today, y0:0, y1:10, ticks:[[0,0],[5,5],[10,10]], say:p=>`${p.v} of 10`});
+  if(en.length) lineChart(document.getElementById('pgenergy'), {name:'Energy', pts:en, from:days[0].dk, to:today, y0:1, y1:3, h:120, left:46, ticks:[[1,'low'],[2,'okay'],[3,'good']], say:p=>ENERGY[p.v]});
+  pgWidth=innerWidth; }
+window.addEventListener('resize', ()=>{ clearTimeout(pgT); pgT=setTimeout(()=>{ if(currentView==='progress' && innerWidth!==pgWidth) renderProgress(); }, 150); });
 
 function renderGuide(){
   const root=document.getElementById('view-guide');
@@ -3548,6 +3747,18 @@ function renderGuide(){
       <b>"Sore back?"</b> note with the adjustment to make. On a bad day, tap <b>Sore back today</b> at the top of the Today tab and that one session
       becomes the Spine Reset.</p>
 
+      <h2>Training when you are tired</h2>
+      <p>Short sleep, a long week, an illness just over, low iron, or a condition treated with long-term tablets such as thyroid hormone can all leave you training on less.
+      Lifting still helps; the way you add to it changes:</p>
+      <ul>
+        <li><b>Add weight slowly.</b> One small step at a time, only when the card suggests it. Going up in weight is fine; going up quickly is what costs you the next two days.</li>
+        <li><b>No all-out sets.</b> Stop every set with two or three clean reps left. Skip sprints, circuits against the clock and one-rep tests.</li>
+        <li><b>Use the light day.</b> Answer "Before you start" honestly. One set fewer still counts as a workout.</li>
+        <li><b>Rest longer</b> if you are still out of breath when the timer ends.</li>
+      </ul>
+      <p><b>Stop and get medical help</b> for chest pain, a racing or uneven heartbeat that does not settle with rest, fainting, or breathlessness out of proportion to the effort.
+      Tiredness that goes on for weeks although your dose has not changed belongs with your doctor, together with your latest test results. This app gives no advice on medicines or doses.</p>
+
       <h2>Logging your sets</h2>
       <p>Open a card on Today, set the weight and reps with − and + (they start from last time), and tap <b>Set 1</b>, <b>Set 2</b>, <b>Set 3</b> as you finish
       them. Each tap saves the set and starts the rest timer; the last one marks the exercise done and opens the next. Tap a finished set to take it back.
@@ -3623,11 +3834,12 @@ function showView(v){
   if(!rendered.has(v)){ rendered.add(v); try{ if(v==='library') renderLibrary(); else if(v==='care') renderCare(); else if(v==='dos') renderDos(); }catch(e){ console.error(e); } }
   /* Today, Week and Back care all read live tick data, so they are rebuilt on entry rather than
      left as they were on first visit. All exercises and Do & Don't are static once rendered. */
-  try{ if(v==='today') safeRenderToday(); else if(v==='week') renderWeek(); else if(v==='care') renderCare(); else if(v==='setup') renderSetup(); }catch(e){ console.error(e); }
+  try{ if(v==='today') safeRenderToday(); else if(v==='week') renderWeek(); else if(v==='care') renderCare(); else if(v==='setup') renderSetup(); else if(v==='progress') document.getElementById('view-progress').innerHTML=''; }catch(e){ console.error(e); }
   views.forEach(name=>{ document.getElementById('view-'+name).hidden=(name!==v); });
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected', t.getAttribute('data-view')===v?'true':'false'));
   const tb=document.querySelector('.tab[data-view="'+v+'"]'), nv=tb.parentElement; nv.scrollLeft=Math.max(0, tb.offsetLeft-nv.offsetLeft-(nv.clientWidth-tb.offsetWidth)/2);   // one row on a phone
   currentView=v; updateBar();
+  if(v==='progress') renderProgress();       // its charts are drawn to the width of the page, so it has to be showing
   window.scrollTo({top:0});
 }
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>showView(t.getAttribute('data-view'))));

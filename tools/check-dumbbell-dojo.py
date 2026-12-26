@@ -91,11 +91,68 @@ STORED_JS = """()=>{
   return o; }"""
 
 
+class FakeDrive:
+    """Google Drive's REST calls that drive-sync.js makes, answered in memory. `writes` names every file that was written, created or trashed."""
+
+    def __init__(self, **docs):
+        self.files, self.writes, self.reads, self.n = {'folder0': {'name': 'Personal Apps', 'folder': True}}, [], [], 0
+        for name, doc in docs.items():
+            self.put(name.replace('_', '-') + '.json', doc)
+
+    def stamp(self):
+        self.n += 1
+        return '2026-12-16T00:00:%02d.%03dZ' % (self.n // 1000, self.n % 1000)
+
+    def put(self, name, doc):
+        fid = next((i for i, f in self.files.items() if f['name'] == name), 'file%d' % len(self.files))
+        self.files[fid] = {'name': name, 'folder': False, 'content': json.dumps(doc), 'modified': self.stamp()}
+        return fid
+
+    def doc(self, name):
+        f = next((f for f in self.files.values() if f['name'] == name), None)
+        return json.loads(f['content']) if f else None
+
+    def handle(self, route, req):
+        u = urllib.parse.urlsplit(req.url); q = urllib.parse.parse_qs(u.query); m = req.method
+        cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, PATCH'}
+        ok = lambda o: route.fulfill(status=200, content_type='application/json', headers=cors, body=o if isinstance(o, str) else json.dumps(o))
+        if m == 'OPTIONS':
+            return route.fulfill(status=204, headers=cors)
+        if req.headers.get('authorization') != 'Bearer fake-token':
+            return route.fulfill(status=401, headers=cors, body='no')
+        fid = u.path.rsplit('/', 1)[1]
+        if fid == 'files' and m == 'GET':
+            query = q['q'][0]; name = re.search(r"name='([^']*)'", query).group(1); folder = 'google-apps.folder' in query
+            return ok({'files': [{'id': i, 'name': f['name'], 'modifiedTime': f.get('modified', '')} for i, f in self.files.items() if f['name'] == name and f['folder'] == folder]})
+        if fid == 'files' and m == 'POST':
+            if '/upload/' not in u.path:
+                self.writes.append('a folder'); return ok({'id': 'folder1'})
+            b = req.headers['content-type'].split('boundary=', 1)[1]
+            meta, data = (json.loads(p.split('\r\n\r\n', 1)[1].strip()) for p in [p for p in req.post_data.split('--' + b) if p.strip() and p.strip() != '--'][:2])
+            i = self.put(meta['name'], data); self.writes.append(meta['name'])
+            return ok({'id': i, 'modifiedTime': self.files[i]['modified']})
+        f = self.files.get(fid)
+        if not f:
+            return route.fulfill(status=404, headers=cors, body='not found')
+        if m == 'PATCH':
+            self.writes.append(f['name'])
+            if '/upload/' in u.path:
+                f['content'], f['modified'] = req.post_data, self.stamp()
+            return ok({'id': fid, 'modifiedTime': f['modified']})
+        if q.get('alt') == ['media']:
+            self.reads.append(f['name'])
+            return ok(f['content'])
+        return ok({'id': fid, 'modifiedTime': f['modified'], 'trashed': False})
+
+
+TOKEN = "try{ localStorage.setItem('drivesync.token', JSON.stringify({token:'fake-token', exp:4e12, email:'test@example.com'})); }catch(e){}"
+
+
 class Session:
     """One fresh browser context (empty localStorage) on a fixed date; everything off the local server is aborted."""
 
     def __init__(self, browser, base, label, viewport=(1280, 800), reduced=False):
-        self.blocked, self.errors = [], []
+        self.blocked, self.errors, self.drive = [], [], None
         self.label = label
         self.ctx = browser.new_context(viewport={'width': viewport[0], 'height': viewport[1]},
                                        reduced_motion='reduce' if reduced else 'no-preference')
@@ -117,6 +174,8 @@ class Session:
         u = urllib.parse.urlsplit(req.url)
         if (u.hostname or '') in ('127.0.0.1', 'localhost') or u.scheme in ('data', 'blob'):
             return route.continue_()
+        if self.drive and u.hostname == 'www.googleapis.com':
+            return self.drive.handle(route, req)
         if not re.match(r'https://fonts\.(googleapis|gstatic)\.com/', req.url):
             self.blocked.append(req.url)
         return route.abort()
@@ -129,6 +188,19 @@ class Session:
         self.ctx.close()
 
     # ---- helpers
+    def sign_in(self, drive):
+        self.drive = drive
+        self.page.add_init_script(TOKEN)
+
+    def until(self, fn, ms=9000):
+        """Waits for something that happens in the fake Drive rather than on the page."""
+        t = time.time()
+        while time.time() - t < ms / 1000:
+            if fn():
+                return True
+            self.page.wait_for_timeout(60)
+        return False
+
     def open(self):
         self.page.goto(self.base + PAGE, timeout=30000)
         self.page.locator('#view-today .dayhead').wait_for()
@@ -842,6 +914,210 @@ def library_search(s):
     check('Nothing' in p.locator('#libnone').inner_text(), 'an empty result says so')
 
 
+def tally_doc(**more):
+    act = lambda i, name, dates, log=None: {'id': i, 'kind': 'activity', 'name': name, 'color': 1, 'cad': {'type': 'every', 'n': 2}, 'dates': dates, 'log': log or {}, 'updatedAt': 1000}
+    items = {'seed-dumbbell': act('seed-dumbbell', 'Dumbbells', ['2026-12-11', '2026-12-14'], {'2026-12-14': {'what': 'Chest', 'mins': 40, 'at': 5}}), 'seed-walk': act('seed-walk', 'Walk', ['2026-12-15']),
+             'n1': {'id': 'n1', 'kind': 'note', 'text': 'keep me', 'updatedAt': 5}}
+    items.update(more)
+    return {'v': 1, 'app': 'tally-board', 'items': items}
+
+
+def asana_doc():
+    t = 1765000000000
+    return {'v': 1, 'app': 'asana-rounds', 'items': {
+        'routine': {'id': 'routine', 'kind': 'routine', 'poses': [{'id': 'a', 'name': 'A'}, {'id': 'b', 'name': 'B'}], 'rounds': 3, 'updatedAt': 5},
+        's-2026-12-16-am': {'id': 's-2026-12-16-am', 'kind': 'session', 'day': '2026-12-16', 'part': 'am', 'poseIds': ['a', 'b'], 'rounds': 3, 'marks': {'%d:%s' % (r, p): t for r in (1, 2, 3) for p in 'ab'}, 'off': {}, 'updatedAt': 9},
+        's-2026-12-16-pm': {'id': 's-2026-12-16-pm', 'kind': 'session', 'day': '2026-12-16', 'part': 'pm', 'poseIds': ['a', 'b'], 'rounds': 3, 'marks': {'1:a': t, '1:b': t, '2:a': t, '2:b': t}, 'off': {'2:b': t + 5}, 'updatedAt': 9},
+        's-2026-12-14-am': {'id': 's-2026-12-14-am', 'kind': 'session', 'day': '2026-12-14', 'part': 'am', 'compact': True, 'rounds': 4, 'count': 6, 'total': 8, 'full': 3, 'updatedAt': 9}}}
+
+
+def only_docs(s):
+    if s.label == 'docs/':
+        return True
+    s.open()
+    s.page.locator('.tab[data-view="setup"]').click()
+    check('Drive' in s.page.locator('#links').inner_text(), 'without Drive, My setup says the links need it')
+    s.page.locator('.tab[data-view="today"]').click()
+    s.tick_all()
+    check(s.page.locator('.asana-line').count() == 0, 'and nothing is shown from the other app')
+    return False
+
+
+def tally_link(s):
+    if not only_docs(s):
+        return
+    d = FakeDrive(tally_board=tally_doc(), asana_rounds=asana_doc()); s.sign_in(d)
+    s.open()
+    act = lambda i='seed-dumbbell': d.doc('tally-board.json')['items'][i]
+    check(s.until(lambda: 'dumbbell-dojo.json' in d.writes or s.ev('STORE.synced')), 'the Dojo signs in')
+    s.page.wait_for_timeout(400)
+    check('tally-board.json' not in d.writes, 'opening the page writes nothing to Tally Board')
+    ids = s.tick_all()
+    # another device ticks yesterday while this page is open: that must survive
+    other = tally_doc(); a = other['items']['seed-dumbbell']; a['dates'].append('2026-12-15'); a['updatedAt'] = 2000
+    d.put('tally-board.json', other)
+    check(s.until(lambda: '2026-12-16' in act()['dates']), 'a finished workout ticks Dumbbells today (%s)' % act()['dates'])
+    check(act()['dates'] == ['2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16'], 'every other day is kept, the newest too (%s)' % act()['dates'])
+    log = act().get('log', {})
+    check(log.get('2026-12-14') == {'what': 'Chest', 'mins': 40, 'at': 5}, 'the old session note is untouched')
+    e = log.get('2026-12-16') or {}
+    check(e.get('src') == 'dojo' and 'Goblet Squat' in e.get('what', '') and len(e['what']) <= 120, 'it says what was done (%r)' % e)
+    t = d.doc('tally-board.json')['items']
+    check(t['seed-walk']['dates'] == ['2026-12-15'] and t['n1']['text'] == 'keep me', 'other activities and notes are untouched')
+    s.page.locator('#view-today .donebtn[data-ex="%s"]' % ids[0]).click()
+    check(s.until(lambda: '2026-12-16' not in act()['dates']), 'undoing the workout takes the tick back')
+    check(act()['dates'] == ['2026-12-11', '2026-12-14', '2026-12-15'] and '2026-12-16' not in act()['log'], 'and only that one (%s)' % act()['dates'])
+    # a tick made by hand in Tally Board is yours: neither changed nor removed
+    mine = d.doc('tally-board.json'); m = mine['items']['seed-dumbbell']; m['dates'].append('2026-12-16'); m['log']['2026-12-16'] = {'what': 'mine', 'at': 7}; m['updatedAt'] = 4e12
+    d.put('tally-board.json', mine)
+    s.page.locator('#view-today .donebtn[data-ex="%s"]' % ids[0]).click()
+    check(s.until(lambda: s.ev("Object.keys(tallyQ).length===0")), 'the waiting tick is dealt with')
+    s.page.locator('#view-today .donebtn[data-ex="%s"]' % ids[0]).click()
+    check(s.until(lambda: s.ev("Object.keys(tallyQ).length===0")), 'and the undo')
+    s.page.wait_for_timeout(300)
+    check('2026-12-16' in act()['dates'] and act()['log']['2026-12-16'] == {'what': 'mine', 'at': 7}, 'a tick made by hand stays as it was (%r)' % act()['log'].get('2026-12-16'))
+    check('asana-rounds.json' not in d.writes, 'Asana Rounds is never written (%s)' % sorted(set(d.writes)))
+    check(s.ev("localStorage.getItem('asanarounds.doc')") is None and s.ev("localStorage.getItem('tally.doc')") is None, 'the other apps\' own copies in this browser are left alone')
+
+
+def tally_choice(s):
+    if not only_docs(s):
+        return
+    d = FakeDrive(tally_board=tally_doc()); s.sign_in(d)
+    s.open()
+    act = lambda i: d.doc('tally-board.json')['items'][i]
+    s.page.locator('.tab[data-view="setup"]').click()
+    s.page.locator('#tallyact option[value="seed-walk"]').wait_for(state='attached')
+    names = s.ev("[...document.querySelectorAll('#tallyact option')].map(o=>o.textContent)")
+    check('Dumbbells' in names and 'Walk' in names and len(names) == 3, 'My setup offers the activities of Tally Board, and off (%s)' % names)
+    s.page.locator('#tallyact').select_option('')
+    s.page.locator('.tab[data-view="today"]').click()
+    ids = s.tick_all()
+    s.page.wait_for_timeout(2500)
+    check('tally-board.json' not in d.writes, 'switched off, nothing is written')
+    s.page.locator('#view-today .donebtn[data-ex="%s"]' % ids[0]).click()
+    s.page.locator('.tab[data-view="setup"]').click()
+    s.page.locator('#tallyact').select_option('seed-walk')
+    check((s.stored().get('links') or {}).get('tally') == 'seed-walk', 'the choice is saved (%r)' % s.stored().get('links'))
+    s.page.locator('.tab[data-view="today"]').click()
+    s.page.locator('#view-today .donebtn[data-ex="%s"]' % ids[0]).click()
+    check(s.until(lambda: '2026-12-16' in act('seed-walk')['dates']), 'another activity can be the one that is ticked')
+    check('2026-12-16' not in act('seed-dumbbell')['dates'], 'and Dumbbells is not')
+    # the rescue plan for a sore back is not a dumbbell workout
+    s.page.locator('#flarebtn').click()
+    check(s.until(lambda: '2026-12-16' not in act('seed-walk')['dates']), 'switching the day to the Spine Reset takes the tick back')
+    s.tick_all()
+    s.page.wait_for_timeout(2500)
+    check('2026-12-16' not in act('seed-walk')['dates'], 'and a finished Spine Reset is not a workout')
+
+
+def tally_offline(s):
+    if not only_docs(s):
+        return
+    s.open()                              # signed out
+    s.tick_all()
+    s.page.wait_for_timeout(300)
+    check(s.ev("Object.keys(tallyQ)") == ['2026-12-16'], 'signed out, the tick waits')
+    d = FakeDrive(); s.sign_in(d)          # no Tally Board file yet
+    s.reload()
+    check(s.until(lambda: 'dumbbell-dojo.json' in d.writes), 'the workout reaches Drive after signing in')
+    s.page.wait_for_timeout(2500)
+    check(d.doc('tally-board.json') is None, 'a Tally Board file is never created from here')
+    d.put('tally-board.json', tally_doc())
+    s.reload()
+    check(s.until(lambda: '2026-12-16' in d.doc('tally-board.json')['items']['seed-dumbbell']['dates']), 'the waiting tick lands once there is one')
+    n = d.writes.count('tally-board.json')
+    s.reload()
+    s.page.wait_for_timeout(2500)
+    check(d.writes.count('tally-board.json') == n, 'and is not written again at every visit')
+
+
+def asana_link(s):
+    if not only_docs(s):
+        return
+    d = FakeDrive(asana_rounds=asana_doc()); s.sign_in(d)
+    s.open()
+    line = s.page.locator('#view-today .asana-line')
+    line.wait_for()
+    t = ' '.join(line.inner_text().split())
+    check('morning 3 of 3' in t and 'evening 1.5 of 3' in t, 'Today shows the rounds of both sessions (%r)' % t)
+    check(line.get_attribute('href') == 'asana-rounds.html', 'and leads to the app')
+    s.page.locator('.tab[data-view="week"]').click()
+    mon = ' '.join(s.page.locator('.wk-card[data-day="0"] .asana-line').inner_text().split())
+    check('morning 3 of 4' in mon and 'evening' not in mon, 'Week shows a past day from its own record (%r)' % mon)
+    check(s.page.locator('.wk-card[data-day="1"] .asana-line').count() == 0, 'a day without rounds shows nothing')
+    check(d.writes.count('asana-rounds.json') == 0, 'Asana Rounds is only read')
+    s.page.locator('.tab[data-view="setup"]').click()
+    s.page.locator('#asanaon').uncheck()
+    s.page.locator('.tab[data-view="today"]').click()
+    check(s.page.locator('.asana-line').count() == 0, 'it can be switched off')
+    s.ev("""()=>{ ASANA={items:{'s-2026-12-16-am':{kind:'session',marks:5}, routine:'x', 's-2026-12-16-pm':null}}; setLinks({asana:true}); renderToday(); renderWeek(); }""")
+    check(s.page.locator('#view-today .dayhead').count() == 1, 'a malformed Asana file does not break the page')
+
+
+def progress_tab(s):
+    seed = {'complete:2026-12-14': True, 'complete:2026-12-09': True, 'complete:2026-10-05': True, 'complete:2026-01-01': True,
+            'sets:2026-12-09': {'goblet': [{'w': '10 kg', 'r': 10}] * 3}, 'sets:2026-12-12': {'goblet': [{'w': '12 kg', 'r': 8}, {'w': '12.5 kg', 'r': 8}], 'legpress': [{'w': 'plate 5', 'r': 10}]},
+            'log:goblet': [{'d': '2026-11-20', 'v': '8 kg x 12'}, {'d': '2026-12-09', 'v': '10 kg × 10, 10, 10'}],
+            'check:2026-12-09': {'pain': 4, 'energy': 2}, 'check:2026-12-12': {'pain': 2, 'energy': 3}, 'check:2026-12-14': {'pain': 3, 'energy': 1}}
+    s.seed(seed)
+    s.open()
+    s.page.locator('.tab[data-view="progress"]').click()
+    v = s.page.locator('#view-progress')
+    check(v.locator('.pgcell').count() == 84, 'twelve weeks of days (%d)' % v.locator('.pgcell').count())
+    st = s.ev("[...document.querySelectorAll('.pgcell')].reduce((o,c)=>{ o[c.dataset.s]=(o[c.dataset.s]||0)+1; return o; },{})")
+    check(st == {'done': 3, 'part': 1, 'none': 76, 'future': 4}, 'done, part, none and still to come (%s)' % st)
+    check(v.locator('.pgcell[data-d="2026-12-16"]').evaluate("c=>c.classList.contains('now')"), 'today is marked')
+    v.locator('.pgcell[data-d="2026-12-12"]').click()
+    check('12 Dec' in v.locator('#pgday').inner_text().replace('Dec 12', '12 Dec') and '3 sets' in v.locator('#pgday').inner_text(), 'a tap says what that day was (%r)' % v.locator('#pgday').inner_text())
+    opts = s.ev("[...document.querySelectorAll('#pgex option')].map(o=>o.value)")
+    check(sorted(opts) == ['goblet', 'legpress'], 'exercises with a weight can be chosen (%s)' % opts)
+    v.locator('#pgex').select_option('goblet')
+    pts = s.ev("[...document.querySelectorAll('#pgweight .pt')].map(c=>+c.dataset.v)")
+    check(pts == [8, 10, 12.5], 'the heaviest set of each session, old log lines too (%s)' % pts)
+    rows = s.ev("[...document.querySelectorAll('#pgweight-t tbody tr')].map(r=>r.textContent)")
+    check(len(rows) == 3 and '12.5' in rows[0], 'the same numbers as a table, newest first (%s)' % rows)
+    pain = s.ev("[...document.querySelectorAll('#pgpain .pt')].map(c=>+c.dataset.v)")
+    en = s.ev("[...document.querySelectorAll('#pgenergy .pt')].map(c=>+c.dataset.v)")
+    check(pain == [4, 2, 3] and en == [2, 3, 1], 'back pain and energy each have a chart (%s, %s)' % (pain, en))
+    box = v.locator('#pgpain svg').bounding_box()
+    v.locator('#pgpain svg').hover(position={'x': box['width'] - 12, 'y': 40})
+    check('3 of 10' in v.locator('#pgpain .readout').inner_text(), 'pointing at a chart reads the nearest day (%r)' % v.locator('#pgpain .readout').inner_text())
+    v.locator('#pgpain svg').focus()
+    s.page.keyboard.press('ArrowLeft')
+    check('2 of 10' in v.locator('#pgpain .readout').inner_text(), 'and the arrow keys walk through it')
+    inside = s.ev("[...document.querySelectorAll('#view-progress svg text')].every(t=>{ const a=t.getBoundingClientRect(), b=t.ownerSVGElement.getBoundingClientRect(); return a.left>=b.left-1&&a.right<=b.right+1; })")
+    check(inside, 'no chart label is cut off')
+    check(s.ev('document.documentElement.scrollWidth<=innerWidth'), 'Progress fits the screen')
+    # live: a set tapped today shows without a reload
+    s.page.locator('.tab[data-view="today"]').click()
+    s.page.locator('#view-today .setbtn').first.click()
+    s.page.locator('.tab[data-view="progress"]').click()
+    check(s.page.locator('.pgcell[data-d="2026-12-16"]').get_attribute('data-s') == 'part', 'a set done now is there on the next visit')
+
+
+def progress_empty(s):
+    s.open()
+    s.page.locator('.tab[data-view="progress"]').click()
+    v = s.page.locator('#view-progress')
+    check(v.locator('.pgcell').count() == 84 and v.locator('svg').count() == 0, 'with no records there are no empty charts')
+    check(v.locator('.pgempty').count() >= 2, 'it says what will fill them')
+
+
+def advice(s):
+    s.open()
+    s.page.locator('.tab[data-view="dos"]').click()
+    s.ev("document.querySelectorAll('main details').forEach(d=>d.open=true)")
+    t = s.page.locator('#view-dos').inner_text().lower()
+    check('scooter' in t and 'pothole' in t and 'speed breaker' in t, "Do & Don't covers riding a two-wheeler")
+    check('stairs' in t and 'knee' in t, 'and stairs')
+    s.page.locator('.tab[data-view="guide"]').click()
+    s.ev("document.querySelectorAll('main details').forEach(d=>d.open=true)")
+    t = s.page.locator('#view-guide').inner_text().lower()
+    check('chest pain' in t and 'medical help' in t, 'the Guide says when to stop and get help')
+    check('dose' in t and 'doctor' in t, 'and leaves medicine doses to the doctor')
+
+
 def backups(s):
     s.open()
     if not s.ev("typeof importDojo==='function'"):
@@ -856,12 +1132,12 @@ def backups(s):
     bad = s.ev("""()=>importDojo({format:'dumbbell-dojo-export', v:2, items:{place:{id:'place', v:'moon', updatedAt:Date.now()+5000}}}, 'merge')""")
     check(s.ev('place') == 'home', 'an invalid place in a backup is ignored (%r)' % bad)
     keep = {'sets:2026-12-01': {'goblet': [{'w': '10 kg', 'r': 8}]}, 'cfg:goblet': {'sets': 4}, 'days:ppl6': ['rest', 'pull', 'legs', 'push', 'pull', 'legs', 'push'],
-            'check:2026-12-01': {'pain': 3, 'energy': 2}, 'body': {'back': True, 'twist': True}, 'kit': {'gym': ['cable'], 'bench': 'flat'}, 'customex:g2:legs': {'add': ['calf'], 'remove': [], 'swap': {}}}
+            'check:2026-12-01': {'pain': 3, 'energy': 2}, 'body': {'back': True, 'twist': True}, 'kit': {'gym': ['cable'], 'bench': 'flat'}, 'customex:g2:legs': {'add': ['calf'], 'remove': [], 'swap': {}}, 'links': {'tally': 'seed-walk', 'asana': False}}
     r = s.ev("""(v)=>{ const items={}; for(const k in v) items[k]={id:k, v:v[k], updatedAt:Date.now()+9000}; items['junk:1']={id:'junk:1', v:1, updatedAt:1}; return importDojo({format:'dumbbell-dojo-export', v:2, items}, 'merge'); }""", keep)
     st = s.stored()
     check(r.get('n') == len(keep) and all(k in st for k in keep), 'a backup carries sets, adjustments, day moves, check-ins and My setup (%r)' % r)
     # malformed records must not break the page
-    s.ev("""()=>{ const items={}; [['sets:2026-12-16',{goblet:'x',legcurl:[{w:5},null,{r:'9'}],nope:[]}],['cfg:goblet',{sets:99,hi:'a'}],['days:ppl6',['push','nope']],['check:2026-12-16','bad'],['kit',7],['body',[]]].forEach(([k,v])=>items[k]={id:k,v,updatedAt:Date.now()+99000}); importDojo({format:'dumbbell-dojo-export', v:2, items}, 'merge'); renderToday(); renderWeek(); }""")
+    s.ev("""()=>{ const items={}; [['sets:2026-12-16',{goblet:'x',legcurl:[{w:5},null,{r:'9'}],nope:[]}],['cfg:goblet',{sets:99,hi:'a'}],['days:ppl6',['push','nope']],['check:2026-12-16','bad'],['kit',7],['body',[]],['links',[3]]].forEach(([k,v])=>items[k]={id:k,v,updatedAt:Date.now()+99000}); importDojo({format:'dumbbell-dojo-export', v:2, items}, 'merge'); renderToday(); renderWeek(); }""")
     s.reload()
     s.pick_day(1)
     check(len(s.today_ids()) > 3, 'malformed records are ignored (%s)' % s.today_ids())
@@ -986,7 +1262,7 @@ def layout_phone(s):
     check(top < 350, 'the day starts within the first %d px (%d)' % (350, top))
     small = s.ev("""[...document.querySelectorAll('#view-today .setbtn, #view-today .donebtn, #view-today .ex-fold, #view-today .stepbtn')].filter(b=>b.offsetParent).map(b=>b.getBoundingClientRect()).filter(r=>r.height<40||r.width<40).length""")
     check(small == 0, 'every button of a set fits a thumb (%d do not)' % small)
-    for v in ('week', 'guide', 'care', 'dos', 'setup'):
+    for v in ('week', 'progress', 'guide', 'care', 'dos', 'setup'):
         s.page.locator('.tab[data-view="%s"]' % v).click()
         s.ev("document.querySelectorAll('main details').forEach(d=>d.open=true)")
         sw = s.ev('document.documentElement.scrollWidth')
@@ -1014,7 +1290,8 @@ SECTIONS = (('data', data_integrity, None), ('safe days', safe_days, None), ('my
             ('warm-up other days', flow_other_days, None), ('warm-up 390px', flow_phone, (390, 844)),
             ('warm-up 320px', flow_phone, (320, 640)), ('flare-up', flare_up, None), ('set tracking', set_tracking, None), ('set tracking 390px', set_tracking, (390, 844)),
             ('folding', folding, None), ('folding 390px', folding, (390, 844)), ('adjust', adjust, None), ('check-in', check_in, None), ('progression', progression, None),
-            ('day moves', day_moves, None), ('library search', library_search, None), ('library search 390px', library_search, (390, 844)), ('backups', backups, None), ('3D figures', figures, None),
+            ('day moves', day_moves, None), ('library search', library_search, None), ('library search 390px', library_search, (390, 844)), ('backups', backups, None), ('tally link', tally_link, None), ('tally choice', tally_choice, None), ('tally offline', tally_offline, None),
+            ('asana link', asana_link, None), ('asana link 390px', asana_link, (390, 844)), ('progress tab', progress_tab, None), ('progress tab 390px', progress_tab, (390, 844)), ('progress empty', progress_empty, None), ('advice', advice, None), ('3D figures', figures, None),
             ('rest bell sound', rest_sound, None), ('rest bell sound 390px', rest_sound, (390, 844)),
             ('layout 390px', layout_phone, (390, 844)), ('layout 320px', layout_phone, (320, 640)))
 

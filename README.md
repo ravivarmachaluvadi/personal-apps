@@ -12,7 +12,7 @@ that device keeps its data only in its own browser (the header then says *change
 |---|---|---|
 | Keycap Atlas | `docs/keycap-atlas.html` | `keycap-atlas.json` — shortcuts and commands, by app and OS |
 | Strongroom | `docs/strongroom.html` | `strongroom-vault.json` — password vault, ciphertext only |
-| Dumbbell Dojo | `docs/dumbbell-dojo.html` | `dumbbell-dojo.json` — ticks (timestamps), weight logs, sets, plan choice, My setup (body switches, equipment), day edits, check-ins |
+| Dumbbell Dojo | `docs/dumbbell-dojo.html` | `dumbbell-dojo.json` — ticks (timestamps), weight logs, sets, plan choice, My setup (body switches, equipment), day edits, check-ins, links; also ticks one activity in `tally-board.json` |
 | Tally Board | `docs/tally-board.html` | `tally-board.json` — activities, session log, plans, milestones, notes |
 | Spine Bell | `docs/spine-bell.html` | `spine-bell.json` — per-device counters and the daily diary |
 | Event Log | `docs/event-log.html` | `event-log.json` — event types, one-off and repeating events, settings |
@@ -546,6 +546,15 @@ all three.
 - **Today's cards** are drawn by `dayCardHTML`; after a tap only the changed cards are drawn again (`refreshCard`, `refreshDay`).
   `exCardHTML` is the full card of All exercises and Back care. One card is open at a time unless you choose *Open all* (`dd-cards`, per
   device); sections you fold stay folded (`dd-fold:<section>`). `foldify` turns the headings of the long pages into fold-outs.
+- **Tally Board link** (`links` = `{tally, asana}`, since 2026-12-26): finishing a workout queues a tick in `dd-tallyq` (this device), and
+  `tallyFlush` reads `tally-board.json` afresh, applies the queue with `tallyApply` and saves. Ticks it makes carry `src:'dojo'` in the
+  activity's `log`; only those are ever changed or removed, so a tick or session made by hand in Tally Board stays. It never creates the
+  file, and it uses a cache of its own (`dd.tally`, emptied at each start) so the two apps cannot overwrite each other's copy. The Spine Reset is
+  not a workout and ticks nothing.
+- **Asana Rounds link**: read with `DriveStore.peek('asana-rounds.json')`, which caches and writes nothing. Do not `DriveStore.open` that
+  file from another page: it needs Asana's own cell-by-cell merge.
+- **Progress tab**: day grid, heaviest set per exercise, back pain and energy, all computed from the saved items (nothing new is stored).
+  One hue (`--chart`) because each chart has one series; each has a table under it. It is drawn when the tab shows, to the page's width.
 - **Slots** (since 2026-12-26): `WORKOUTS[type].slots` is one list per workout for both places. Each slot names exercises that train
   the same thing, best first, and `baseList(type)` takes the first that fits the equipment (`haveKit`) and the body switches
   (`cautions`) and is not on the list yet; a slot with nothing that fits is skipped. So a machine exercise always has its dumbbell or

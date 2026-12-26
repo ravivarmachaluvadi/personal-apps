@@ -8,6 +8,8 @@
  *   DriveStore.flushAll(ms)                  save every store with a change waiting now, instead of after the usual
  *                                            pause; resolves when done or after ms (used before leaving the page)
  *   DriveStore.mountStatus(element, store)   renders the sign-in button / sync state into an element
+ *   DriveStore.peek(file)                   reads another app's file once: a promise of its document, or null when there
+ *                                            is none. Nothing is cached, merged or written, so any page may look
  *   DriveStore.files                          ordinary files (images, uploads) beside the JSON files; see below
  *   tombstoneDays (option)                    how long a deletion is remembered; ten years unless a page says less
  *
@@ -105,6 +107,10 @@
       .then(function (r) { return r.json(); }).then(function (j) { return j.files || []; });
   }
   function readFile(id) { return api(DRIVE + '/files/' + id + '?alt=media').then(function (r) { return r.json(); }); }
+  function peek(file) {
+    return findFolder(CFG.driveFolderName || 'Personal Apps').then(function (fid) { return fid ? findFiles(fid, file) : []; })
+      .then(function (list) { return list.length ? readFile(list[0].id) : null; });
+  }
   function fileMeta(id) { return api(DRIVE + '/files/' + id + '?fields=id,modifiedTime,trashed').then(function (r) { return r.json(); }); }
   function trashFile(id) { return api(DRIVE + '/files/' + id + '?fields=id', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); }
   function createFile(folderId, name, obj) {
@@ -429,7 +435,7 @@
 
   global.DriveStore = {
     open: function (o) { return new Store(o); },
-    mountStatus: mountStatus, ensureCss: ensureCss, files: files, flushAll: flushAll,
+    mountStatus: mountStatus, ensureCss: ensureCss, files: files, flushAll: flushAll, peek: peek,
     signIn: signIn, signOut: signOut, authState: authState, onAuth: function (fn) { auth.listeners.push(fn); }
   };
 })(window);

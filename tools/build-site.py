@@ -179,13 +179,14 @@ old_store = dj[dj.index('/* ---------- storage (safe) ---------- */'):dj.index('
 dj = dj.replace(old_store, r"""/* ---------- storage: one JSON file in Google Drive, cached in this browser ---------- */
 function sGet(k, fb){ try{ const v = localStorage.getItem(k); return v===null? fb : JSON.parse(v); }catch(e){ return fb; } }
 function sSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
-let mode='ppl6', place='gym', body=cleanBody(null), kit=cleanKit(null), setupDone=false, progress={}, complete={}, customEx={}, logs={}, standEvery=0, setsBy={}, cfg={}, dayPlans={}, checks={};
+let mode='ppl6', place='gym', body=cleanBody(null), kit=cleanKit(null), setupDone=false, progress={}, complete={}, customEx={}, logs={}, standEvery=0, setsBy={}, cfg={}, dayPlans={}, checks={}, links=cleanLinks(null);
 const STORE = DriveStore.open({file:'dumbbell-dojo.json', cacheKey:'dd.doc', empty:()=>({v:1, app:'dumbbell-dojo', items:{}}),
-  onChange:(doc, src)=>{ const prevStand=standEvery; hydrate(); if(src==='remote' && BOOTED){ rendered.delete('library'); renderStrip(); safeRenderToday(); renderWeek(); renderCare(); if(currentView==='setup') renderSetup(); else if(currentView==='library'){ rendered.add('library'); renderLibrary(); } if(standEvery!==prevStand) applyStand(standEvery, true); } }});
+  onStatus:st=>{ if(BOOTED && st.state==='saved') linkSoon(400); },
+  onChange:(doc, src)=>{ const prevStand=standEvery; hydrate(); if(src==='remote' && BOOTED){ rendered.delete('library'); renderStrip(); safeRenderToday(); renderWeek(); renderCare(); if(currentView==='setup') renderSetup(); else if(currentView==='progress') renderProgress(); else if(currentView==='library'){ rendered.add('library'); renderLibrary(); } if(standEvery!==prevStand) applyStand(standEvery, true); } }});
 let BOOTED=false;
 function itemVal(k, fb){ const it=STORE.doc.items[k]; return (it && !it.deleted && it.v!==undefined) ? it.v : fb; }
 function collect(prefix){ const out={}; Object.keys(STORE.doc.items).forEach(k=>{ if(k.startsWith(prefix)){ const it=STORE.doc.items[k]; if(it && !it.deleted && it.v!==undefined) out[k.slice(prefix.length)]=it.v; } }); return out; }
-function hydrate(){ mode=itemVal('mode','ppl6'); if(!SCHEDULES[mode]) mode='ppl6'; place=itemVal('place','gym'); if(!PLACES.includes(place)) place='gym'; const bo=itemVal('body',null), ki=itemVal('kit',null); body=cleanBody(bo); kit=cleanKit(ki); setupDone=!!(bo||ki); progress=cleanProgress(collect('progress:')); complete=collect('complete:'); customEx=cleanCustom(collect('customex:')); logs=cleanLogs(collect('log:')); setsBy=cleanSets(collect('sets:')); cfg=cleanCfg(collect('cfg:')); dayPlans=cleanDays(collect('days:')); checks=cleanChecks(collect('check:')); const st=+itemVal('stand',0); standEvery=[0,30,45,60].includes(st)? st : 0; }
+function hydrate(){ mode=itemVal('mode','ppl6'); if(!SCHEDULES[mode]) mode='ppl6'; place=itemVal('place','gym'); if(!PLACES.includes(place)) place='gym'; const bo=itemVal('body',null), ki=itemVal('kit',null); body=cleanBody(bo); kit=cleanKit(ki); setupDone=!!(bo||ki); progress=cleanProgress(collect('progress:')); complete=collect('complete:'); customEx=cleanCustom(collect('customex:')); logs=cleanLogs(collect('log:')); setsBy=cleanSets(collect('sets:')); cfg=cleanCfg(collect('cfg:')); dayPlans=cleanDays(collect('days:')); checks=cleanChecks(collect('check:')); links=cleanLinks(itemVal('links',null)); const st=+itemVal('stand',0); standEvery=[0,30,45,60].includes(st)? st : 0; }
 function saveKey(k, v){ STORE.mutate(d=>{ d.items[k] = (v===undefined||v===null) ? {id:k, deleted:true, updatedAt:Date.now()} : {id:k, v:v, updatedAt:Date.now()}; }); }
 /* Backups. A v2 file carries every item with its timestamp and its tombstones, so a merge can keep whichever side is newer;
    a v1 file (mode, progress, log, ...) is stamped with its export date. how='merge' keeps the newer of file and Drive per key;
@@ -204,7 +205,7 @@ function readBackup(o){
   } else return {err:'not-dojo', app:String(o.app||o.format||'')};
   const clean={};
   Object.keys(items).forEach(k=>{ const it=items[k]; if(!it||typeof it!=='object') return;
-    if(!(k==='mode'||k==='stand'||k==='place'||k==='body'||k==='kit'||/^(progress|complete|customex|log|sets|cfg|days|check):/.test(k))) return;
+    if(!(k==='mode'||k==='stand'||k==='place'||k==='body'||k==='kit'||k==='links'||/^(progress|complete|customex|log|sets|cfg|days|check):/.test(k))) return;
     if(k==='mode' && !it.deleted && !SCHEDULES[it.v]) return;
     if(k==='place' && !it.deleted && !PLACES.includes(it.v)) return;
     if(k==='stand' && !it.deleted && ![0,30,45,60].includes(+it.v)) return;
@@ -238,6 +239,30 @@ dj = rep(dj, "function persistProgress(dk){ sSet('dd-progress',progress); }", "f
 dj = rep(dj, "function persistComplete(dk){ sSet('dd-complete',complete); }", "function persistComplete(dk){ saveKey('complete:'+dk, complete[dk]||null); }")
 dj = rep(dj, "function persistLog(exId){ sSet('dd-log',logs); }", "function persistLog(exId){ saveKey('log:'+exId, logs[exId]||null); }")
 dj = rep(dj, "function persistMode(){ sSet('dd-mode',mode); }", "function persistMode(){ saveKey('mode',mode); }")
+dj = rep(dj, "function persistLinks(){ sSet('dd-links',links); }", "function persistLinks(){ saveKey('links', links); }")
+dj = rep(dj, "const LINKS_LIVE=false;                      // the published page has Drive; this one has no other app to talk to\nfunction linkSoon(ms){}\nfunction loadTallyActs(){}\n", r"""const LINKS_LIVE=true;
+/* Runs only when signed in and after the Dojo's own file has been read. Tally Board's file is opened like that app opens it (same merge), but
+   with a cache of its own that starts empty each time, so neither app can put back what the other has just changed. */
+let TALLY=null, tallyBusy=false, linkT=null, asanaAt=0;
+function linkOK(){ return DriveStore.authState().signedIn && STORE.synced; }
+function linkSoon(ms){ clearTimeout(linkT); linkT=setTimeout(()=>{ if(!linkOK()) return; tallyFlush();
+  if(links.asana && Date.now()-asanaAt>300000){ asanaAt=Date.now(); DriveStore.peek('asana-rounds.json').then(d=>{ ASANA=d; fillAsana(); }, ()=>{ asanaAt=Date.now()-240000; }); } }, ms); }
+async function tallyRead(){                                  // Tally Board's items as Drive has them now, or null: no answer, or no file
+  if(!TALLY){ try{ localStorage.removeItem('dd.tally'); }catch(e){} TALLY=DriveStore.open({file:'tally-board.json', cacheKey:'dd.tally', pollMs:3600000, empty:()=>({v:1, app:'tally-board', items:{}})}); }
+  for(let i=0; i<100 && TALLY.busy; i++) await new Promise(r=>setTimeout(r,100));
+  TALLY.synced=false; await TALLY.pull(true); if(!TALLY.synced) return null;
+  if(!TALLY.fileId){ tallyActs=[]; return null; }
+  const own=sGet('tally.doc',null); if(isObj(own) && own.dirty && isObj(own.doc) && isObj(own.doc.items)) TALLY.merge(own.doc);   // changes that app has not sent from this browser yet
+  const it=TALLY.doc.items; tallyActs=Object.keys(it).filter(k=>isObj(it[k]) && it[k].kind==='activity' && !it[k].deleted).map(k=>[k, String(it[k].name||'')]); return it; }
+async function tallyFlush(){ if(tallyBusy || !Object.keys(tallyQ).length) return; tallyBusy=true; const old=todayKey(plusDays(new Date(),-30));
+  try{ const items=await tallyRead(); if(items){ const q={...tallyQ}, r=tallyApply(items, q, links.tally, Date.now());
+      if(Object.keys(r.out).length){ TALLY.mutate(d=>Object.assign(d.items, r.out)); await TALLY.push(); }
+      Object.keys(q).forEach(dk=>{ if(tallyQ[dk]===q[dk] && (dk<old || (!TALLY.dirty && !r.left.includes(dk)))) delete tallyQ[dk]; }); saveTallyQ(); } }
+  catch(e){ console.warn('Tally Board link', e); } finally{ tallyBusy=false; }
+  if(tallyActs && tallyActs.length && Object.keys(tallyQ).length) linkSoon(20000); }
+async function loadTallyActs(){ if(tallyBusy || !linkOK()) return; tallyBusy=true; try{ await tallyRead(); fillTallyActs(); }catch(e){} finally{ tallyBusy=false; } linkSoon(300); }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') linkSoon(1500); });
+""")
 dj = rep(dj, "function persistSets(dk){ sSet('dd-sets',setsBy); }", "function persistSets(dk){ saveKey('sets:'+dk, setsBy[dk]||null); }")
 dj = rep(dj, "function persistCfg(id){ sSet('dd-cfg',cfg); }", "function persistCfg(id){ saveKey('cfg:'+id, cfg[id]||null); }")
 dj = rep(dj, "function persistDays(){ sSet('dd-days',dayPlans); }", "function persistDays(){ saveKey('days:'+mode, dayPlans[mode]||null); }")
@@ -274,7 +299,7 @@ function renderPlanBar(){""")
 dj = rep(dj, "/* ---------- boot ---------- */\nrenderStrip(); renderToday(); renderWeek(); renderLibrary(); renderGuide(); renderCare(); showView('today');",
          "/* ---------- boot ---------- */\nDriveStore.mountStatus(document.getElementById('sync'), STORE);\n[renderStrip, renderWeek, renderGuide].forEach(f=>{ try{ f(); }catch(e){ console.error(e); } }); showView('today'); BOOTED=true;")
 chk = dj
-for ok in ["sSet('dd-vol'", "sSet('dd-more:'", "sSet('dd-warm'", "sSet('dd-cool'", "sSet('dd-standnext'", "sSet('dd-silentring'", "sSet('dd-cards'", "sSet('dd-fold:'"]:
+for ok in ["sSet('dd-vol'", "sSet('dd-more:'", "sSet('dd-warm'", "sSet('dd-cool'", "sSet('dd-standnext'", "sSet('dd-silentring'", "sSet('dd-cards'", "sSet('dd-fold:'", "sSet('dd-tallyq'"]:
     chk = chk.replace(ok, '')
 assert "sSet('dd-" not in chk, 'stale sSet'
 wr('docs/dumbbell-dojo.html', dj)
