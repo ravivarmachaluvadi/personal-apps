@@ -85,6 +85,7 @@ STORED_JS = """()=>{
   const g=k=>{ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }; const o={};
   ['body','kit','links'].forEach(k=>{ if(g('dd-'+k)!=null) o[k]=g('dd-'+k); }); if(g('dd-place')!=null) o.place=g('dd-place'); if(g('dd-mode')!=null) o.mode=g('dd-mode');
   const cu=g('dd-customex')||{}; for(const k in cu) o['customex:'+k]=cu[k];
+  [['sets','sets:'],['cfg','cfg:'],['days','days:'],['check','check:'],['log','log:']].forEach(([k,p])=>{ const m=g('dd-'+k)||{}; for(const x in m) o[p+x]=m[x]; });
   const cp=g('dd-complete')||{}; for(const k in cp) o['complete:'+k]=cp[k];
   const pr=g('dd-progress')||{}; for(const k in pr) o['progress:'+k]=pr[k];
   return o; }"""
@@ -104,6 +105,8 @@ class Session:
         self.page.on('pageerror', lambda e: self.errors.append('pageerror: ' + str(e)))
         self.page.on('console', self.console)
         self.page.clock.install(time=T0)
+        # most sections work on every card at once; the "one at a time" folding has its own section
+        self.page.add_init_script("if(localStorage.getItem('dd-cards')===null) localStorage.setItem('dd-cards','\"all\"')")
         self.base = base
 
     def console(self, msg):
@@ -137,6 +140,20 @@ class Session:
 
     def ev(self, js, arg=None):
         return self.page.evaluate(js, arg) if arg is not None else self.page.evaluate(js)
+
+    def seed(self, items):
+        """Put saved records in place before the page starts, in whichever form this half of the site keeps them."""
+        self.page.add_init_script("""(()=>{ if(localStorage.getItem('seeded')) return; localStorage.setItem('seeded','1'); const seed=%s, now=Date.now(), items={}, maps={};
+          for(const k in seed){ items[k]={id:k, v:seed[k], updatedAt:now}; const i=k.indexOf(':');
+            if(i<0) localStorage.setItem('dd-'+k, JSON.stringify(seed[k])); else { const m=maps[k.slice(0,i)]=maps[k.slice(0,i)]||{}; m[k.slice(i+1)]=seed[k]; } }
+          for(const m in maps) localStorage.setItem('dd-'+m, JSON.stringify(maps[m]));
+          localStorage.setItem('dd.doc', JSON.stringify({doc:{v:1, app:'dumbbell-dojo', items}, dirty:false})); })()""" % json.dumps(items))
+
+    def card(self, ex):
+        return self.page.locator('#view-today .ex-card[data-exid="%s"]' % ex)
+
+    def pct(self):
+        return self.page.locator('#daypct').inner_text().strip()
 
     def today_ids(self):
         return self.ev("[...document.querySelectorAll('#view-today .exlist .ex-card')].map(c=>c.dataset.exid)")
@@ -503,6 +520,7 @@ def flow_cards(s):
         return [top('#warmbox'), top('.exlist'), top('#coolbox'), top('#pickwrap')]; }""")
     check(order == sorted(order), 'warm-up above the exercises, cool-down below them (%s)' % order)
     check('goblet squat' in p.locator('.flow-card[data-step="w:light"]').inner_text().lower(), 'the light set names the first lift')
+    p.locator('.flow-card[data-step="w:catcow"]').scroll_into_view_if_needed()
     p.locator('.flow-card[data-step="w:catcow"] canvas').wait_for()
     check(True, 'a step shows its 3D figure')
     how = p.locator('.flow-card[data-step="w:catcow"] details')
@@ -609,11 +627,219 @@ def flow_phone(s):
 
 def flare_up(s):
     s.open()
+    wed = s.dk(WED)
     s.page.locator('#flarebtn').click()
     check('Spine' in s.heading(), 'Sore back today turns the gym Wednesday into the Spine Reset (%r)' % s.heading())
-    ids = s.today_ids()
-    check(ids == s.ev('CARE[0].ex'), 'the list is the Spine Reset moves')
-    check('customex:g2:legs' in s.stored(), 'saved as a gym edit')
+    check(s.today_ids() == s.ev('CARE[0].ex'), 'the list is the Spine Reset moves')
+    st = s.stored()
+    check((st.get('check:' + wed) or {}).get('reset') is True, 'saved for this one date (%r)' % st.get('check:' + wed))
+    check(not [k for k in st if k.startswith('customex:')], 'and not as an edit of every Wednesday')
+    s.set_place('home')
+    check('Spine' in s.heading(), 'the sore back does not depend on the place')
+    s.set_place('gym')
+    s.reload()
+    check('Spine' in s.heading(), 'still the Spine Reset after a reload')
+    s.page.locator('#resetday').click()
+    check(s.today_ids() == GYM_LISTS['legs'], 'one tap brings the workout back')
+    s.page.locator('#flarebtn').click()
+    s.page.clock.set_system_time(T0 + datetime.timedelta(days=7))
+    s.reload()
+    check(s.today_ids() == GYM_LISTS['legs'], 'the next Wednesday is a workout again, by itself (%s)' % s.today_ids())
+
+
+def set_tracking(s):
+    s.open()
+    p, wed = s.page, s.dk(WED)
+    c = s.card('legext')
+    check(c.locator('.setbtn').count() == 3, 'three sets, three buttons (%d)' % c.locator('.setbtn').count())
+    check(s.pct() == '0%', 'the day starts at 0%% (%r)' % s.pct())
+    c.locator('.winp').fill('12 kg')
+    c.locator('.rinp').fill('10')
+    c.locator('.setbtn').nth(0).click()
+    got = (s.stored().get('sets:' + wed) or {}).get('legext')
+    check(got == [{'w': '12 kg', 'r': 10}], 'a tap saves the set with its weight and reps (%r)' % got)
+    check(':' in s.ev("document.getElementById('tdisplay').textContent") and s.ev("document.getElementById('tdisplay').textContent") != '--:--', 'and starts the rest')
+    check(s.pct() == '6%', 'one set of eighteen is 6%% (%r)' % s.pct())
+    check((s.stored().get('log:legext') or [{}])[-1].get('v') == '12 kg × 10', 'the log line is written too (%r)' % s.stored().get('log:legext'))
+    c.locator('.rinp').fill('9')
+    c.locator('.setbtn').nth(1).click()
+    check('progress:' + wed not in s.stored(), 'two of three sets is not done')
+    c.locator('.setbtn').nth(2).click()
+    st = s.stored()
+    check((st.get('progress:' + wed) or {}).get('legext'), 'the last set marks the exercise done')
+    check(st['log:legext'][-1]['v'] == '12 kg × 10, 9, 9', 'the log line holds all three (%r)' % st['log:legext'][-1]['v'])
+    check(s.pct() == '17%', 'one exercise of six is 17%% (%r)' % s.pct())
+    s.reload()
+    check(s.pct() == '17%' and s.card('legext').locator('.setbtn[aria-pressed="true"]').count() == 3, 'all of it survives a reload')
+    s.card('legext').locator('.setbtn').nth(2).click()
+    st = s.stored()
+    check(len(st['sets:' + wed]['legext']) == 2 and 'legext' not in (st.get('progress:' + wed) or {}), 'tapping a set again takes it back, and the tick with it')
+    check(s.pct() == '11%', 'and the day goes back to 11%% (%r)' % s.pct())
+    # done without sets, and undone
+    s.card('legcurl').locator('.donebtn').click()
+    check(s.pct() == '28%', 'Mark done counts the whole exercise (%r)' % s.pct())
+    s.card('legext').locator('.donebtn').click()
+    s.card('legext').locator('.donebtn').click()
+    check('legext' not in (s.stored().get('sets:' + wed) or {}), 'undoing a finished exercise clears its sets')
+    p.locator('#toast button').click()
+    check(len(s.stored()['sets:' + wed]['legext']) == 2, 'and Undo brings them back')
+    # 100 % without the optional walk
+    for i in ['legext', 'goblet', 'hipthrust', 'pallof', 'sideplank']:
+        s.card(i).locator('.donebtn').click()
+    check(s.pct() == '100%', 'every lift done is 100%%, the walk is optional (%r)' % s.pct())
+    check(s.stored().get('complete:' + wed), 'and the workout is complete')
+    check('100' in s.ev("document.querySelector('#weekstrip .daychip[data-day=\"2\"]').textContent") or s.page.locator('#weekstrip .daychip[data-day="2"] .done').count() == 1, 'the week strip shows it')
+    p.locator('.tab[data-view="week"]').click()
+    txt = p.locator('#weekpct').inner_text().strip()
+    check(txt == '17%', 'one session of six is 17%% of the week (%r)' % txt)
+    # a bodyweight hold is counted in seconds
+    p.locator('.tab[data-view="today"]').click()
+    check(s.card('sideplank').locator('.restbtn[data-rest="20"]').count() == 1, 'a hold has a timer for its seconds')
+
+
+def folding(s):
+    s.page.add_init_script("localStorage.setItem('dd-cards','\"one\"')")
+    s.open()
+    p = s.page
+    opened = lambda: s.ev("[...document.querySelectorAll('#view-today .ex-card.open')].map(c=>c.dataset.exid)")
+    check(opened() == ['goblet'], 'only the first exercise is open (%s)' % opened())
+    h = s.ev("[...document.querySelectorAll('#view-today .ex-card:not(.open)')].map(c=>c.getBoundingClientRect().height).filter(x=>x>76).length")
+    check(h == 0, 'a folded card is one line (%d are taller)' % h)
+    s.card('legext').locator('.ex-fold').click()
+    check(opened() == ['legext'], 'tapping a name opens that one instead (%s)' % opened())
+    s.card('legext').locator('.ex-fold').click()
+    check(opened() == [], 'and tapping it again folds it (%s)' % opened())
+    s.card('goblet').locator('.donebtn').click()
+    check(opened() == ['legcurl'], 'finishing one opens the next (%s)' % opened())
+    secs = s.ev("[...document.querySelectorAll('#view-today details.sec')].map(d=>d.dataset.sec)")
+    check(secs == ['main', 'core', 'cardio'], 'the day has Main, Core and Cardio sections (%s)' % secs)
+    check('1 of 4' in p.locator('details.sec[data-sec="main"] > summary').inner_text(), 'a section heading counts (%r)' % p.locator('details.sec[data-sec="main"] > summary').inner_text())
+    p.locator('details.sec[data-sec="core"] > summary').click()
+    p.wait_for_timeout(60)
+    s.reload()
+    check(s.ev("document.querySelector('details.sec[data-sec=\"core\"]').open") is False, 'a section you fold stays folded')
+    p.locator('#cardmode').click()
+    check(len(opened()) == 7, 'Open all shows every card (%d)' % len(opened()))
+    for v, sel in (('library', '#view-library details.lib-group'), ('guide', '#view-guide details.fold'), ('care', '#view-care details.fold'), ('dos', '#view-dos details.fold')):
+        p.locator('.tab[data-view="%s"]' % v).click()
+        check(p.locator(sel).count() >= 3, '%s folds into sections (%d)' % (v, p.locator(sel).count()))
+    check(p.locator('#view-dos details.fold[open]').count() <= 1, 'they start folded')
+    check(s.ev("[...document.querySelectorAll('#view-care .flag')].every(f=>!f.closest('details'))"), 'the doctor-first list is never folded away')
+
+
+def adjust(s):
+    s.open()
+    p = s.page
+    c = s.card('goblet')
+    n = s.ev("rxBase('goblet')")['sets']
+    check(c.locator('.setbtn').count() == n, 'the card starts with its own number of sets (%d)' % n)
+    c.locator('details.adj > summary').click()
+    c.locator('.adj [data-cfg="sets"][data-d="-1"]').click()
+    check(s.card('goblet').locator('.setbtn').count() == n - 1, 'one set fewer, one button fewer')
+    s.card('goblet').locator('.adj [data-cfg="rest"][data-d="1"]').click()
+    s.card('goblet').locator('.adj [data-cfg="hi"][data-d="1"]').click()
+    got = s.stored().get('cfg:goblet')
+    base = s.ev("rxBase('goblet')")
+    check(got == {'sets': base['sets'] - 1, 'rest': base['rest'] + 15, 'hi': base['hi'] + 1}, 'only what you changed is saved (%r, base %r)' % (got, base))
+    s.reload()
+    check(s.card('goblet').locator('.setbtn').count() == n - 1, 'it survives a reload')
+    s.set_place('home')
+    check(s.card('goblet').locator('.setbtn').count() == n - 1, 'and belongs to the exercise, so Home has it too')
+    s.card('goblet').locator('details.adj > summary').click()
+    s.card('goblet').locator('.adj .cfgreset').click()
+    check('cfg:goblet' not in s.stored() and s.card('goblet').locator('.setbtn').count() == n, 'Default puts it back')
+
+
+def check_in(s):
+    s.open()
+    p, wed = s.page, s.dk(WED)
+    check(p.locator('#checkin').count() == 1, 'today asks how you are')
+    p.locator('#checkin [data-pain="2"]').click()
+    p.locator('#checkin [data-energy="3"]').click()
+    check(s.stored().get('check:' + wed) == {'pain': 2, 'energy': 3}, 'saved for the date (%r)' % s.stored().get('check:' + wed))
+    check(p.locator('#lightbtn').count() == 0, 'a good day offers nothing special')
+    p.locator('#checkin [data-again]').click()
+    p.locator('#checkin [data-energy="1"]').click()
+    check(p.locator('#lightbtn').count() == 1, 'low energy offers a light day')
+    p.locator('#lightbtn').click()
+    check(s.card('legext').locator('.setbtn').count() == 2, 'a light day has one set fewer (%d)' % s.card('legext').locator('.setbtn').count())
+    s.pick_day(5)
+    check(s.card('legext').locator('.setbtn').count() == 3, 'only today, not Saturday')
+    s.pick_day(WED)
+    p.locator('#lightbtn').click()
+    check(s.card('legext').locator('.setbtn').count() == 3, 'and it can be turned off')
+    p.locator('#checkin [data-again]').click()
+    p.locator('#checkin [data-pain="8"]').click()
+    check(p.locator('#checkin #painreset').count() == 1, 'a lot of pain offers the Spine Reset')
+    p.locator('#painreset').click()
+    check('Spine' in s.heading(), 'one tap switches to it')
+    s.pick_day(MON)
+    check(p.locator('#checkin').count() == 0, 'other days do not ask')
+
+
+def progression(s):
+    """More weight only after two full sessions at the top of the range, with the back no worse."""
+    D = lambda n: (T0 + datetime.timedelta(days=n)).strftime('%Y-%m-%d')
+    top = lambda w, r=(12, 12, 12): [{'w': w, 'r': x} for x in r]
+    s.seed({'sets:' + D(-7): {'legext': top('plate 5', (15, 15, 15)), 'legcurl': top('plate 4', (15, 15, 15)), 'hipthrust': top('20 kg'), 'goblet': top('12 kg', (12, 11, 10))},
+            'sets:' + D(-4): {'legext': top('plate 5', (15, 15, 15)), 'legcurl': top('plate 4', (15, 14, 12)), 'hipthrust': top('24 kg'), 'goblet': top('12 kg')},
+            'check:' + D(-7): {'pain': 2, 'energy': 2}, 'check:' + D(-4): {'pain': 2, 'energy': 2}})
+    s.open()
+    h = lambda i: s.card(i).locator('.loghint').inner_text()
+    check('plate 6' in h('legext'), 'two full sessions at the top: one step up (%r)' % h('legext'))
+    check('plate 5' not in h('legcurl') and '1 more' in h('legcurl'), 'one full session, then a short one: more reps first (%r)' % h('legcurl'))
+    check('once more' in h('hipthrust').lower(), 'the top once at a new weight: do it once more (%r)' % h('hipthrust'))
+    check(s.card('legext').locator('.winp').input_value() == 'plate 5', 'the boxes start from last time (%r)' % s.card('legext').locator('.winp').input_value())
+    s.card('legext').locator('.usebtn').click()
+    check(s.card('legext').locator('.winp').input_value() == 'plate 6', 'one tap takes the step')
+    r = s.ev("""([a,b])=>{ checks[b]={pain:5,energy:2}; const x=nextStep('legext', todayKey()); checks[b]={pain:2,energy:2}; return x.text; }""", [D(-7), D(-4)])
+    check('worse' in r and 'plate 6' not in r, 'with the back worse last time the weight stays (%r)' % r)
+    r = s.ev("""()=>[stepWeight('12 kg',1,'goblet'), stepWeight('plate 5',1,'legext'), stepWeight('30 kg',1,'bbbench'), stepWeight('2.5 kg',-1,'goblet'), stepWeight('',1,'goblet'), stepWeight('1 kg',-1,'goblet')]""")
+    check(r == ['13 kg', 'plate 6', '32.5 kg', '1.5 kg', '1 kg', '1 kg'], 'weight steps by kind of kit, never below one step (%r)' % r)
+
+
+def day_moves(s):
+    s.open()
+    p = s.page
+    p.locator('.tab[data-view="week"]').click()
+    card = p.locator('#view-week .wk-card[data-day="2"]')
+    card.locator('details.dayedit > summary').click()
+    check(p.locator('#view-week').is_visible(), 'opening the editor does not leave the Week tab')
+    card.locator('.daysel').select_option('upperA')
+    check(s.stored().get('days:ppl6') == ['push', 'pull', 'upperA', 'push', 'pull', 'legs', 'rest'], 'another workout on Wednesday (%r)' % s.stored().get('days:ppl6'))
+    card = p.locator('#view-week .wk-card[data-day="2"]')
+    if not s.ev("document.querySelector('#view-week .wk-card[data-day=\"2\"] .dayedit').open"):
+        card.locator('details.dayedit > summary').click()
+    card.locator('.daymove').select_option('6')
+    check(s.stored().get('days:ppl6') == ['push', 'pull', 'rest', 'push', 'pull', 'legs', 'upperA'], 'moved to Sunday, Sunday\'s rest came here (%r)' % s.stored().get('days:ppl6'))
+    s.reload()
+    check('Rest' in s.heading(), 'Wednesday is now a rest day (%r)' % s.heading())
+    p.locator('#planbar .pbtn[data-mode="ul4"]').click()
+    check(s.ev('sched().join()') == s.ev('SCHEDULES.ul4.join()'), 'other plans keep their own week')
+    p.locator('#planbar .pbtn[data-mode="ppl6"]').click()
+    p.locator('.tab[data-view="week"]').click()
+    p.locator('#weekreset').click()
+    check('days:ppl6' not in s.stored() and s.ev('sched().join()') == s.ev('SCHEDULES.ppl6.join()'), 'one tap restores the plan\'s own week')
+
+
+def library_search(s):
+    s.open()
+    p = s.page
+    p.locator('.tab[data-view="library"]').click()
+    vis = lambda: s.ev("[...document.querySelectorAll('#view-library .ex-card')].filter(c=>c.checkVisibility()).map(c=>c.dataset.exid)")
+    check(vis() == [], 'groups start folded')
+    p.locator('#libq').fill('row')
+    v = vis()
+    check('onearmrow' in v and 'cablerow' in v and 'goblet' not in v, 'search finds the rows (%s)' % v)
+    p.locator('#libq').fill('')
+    p.locator('#view-library [data-lf="suits"]').click()
+    v = vis()
+    check('goblet' in v and 'row' not in v and 'legpress' not in v and 'jog' not in v, '"Suits me" leaves out cautions, missing machines and the avoid list (%d)' % len(v))
+    p.locator('#view-library [data-lf="home"]').click()
+    v = vis()
+    check('floorpress' in v and 'latpull' not in v, '"Works at home" leaves out the gym (%d)' % len(v))
+    p.locator('#libq').fill('zzzz')
+    check('Nothing' in p.locator('#libnone').inner_text(), 'an empty result says so')
 
 
 def backups(s):
@@ -629,6 +855,16 @@ def backups(s):
     check(s.ev('place') == 'home', 'the imported place is used')
     bad = s.ev("""()=>importDojo({format:'dumbbell-dojo-export', v:2, items:{place:{id:'place', v:'moon', updatedAt:Date.now()+5000}}}, 'merge')""")
     check(s.ev('place') == 'home', 'an invalid place in a backup is ignored (%r)' % bad)
+    keep = {'sets:2026-12-01': {'goblet': [{'w': '10 kg', 'r': 8}]}, 'cfg:goblet': {'sets': 4}, 'days:ppl6': ['rest', 'pull', 'legs', 'push', 'pull', 'legs', 'push'],
+            'check:2026-12-01': {'pain': 3, 'energy': 2}, 'body': {'back': True, 'twist': True}, 'kit': {'gym': ['cable'], 'bench': 'flat'}, 'customex:g2:legs': {'add': ['calf'], 'remove': [], 'swap': {}}}
+    r = s.ev("""(v)=>{ const items={}; for(const k in v) items[k]={id:k, v:v[k], updatedAt:Date.now()+9000}; items['junk:1']={id:'junk:1', v:1, updatedAt:1}; return importDojo({format:'dumbbell-dojo-export', v:2, items}, 'merge'); }""", keep)
+    st = s.stored()
+    check(r.get('n') == len(keep) and all(k in st for k in keep), 'a backup carries sets, adjustments, day moves, check-ins and My setup (%r)' % r)
+    # malformed records must not break the page
+    s.ev("""()=>{ const items={}; [['sets:2026-12-16',{goblet:'x',legcurl:[{w:5},null,{r:'9'}],nope:[]}],['cfg:goblet',{sets:99,hi:'a'}],['days:ppl6',['push','nope']],['check:2026-12-16','bad'],['kit',7],['body',[]]].forEach(([k,v])=>items[k]={id:k,v,updatedAt:Date.now()+99000}); importDojo({format:'dumbbell-dojo-export', v:2, items}, 'merge'); renderToday(); renderWeek(); }""")
+    s.reload()
+    s.pick_day(1)
+    check(len(s.today_ids()) > 3, 'malformed records are ignored (%s)' % s.today_ids())
 
 
 def figures(s):
@@ -746,6 +982,16 @@ def layout_phone(s):
     w = s.ev('innerWidth')
     sw = s.ev('document.documentElement.scrollWidth')
     check(sw <= w, 'Today fits %d px without sideways scroll (%d)' % (w, sw))
+    top = s.ev("document.querySelector('#view-today .dayhead').getBoundingClientRect().top")
+    check(top < 350, 'the day starts within the first %d px (%d)' % (350, top))
+    small = s.ev("""[...document.querySelectorAll('#view-today .setbtn, #view-today .donebtn, #view-today .ex-fold, #view-today .stepbtn')].filter(b=>b.offsetParent).map(b=>b.getBoundingClientRect()).filter(r=>r.height<40||r.width<40).length""")
+    check(small == 0, 'every button of a set fits a thumb (%d do not)' % small)
+    for v in ('week', 'guide', 'care', 'dos', 'setup'):
+        s.page.locator('.tab[data-view="%s"]' % v).click()
+        s.ev("document.querySelectorAll('main details').forEach(d=>d.open=true)")
+        sw = s.ev('document.documentElement.scrollWidth')
+        check(sw <= w, '%s fits %d px with everything open (%d)' % (v, w, sw))
+    s.page.locator('.tab[data-view="today"]').click()
     for p in ('gym', 'home'):
         b = s.place_btn(p).bounding_box()
         check(b is not None and b['x'] >= 0 and b['x'] + b['width'] <= w, 'the %s button is on screen (%s)' % (p, b))
@@ -766,9 +1012,11 @@ SECTIONS = (('data', data_integrity, None), ('safe days', safe_days, None), ('my
             ('picker and swap', picker_and_swap, None), ('cardio cards', cardio_cards, None),
             ('warm-up plans', flow_plans, None), ('warm-up cards', flow_cards, None),
             ('warm-up other days', flow_other_days, None), ('warm-up 390px', flow_phone, (390, 844)),
-            ('warm-up 320px', flow_phone, (320, 640)), ('flare-up', flare_up, None), ('backups', backups, None), ('3D figures', figures, None),
+            ('warm-up 320px', flow_phone, (320, 640)), ('flare-up', flare_up, None), ('set tracking', set_tracking, None), ('set tracking 390px', set_tracking, (390, 844)),
+            ('folding', folding, None), ('folding 390px', folding, (390, 844)), ('adjust', adjust, None), ('check-in', check_in, None), ('progression', progression, None),
+            ('day moves', day_moves, None), ('library search', library_search, None), ('library search 390px', library_search, (390, 844)), ('backups', backups, None), ('3D figures', figures, None),
             ('rest bell sound', rest_sound, None), ('rest bell sound 390px', rest_sound, (390, 844)),
-            ('layout 390px', layout_phone, (390, 844)))
+            ('layout 390px', layout_phone, (390, 844)), ('layout 320px', layout_phone, (320, 640)))
 
 
 def jobs_for(only):

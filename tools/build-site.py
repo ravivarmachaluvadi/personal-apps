@@ -179,13 +179,13 @@ old_store = dj[dj.index('/* ---------- storage (safe) ---------- */'):dj.index('
 dj = dj.replace(old_store, r"""/* ---------- storage: one JSON file in Google Drive, cached in this browser ---------- */
 function sGet(k, fb){ try{ const v = localStorage.getItem(k); return v===null? fb : JSON.parse(v); }catch(e){ return fb; } }
 function sSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
-let mode='ppl6', place='gym', body=cleanBody(null), kit=cleanKit(null), setupDone=false, progress={}, complete={}, customEx={}, logs={}, standEvery=0;
+let mode='ppl6', place='gym', body=cleanBody(null), kit=cleanKit(null), setupDone=false, progress={}, complete={}, customEx={}, logs={}, standEvery=0, setsBy={}, cfg={}, dayPlans={}, checks={};
 const STORE = DriveStore.open({file:'dumbbell-dojo.json', cacheKey:'dd.doc', empty:()=>({v:1, app:'dumbbell-dojo', items:{}}),
   onChange:(doc, src)=>{ const prevStand=standEvery; hydrate(); if(src==='remote' && BOOTED){ rendered.delete('library'); renderStrip(); safeRenderToday(); renderWeek(); renderCare(); if(currentView==='setup') renderSetup(); else if(currentView==='library'){ rendered.add('library'); renderLibrary(); } if(standEvery!==prevStand) applyStand(standEvery, true); } }});
 let BOOTED=false;
 function itemVal(k, fb){ const it=STORE.doc.items[k]; return (it && !it.deleted && it.v!==undefined) ? it.v : fb; }
 function collect(prefix){ const out={}; Object.keys(STORE.doc.items).forEach(k=>{ if(k.startsWith(prefix)){ const it=STORE.doc.items[k]; if(it && !it.deleted && it.v!==undefined) out[k.slice(prefix.length)]=it.v; } }); return out; }
-function hydrate(){ mode=itemVal('mode','ppl6'); if(!SCHEDULES[mode]) mode='ppl6'; place=itemVal('place','gym'); if(!PLACES.includes(place)) place='gym'; const bo=itemVal('body',null), ki=itemVal('kit',null); body=cleanBody(bo); kit=cleanKit(ki); setupDone=!!(bo||ki); progress=cleanProgress(collect('progress:')); complete=collect('complete:'); customEx=cleanCustom(collect('customex:')); logs=cleanLogs(collect('log:')); const st=+itemVal('stand',0); standEvery=[0,30,45,60].includes(st)? st : 0; }
+function hydrate(){ mode=itemVal('mode','ppl6'); if(!SCHEDULES[mode]) mode='ppl6'; place=itemVal('place','gym'); if(!PLACES.includes(place)) place='gym'; const bo=itemVal('body',null), ki=itemVal('kit',null); body=cleanBody(bo); kit=cleanKit(ki); setupDone=!!(bo||ki); progress=cleanProgress(collect('progress:')); complete=collect('complete:'); customEx=cleanCustom(collect('customex:')); logs=cleanLogs(collect('log:')); setsBy=cleanSets(collect('sets:')); cfg=cleanCfg(collect('cfg:')); dayPlans=cleanDays(collect('days:')); checks=cleanChecks(collect('check:')); const st=+itemVal('stand',0); standEvery=[0,30,45,60].includes(st)? st : 0; }
 function saveKey(k, v){ STORE.mutate(d=>{ d.items[k] = (v===undefined||v===null) ? {id:k, deleted:true, updatedAt:Date.now()} : {id:k, v:v, updatedAt:Date.now()}; }); }
 /* Backups. A v2 file carries every item with its timestamp and its tombstones, so a merge can keep whichever side is newer;
    a v1 file (mode, progress, log, ...) is stamped with its export date. how='merge' keeps the newer of file and Drive per key;
@@ -204,7 +204,7 @@ function readBackup(o){
   } else return {err:'not-dojo', app:String(o.app||o.format||'')};
   const clean={};
   Object.keys(items).forEach(k=>{ const it=items[k]; if(!it||typeof it!=='object') return;
-    if(!(k==='mode'||k==='stand'||k==='place'||k==='body'||k==='kit'||/^(progress|complete|customex|log):/.test(k))) return;
+    if(!(k==='mode'||k==='stand'||k==='place'||k==='body'||k==='kit'||/^(progress|complete|customex|log|sets|cfg|days|check):/.test(k))) return;
     if(k==='mode' && !it.deleted && !SCHEDULES[it.v]) return;
     if(k==='place' && !it.deleted && !PLACES.includes(it.v)) return;
     if(k==='stand' && !it.deleted && ![0,30,45,60].includes(+it.v)) return;
@@ -238,11 +238,15 @@ dj = rep(dj, "function persistProgress(dk){ sSet('dd-progress',progress); }", "f
 dj = rep(dj, "function persistComplete(dk){ sSet('dd-complete',complete); }", "function persistComplete(dk){ saveKey('complete:'+dk, complete[dk]||null); }")
 dj = rep(dj, "function persistLog(exId){ sSet('dd-log',logs); }", "function persistLog(exId){ saveKey('log:'+exId, logs[exId]||null); }")
 dj = rep(dj, "function persistMode(){ sSet('dd-mode',mode); }", "function persistMode(){ saveKey('mode',mode); }")
+dj = rep(dj, "function persistSets(dk){ sSet('dd-sets',setsBy); }", "function persistSets(dk){ saveKey('sets:'+dk, setsBy[dk]||null); }")
+dj = rep(dj, "function persistCfg(id){ sSet('dd-cfg',cfg); }", "function persistCfg(id){ saveKey('cfg:'+id, cfg[id]||null); }")
+dj = rep(dj, "function persistDays(){ sSet('dd-days',dayPlans); }", "function persistDays(){ saveKey('days:'+mode, dayPlans[mode]||null); }")
+dj = rep(dj, "function persistCheck(dk){ sSet('dd-check',checks); }", "function persistCheck(dk){ saveKey('check:'+dk, checks[dk]||null); }")
 dj = rep(dj, "function persistStand(min){ sSet('dd-stand',min); }", "function persistStand(min){ saveKey('stand',min); }")
 dj = rep(dj, "function persistPlace(){ sSet('dd-place',place); }", "function persistPlace(){ saveKey('place',place); }")
 dj = rep(dj, "heart condition, or any medical concern, check with a doctor before starting. Progress data lives only in this browser\n      on this device.</p>",
-         "heart condition, or any medical concern, check with a doctor before starting.</p>\n      <h2>Your data</h2>\n      <p>Ticks, logs, plan choice, Gym or Home, My setup, and custom days are saved to <b>Personal Apps/dumbbell-dojo.json</b> in your Google Drive when you are signed in (top of the page). An open tab keeps working offline and saves to Drive when back online. Every device you sign in from sees the same log.</p>\n      <p class=\"ex-actions\"><button class=\"tbtn\" id=\"ddExport\" type=\"button\">Download my data (JSON)</button> <button class=\"tbtn\" id=\"ddMergeBtn\" type=\"button\">Merge a backup</button> <button class=\"tbtn\" id=\"ddReplaceBtn\" type=\"button\">Replace everything with a backup</button><input type=\"file\" id=\"ddImport\" accept=\".json,application/json\" hidden><input type=\"file\" id=\"ddReplace\" accept=\".json,application/json\" hidden></p>\n      <p class=\"loglast\">Merge keeps whichever is newer, the file or Drive, key by key; it cannot undo a deletion made after the backup. Replace makes the file the truth on every device: anything not in it is removed.</p>\n      <p id=\"ddConfirm\" hidden></p><p class=\"loglast\" id=\"ddImportMsg\"></p>")
-dj = rep(dj, "    </div>`;\n}\n\nfunction renderPlanBar(){", r"""    </div>`;
+         "heart condition, or any medical concern, check with a doctor before starting.</p>\n      <h2>Your data</h2>\n      <p>Sets, ticks, check-ins, plan choice, Gym or Home, My setup, and your changes to days and exercises are saved to <b>Personal Apps/dumbbell-dojo.json</b> in your Google Drive when you are signed in (top of the page). An open tab keeps working offline and saves to Drive when back online. Every device you sign in from sees the same log.</p>\n      <p class=\"ex-actions\"><button class=\"tbtn\" id=\"ddExport\" type=\"button\">Download my data (JSON)</button> <button class=\"tbtn\" id=\"ddMergeBtn\" type=\"button\">Merge a backup</button> <button class=\"tbtn\" id=\"ddReplaceBtn\" type=\"button\">Replace everything with a backup</button><input type=\"file\" id=\"ddImport\" accept=\".json,application/json\" hidden><input type=\"file\" id=\"ddReplace\" accept=\".json,application/json\" hidden></p>\n      <p class=\"loglast\">Merge keeps whichever is newer, the file or Drive, key by key; it cannot undo a deletion made after the backup. Replace makes the file the truth on every device: anything not in it is removed.</p>\n      <p id=\"ddConfirm\" hidden></p><p class=\"loglast\" id=\"ddImportMsg\"></p>")
+dj = rep(dj, "  foldify(root.querySelector('.guide'), 'guide:', true);\n}\n\nfunction renderPlanBar(){", r"""  foldify(root.querySelector('.guide'), 'guide:', true);
   const ex=document.getElementById('ddExport'); if(ex) ex.addEventListener('click', ()=>{
     const blob=new Blob([JSON.stringify(exportDojo(),null,2)],{type:'application/json'}); const a=document.createElement('a');
     a.href=URL.createObjectURL(blob); a.download='dumbbell-dojo-'+todayKey()+'.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); });
@@ -270,7 +274,7 @@ function renderPlanBar(){""")
 dj = rep(dj, "/* ---------- boot ---------- */\nrenderStrip(); renderToday(); renderWeek(); renderLibrary(); renderGuide(); renderCare(); showView('today');",
          "/* ---------- boot ---------- */\nDriveStore.mountStatus(document.getElementById('sync'), STORE);\n[renderStrip, renderWeek, renderGuide].forEach(f=>{ try{ f(); }catch(e){ console.error(e); } }); showView('today'); BOOTED=true;")
 chk = dj
-for ok in ["sSet('dd-vol'", "sSet('dd-more:'", "sSet('dd-warm'", "sSet('dd-cool'", "sSet('dd-standnext'", "sSet('dd-silentring'"]:
+for ok in ["sSet('dd-vol'", "sSet('dd-more:'", "sSet('dd-warm'", "sSet('dd-cool'", "sSet('dd-standnext'", "sSet('dd-silentring'", "sSet('dd-cards'", "sSet('dd-fold:'"]:
     chk = chk.replace(ok, '')
 assert "sSet('dd-" not in chk, 'stale sSet'
 wr('docs/dumbbell-dojo.html', dj)

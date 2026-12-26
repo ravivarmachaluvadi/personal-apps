@@ -12,7 +12,7 @@ that device keeps its data only in its own browser (the header then says *change
 |---|---|---|
 | Keycap Atlas | `docs/keycap-atlas.html` | `keycap-atlas.json` — shortcuts and commands, by app and OS |
 | Strongroom | `docs/strongroom.html` | `strongroom-vault.json` — password vault, ciphertext only |
-| Dumbbell Dojo | `docs/dumbbell-dojo.html` | `dumbbell-dojo.json` — ticks (timestamps), weight logs, plan choice, My setup (body switches, equipment), day edits |
+| Dumbbell Dojo | `docs/dumbbell-dojo.html` | `dumbbell-dojo.json` — ticks (timestamps), weight logs, sets, plan choice, My setup (body switches, equipment), day edits, check-ins |
 | Tally Board | `docs/tally-board.html` | `tally-board.json` — activities, session log, plans, milestones, notes |
 | Spine Bell | `docs/spine-bell.html` | `spine-bell.json` — per-device counters and the daily diary |
 | Event Log | `docs/event-log.html` | `event-log.json` — event types, one-off and repeating events, settings |
@@ -516,9 +516,9 @@ all three.
   twice a week) is the default; `ul4` is the 4-day Upper / Lower plan for sport or flare-up weeks; `full3` is a real full-body A / B / C;
   `bro5` is the six-session body-part split; `back5` (Strong Back, added 2026-12-26) is three full-body days, two short core and
   easy-cardio days and two rests, recommended on My setup but never switched on by the page. The plan bar above the week strip switches between them from the Today tab.
-- **Day edits** are stored per weekday as `{add, remove, swap}`; Swap keeps the replacement in the original's slot. "Sore back today"
-  turns the day into the Spine Reset (remove everything, add the reset moves); "Reset Wednesday to default" (whichever
-  day it is) undoes it, and keeps that day's ticks and weight logs.
+- **Day edits** are stored per weekday as `{add, remove, swap}`; Swap keeps the replacement in the original's slot. "Reset Wednesday
+  to default" (whichever day it is) undoes them and keeps that day's ticks and logs. "Sore back today" is not a day edit any more: it sets
+  `reset` in that date's check-in, so the Spine Reset is there for one date and the workout is back the next week.
 - **Ticks** store a timestamp (not `true`) so the session summary can say how long the session took. Completion is recomputed
   whenever the list changes (`recomputeComplete`).
 - **Backups**: the export is v2 (`items` with timestamps and tombstones). *Merge a backup* keeps whichever is newer per key;
@@ -533,6 +533,19 @@ all three.
 - **Rendering**: All exercises, Back care and Do & Don't render on first visit. Today's 3D canvases are built at once (`mountAnims(root, true)`);
   everywhere else a card's canvas is built when it scrolls into view, and the animation loop stops when nothing is visible.
 - **Do & Don't tab**: `DOS` holds the pairs and `figSVG` draws the side-view figures from a few joint coordinates.
+- **Sets** (`sets:<date>` = `{exercise: [{w, r}, ...]}`, since 2026-12-26): one entry per finished set. The last set ticks the exercise in
+  `progress:<date>`, which is still what completion reads, so older days need no conversion. `log:<exercise>` keeps its one text line per
+  date, now written from the sets. `rx(id, date)` is what a card asks for: `rxBase` read from the exercise's `sets` text, your
+  `cfg:<exercise>` changes, and one set fewer on a light day.
+- **Percent**: `exFrac` (sets done of sets asked, or 1 when ticked), `listFrac` (optional cardio left out), `dayFrac`. Same numbers in the
+  ring, the section bars, the week strip and the Week plan.
+- **When to add weight** is `nextStep`: two sessions in a row with every set at the top of the range at the same weight, and no more back
+  pain on the second than on the first (`check:<date>`). `stepWeight` knows the step (2.5 kg on a bar, a plate on a stack, 1 kg on a dumbbell).
+- **Check-in** (`check:<date>` = `{pain, energy, light, reset}`) and **your week** (`days:<plan>` = seven workouts; `sched()` returns it or the
+  plan's own). A record that is malformed is dropped by its `clean…` function, never repaired in place.
+- **Today's cards** are drawn by `dayCardHTML`; after a tap only the changed cards are drawn again (`refreshCard`, `refreshDay`).
+  `exCardHTML` is the full card of All exercises and Back care. One card is open at a time unless you choose *Open all* (`dd-cards`, per
+  device); sections you fold stay folded (`dd-fold:<section>`). `foldify` turns the headings of the long pages into fold-outs.
 - **Slots** (since 2026-12-26): `WORKOUTS[type].slots` is one list per workout for both places. Each slot names exercises that train
   the same thing, best first, and `baseList(type)` takes the first that fits the equipment (`haveKit`) and the body switches
   (`cautions`) and is not on the list yet; a slot with nothing that fits is skipped. So a machine exercise always has its dumbbell or

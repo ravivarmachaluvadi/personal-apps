@@ -73,7 +73,8 @@
   .dayhead h1{font-family:'Barlow Condensed',sans-serif; font-weight:700; text-transform:uppercase;
     letter-spacing:.03em; font-size:42px; margin:0; line-height:1.05; text-wrap:balance}
   .dayhead h1 .accent{color:var(--tc,var(--accent)); color:color-mix(in srgb, var(--tc,var(--accent)) var(--text-mix), var(--ink))}
-  .dayhead .sub{color:var(--muted); font-size:15px; margin-top:4px; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .dayhead .sub{color:var(--muted); font-size:15px; margin-top:4px}
+  .dayhead .sub .todaypill,.dayhead .sub .jumpbtn{margin:0 4px; vertical-align:1px}
   .todaypill{background:var(--ink); color:var(--bg); font-size:11px; font-weight:700;
     padding:2px 8px; border-radius:999px; letter-spacing:.04em; text-transform:uppercase}
   .jumpbtn{border:1px solid var(--line); background:var(--surface); color:var(--ink);
@@ -197,9 +198,86 @@
     box-shadow:0 8px 24px rgba(0,0,0,.25); transition:opacity .2s, transform .2s; z-index:30; max-width:calc(100% - 32px)}
   .toast.show{opacity:1; transform:translate(-50%,0); pointer-events:auto}
   .toast button{border:1px solid currentColor; background:transparent; color:inherit; padding:4px 10px; border-radius:6px; font-weight:700; cursor:pointer}
-  /* ---- compact Today cards ---- */
-  .ex-card.compact{grid-template-columns:1fr}
-  .ex-card.compact .ex-body{padding:12px 16px 12px}
+  details, details *, details *::before, details *::after{box-sizing:border-box}   /* Chrome does not pass the page's "inherit" through a details element */
+  /* ---- Today cards: a line when folded, set buttons when open ---- */
+  .ex-card.day{display:block; scroll-margin-top:calc(var(--appnav-h,0px) + 8px)}
+  .ex-card.day.open{border-color:var(--tc,var(--accent)); border-color:color-mix(in srgb, var(--tc,var(--accent)) 60%, var(--line))}
+  .ex-card.day .ex-body{padding:4px 14px 14px}
+  .ex-head{display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:0 10px; padding:6px 10px 0 14px; min-height:60px}
+  .ex-head h3{margin:0; min-width:0; font-weight:inherit}
+  .ex-fold{display:block; width:100%; min-height:48px; padding:4px 0; border:0; background:none; color:inherit; text-align:left; cursor:pointer; line-height:1.25}
+  .ex-fold .ex-name{display:block; font-size:20px; line-height:1.1}
+  .ex-fold small{display:block; font-size:13px; color:var(--muted); font-weight:500; margin-top:2px}
+  .ex-fold small b{color:var(--good)}
+  .ex-head .donebtn{width:44px; height:44px; padding:0; border-radius:50%; font-size:18px; color:var(--line)}
+  .ex-head .donebtn[aria-pressed="true"]{color:var(--accent-ink)}
+  .ex-bar{grid-column:1/-1; height:3px; margin:3px -10px 0 -14px; background:var(--panel)}
+  .ex-bar i,.secbar i,.chipbar i{display:block; height:100%; background:var(--good); transition:width .25s}
+  .ex-card.isdone .ex-name{color:var(--muted)}
+  .sets{margin:8px 0 12px}
+  .setin{display:flex; flex-wrap:wrap; gap:8px 18px; align-items:flex-end}
+  .fld{display:inline-grid; grid-template-columns:44px auto 44px; align-items:center; gap:2px 4px}
+  .fld .lbl{grid-column:1/-1; font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); font-weight:600}
+  .fld b{min-width:34px; text-align:center; font-family:'IBM Plex Mono',monospace}
+  .stepbtn{width:44px; height:44px; border:1.5px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); font-size:20px; line-height:1; cursor:pointer}
+  .winp,.rinp{height:44px; border:1.5px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); text-align:center; font:600 16px 'IBM Plex Mono',monospace; padding:0 2px; width:92px}
+  .rinp{width:56px; appearance:textfield; -moz-appearance:textfield}
+  .rinp::-webkit-inner-spin-button{appearance:none; margin:0}
+  .setrow{display:grid; grid-template-columns:repeat(auto-fit,minmax(68px,1fr)); gap:8px; margin:12px 0 8px; max-width:560px}
+  .setbtn{min-height:54px; padding:6px 4px; border:1.5px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); cursor:pointer; line-height:1.2}
+  .setbtn b{display:block; font-size:15px}
+  .setbtn small{display:block; font-size:12px; color:var(--muted); min-height:1.2em}
+  .setbtn.nextset{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
+  .setbtn[aria-pressed="true"]{background:var(--good); border-color:var(--good); color:var(--accent-ink)}
+  .setbtn[aria-pressed="true"] small{color:inherit}
+  p.loghint{margin:6px 0; font-size:13.5px}
+  .usebtn{border:1.5px solid var(--good); background:transparent; color:var(--good); border-radius:8px; padding:6px 10px; min-height:36px; font-weight:700; font-size:13px; cursor:pointer; margin-left:4px}
+  .adj{margin-top:10px; border-top:1px dashed var(--line); padding-top:8px}
+  .adj > summary{cursor:pointer; list-style:none; font-size:14px; font-weight:600; color:var(--pull); min-height:28px}
+  .adj > summary::-webkit-details-marker{display:none}
+  .adj > summary::before{content:'+ '; font-family:'IBM Plex Mono',monospace} .adj[open] > summary::before{content:'– '}
+  .adj .setin{margin:8px 0 4px}
+  .ex-card.day .rmbtn{margin-left:0}
+  .ex-card.day .swapbtn,.ex-card.day .rmbtn{min-height:36px}
+  details.sec{margin:0 0 16px}
+  details.sec > summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:12px; padding:6px 2px 8px}
+  details.sec > summary::-webkit-details-marker{display:none}
+  details.sec > summary h2{font-family:'Barlow Condensed',sans-serif; text-transform:uppercase; letter-spacing:.05em; font-size:20px; margin:0}
+  details.sec > summary h2::before{content:'▸'; display:inline-block; width:1em; color:var(--muted); font-size:.8em} details.sec[open] > summary h2::before{content:'▾'}
+  .secbar{flex:1; height:6px; border-radius:3px; background:var(--line); overflow:hidden}
+  .secn{font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:var(--muted)}
+  details.sec .exlist{gap:8px}
+  .listhead{display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:13.5px; margin:0 2px 4px}
+  .linkbtn{min-height:28px}
+  .chipbar{display:block; height:4px; border-radius:2px; background:var(--line); overflow:hidden; margin-top:6px}
+  .chippct{font:600 11px 'IBM Plex Mono',monospace; color:var(--good)}
+  .ring{--p:0; width:76px; height:76px; border-radius:50%; flex:none; display:grid; place-items:center; background:conic-gradient(var(--good) calc(var(--p)*1%), var(--line) 0)}
+  .ring span{width:60px; height:60px; border-radius:50%; background:var(--bg); display:grid; place-items:center; font:600 17px 'IBM Plex Mono',monospace}
+  .dh-side{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+  .checkin{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin:0 0 16px; font-size:14.5px}
+  .checkin h2{font-family:'Barlow Condensed',sans-serif; text-transform:uppercase; letter-spacing:.06em; font-size:17px; margin:0 0 4px}
+  .checkin p{margin:8px 0; max-width:64ch}
+  .ci-row{margin:6px 0 10px} .ci-row .lbl{font-size:13px; color:var(--muted); display:block; margin-bottom:4px}
+  .ci-btns{display:grid; grid-template-columns:repeat(auto-fill,minmax(44px,1fr)); gap:6px; max-width:560px}
+  .ci-btns button{min-height:44px; border:1.5px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); font-weight:600; font-size:15px; cursor:pointer; padding:0}
+  .ci-btns button.word{grid-column:span 2}
+  .ci-btns button[aria-pressed="true"]{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
+  .ci-line{display:flex; justify-content:space-between; gap:12px; align-items:center}
+  .dayedit{margin-top:8px; font-size:13px; cursor:default}
+  .dayedit > summary{cursor:pointer; color:var(--pull); font-weight:600; min-height:28px}
+  .dayedit label{display:block; margin:6px 0; color:var(--muted)}
+  .dayedit select{display:block; width:100%; min-height:40px; margin-top:2px; font:inherit; font-size:14px; color:var(--ink); background:var(--panel); border:1.5px solid var(--line); border-radius:8px; padding:4px 8px}
+  .libbar{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px}
+  .libbar input{flex:1 1 220px; min-height:44px; font:inherit; font-size:16px; color:var(--ink); background:var(--surface); border:1.5px solid var(--line); border-radius:8px; padding:6px 12px}
+  .libbar .pchip{min-height:44px}
+  .lib-group .cnt{color:var(--muted); font-size:16px}
+  .lib-group > summary,.fold > summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:10px; border-top:1px solid var(--line); min-height:52px}
+  .lib-group > summary::-webkit-details-marker,.fold > summary::-webkit-details-marker{display:none}
+  .lib-group > summary::after,.fold > summary::after{content:'+'; margin-left:auto; padding:0 6px; font:600 20px 'IBM Plex Mono',monospace; color:var(--muted)}
+  .lib-group[open] > summary::after,.fold[open] > summary::after{content:'–'}
+  .lib-group > summary h2,.fold > summary h2{margin:0}
+  .fold > :not(summary):last-child{margin-bottom:16px}
+  details.routine{margin:0 0 8px} details.routine > summary.rhead{margin:0}
   .more{margin-top:10px; border-top:1px dashed var(--line); padding-top:8px}
   .more summary{cursor:pointer; font-weight:600; color:var(--pull); list-style:none; display:inline-flex; gap:8px; align-items:center; font-size:14px}
   .more summary::-webkit-details-marker{display:none}
@@ -372,6 +450,8 @@
     background:color-mix(in srgb, var(--care) 10%, var(--surface)); border:1px solid color-mix(in srgb, var(--care) 40%, transparent);
     border-radius:10px; padding:12px 16px; margin:0 0 22px; font-size:14.5px}
   .carecta b{color:var(--care)}
+  #coolbox + .carecta{margin-top:16px}
+  .how-text .vids{display:flex; gap:4px 16px; flex-wrap:wrap; margin:0 0 10px}
   .setupcard{display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; background:color-mix(in srgb, var(--accent) 9%, var(--surface));
     border:1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius:10px; padding:12px 16px; margin:0 0 16px; font-size:14.5px}
   .setupcard > div{flex:1 1 240px}
@@ -432,6 +512,13 @@
 
   @media (max-width:560px){ .daychip{flex:1 0 64px; min-width:64px; padding:8px 8px} }
   @media (max-width:660px){
+    header{padding:14px 0 8px; gap:6px 12px} .brand{font-size:28px} .tagline{display:none}
+    nav[role="tablist"],.planbar{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin-inline:-16px; padding:3px 16px}
+    nav[role="tablist"]{margin-block:2px 6px} .planbar{margin-block:0 4px}
+    nav[role="tablist"]::-webkit-scrollbar,.planbar::-webkit-scrollbar{display:none}
+    .tab,.pbtn{flex:none; white-space:nowrap} .strip{margin-bottom:10px}
+    .dh-side .mmap{flex:1; min-width:0}
+    .setin{gap:8px 10px} .winp{width:78px} .rinp{width:46px} .fld{gap:2px 3px}
     .warm{padding:12px 12px}
     .ex-card{grid-template-columns:1fr}
     .anim-box{border-right:none; border-bottom:1px solid var(--line)}
@@ -870,8 +957,8 @@ diamondpushup:{name:'Diamond Push-Up', mus:'Triceps', sets:'2 × max', rest:'60 
      {hip:[0,22,-8], torso:[0,0.16,0.99], ua:[0.4,-0.4,-0.82], fa:[-0.35,-0.6,0.62], th:[0.07,-0.08,-1], sh:[0,-0.2,-0.97], ft:[0,-0.85,-0.5]}]},
 /* ---------------- LEGS ---------------- */
 goblet:{name:'Goblet Squat', mus:'Legs', sets:'4 × 8–12', rest:'120 s', v:'s', dur:2.8,
-  cues:['Hold one dumbbell vertically against your chest with both hands, feet shoulder-width. When 15 easy reps with your heaviest dumbbell arrive, the Bulgarian split squat becomes your main leg lift; do not chase a heavier goblet.',
-        'Sit down and back until your thighs are at least parallel to the floor, chest proud.',
+  cues:['Hold one dumbbell vertically against your chest with both hands, feet shoulder-width. When 15 easy reps with your heaviest dumbbell arrive, slow the way down to three seconds or move to the leg press.',
+        'Sit down and back as low as your knees and a flat back are comfortable with, chest proud. Parallel is far enough.',
         'Drive through your whole foot to stand back up. Knees track over the toes.'],
   avoid:'Heels lifting off the floor or knees caving inward.',
   q:'goblet squat form', bell:'goblet',
@@ -1854,6 +1941,7 @@ function notNowHTML(id){ const c=cautions(id); if(!c.length && !AVOID.has(id)) r
   const why=(c.length? c : TAGS[id]||[]).slice(0,1).map(x=>TAG_WHY[x])[0]||'';
   const swap=(SAFER[id]||[]).filter(x=>!cautions(x).length), mine=swap.filter(haveKit);
   return `<p class="notnow"><b>Not for now:</b> ${esc(why)}.${swap.length? ` Safer: ${(mine.length? mine : swap).slice(0,2).map(x=>esc(EXR[x].name)).join(' or ')}.`:''}</p>`; }
+const CFG_MAX = {sets:[1,8], lo:[1,120], hi:[1,120], rest:[0,300]};   // what Adjust on a card may set
 function cleanBody(o){ const out={}; BODY.forEach(b=>{ out[b.id]= o&&typeof o==='object'&&typeof o[b.id]==='boolean' ? o[b.id] : !!b.on; }); return out; }
 function cleanKit(o){ const ok=o&&typeof o==='object';
   return {gym: ok&&Array.isArray(o.gym)? KIT_GYM.map(k=>k.id).filter(id=>o.gym.includes(id)) : KIT_GYM.filter(k=>k.on).map(k=>k.id),
@@ -2190,6 +2278,10 @@ let logs = sGet('dd-log',{});            // {exId:[{d:'YYYY-MM-DD', v:'12 kg × 
 let standEvery = sGet('dd-stand',0);     // minutes between stand-up reminders, 0 = off
 let place = sGet('dd-place','gym');      // where you train: 'gym' or 'home'
 if(!PLACES.includes(place)) place='gym';
+let setsBy = cleanSets(sGet('dd-sets',{}));       // {date:{exId:[{w:'12 kg', r:10}, ...]}}: one entry per finished set
+let cfg = cleanCfg(sGet('dd-cfg',{}));            // {exId:{sets, lo, hi, rest}}: only what you changed
+let dayPlans = cleanDays(sGet('dd-days',{}));     // {plan:[7 workouts]}: a plan's week after your moves
+let checks = cleanChecks(sGet('dd-check',{}));    // {date:{pain, energy, light, reset}}
 let setupDone = !!(sGet('dd-body',null)||sGet('dd-kit',null));   // false until the first visit to My setup
 let body = cleanBody(sGet('dd-body',null)), kit = cleanKit(sGet('dd-kit',null));   // what to leave out; what you can use
 function todayKey(d){ d=d||new Date();
@@ -2202,12 +2294,14 @@ let pickerFilter = 'all';
    key was only 'g2' (or '2' at home), so an edit followed the weekday into every plan. Those records are still read, but only where
    everything they remove or swap really is part of that workout; they are never deleted. */
 function ck(idx){ return (place==='gym'?'g':'')+idx; }
-function editKey(idx){ return ck(idx)+':'+SCHEDULES[mode][idx]; }
+/* The week you train: the plan's own, or yours if you moved or changed a day. */
+function sched(){ return dayPlans[mode]||SCHEDULES[mode]; }
+function editKey(idx){ return ck(idx)+':'+sched()[idx]; }
 function baseList(type){ const out=[];
   WORKOUTS[type].slots.forEach(sl=>{ const id=sl.find(x=>!out.includes(x) && haveKit(x) && !cautions(x).length); if(id) out.push(id); });
   return out; }
 function focusOf(w){ return w.focus; }
-function oldEdit(idx){ const c=customEx[ck(idx)]; if(!c) return null; const w=WORKOUTS[SCHEDULES[mode][idx]], mine=new Set(w.slots.flat().concat(w.was||[]));
+function oldEdit(idx){ const c=customEx[ck(idx)]; if(!c) return null; const w=WORKOUTS[sched()[idx]], mine=new Set(w.slots.flat().concat(w.was||[]));
   return (c.remove||[]).concat(Object.keys(c.swap||{})).every(id=>mine.has(id)) ? c : null; }
 function dayCustom(idx){ const c=customEx[editKey(idx)]||oldEdit(idx); return {add:(c&&Array.isArray(c.add)?c.add:[]), remove:(c&&Array.isArray(c.remove)?c.remove:[]), swap:(c&&c.swap&&typeof c.swap==='object'?c.swap:{})}; }
 /* Persistence seams. The build swaps each body for a Drive write; the source keeps localStorage. */
@@ -2218,6 +2312,10 @@ function persistProgress(dk){ sSet('dd-progress',progress); }
 function persistComplete(dk){ sSet('dd-complete',complete); }
 function persistLog(exId){ sSet('dd-log',logs); }
 function persistMode(){ sSet('dd-mode',mode); }
+function persistSets(dk){ sSet('dd-sets',setsBy); }
+function persistCfg(id){ sSet('dd-cfg',cfg); }
+function persistDays(){ sSet('dd-days',dayPlans); }
+function persistCheck(dk){ sSet('dd-check',checks); }
 function persistStand(min){ sSet('dd-stand',min); }
 function persistPlace(){ sSet('dd-place',place); }
 /* Data from Drive or a backup may be malformed or name an exercise that no longer exists: keep only what the views can use. */
@@ -2227,8 +2325,18 @@ function cleanCustom(o){ const out={}; Object.keys(o||{}).forEach(k=>{ const c=o
   if(add.length||remove.length||Object.keys(swap).length||String(k).includes(':')) out[k]={add, remove, swap}; }); return out; }   // an empty record says: ignore the old edit here
 function cleanLogs(o){ const out={}; Object.keys(o||{}).forEach(id=>{ if(!EXR[id]||!Array.isArray(o[id])) return; const arr=o[id].filter(e=>e&&typeof e.d==='string'&&typeof e.v==='string'); if(arr.length) out[id]=arr; }); return out; }
 function cleanProgress(o){ const out={}; Object.keys(o||{}).forEach(dk=>{ const p=o[dk]; if(!p||typeof p!=='object') return; const q={}; Object.keys(p).forEach(id=>{ if(p[id]) q[id]=p[id]; }); if(Object.keys(q).length) out[dk]=q; }); return out; }
+function isObj(o){ return !!o && typeof o==='object' && !Array.isArray(o); }
+function cleanSets(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(dk=>{ const day={}; Object.keys(isObj(o[dk])?o[dk]:{}).forEach(id=>{ if(!EXR[id]||!Array.isArray(o[dk][id])) return;
+  const a=o[dk][id].filter(x=>isObj(x)&&+x.r>0).map(x=>({w:typeof x.w==='string'?x.w.slice(0,20):'', r:Math.min(999,Math.round(+x.r))})); if(a.length) day[id]=a; }); if(Object.keys(day).length) out[dk]=day; }); return out; }
+function cleanCfg(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(id=>{ if(!EXR[id]||!isObj(o[id])) return; const c={};
+  Object.keys(CFG_MAX).forEach(k=>{ const v=o[id][k], [a,b]=CFG_MAX[k]; if(Number.isInteger(v)&&v>=a&&v<=b) c[k]=v; }); if(Object.keys(c).length) out[id]=c; }); return out; }
+function cleanDays(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(m=>{ if(SCHEDULES[m] && Array.isArray(o[m]) && o[m].length===7 && o[m].every(t=>WORKOUTS[t])) out[m]=o[m].slice(); }); return out; }
+function cleanChecks(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(dk=>{ const c=o[dk], q={}; if(!isObj(c)) return;
+  if(Number.isInteger(c.pain)&&c.pain>=0&&c.pain<=10) q.pain=c.pain; if([1,2,3].includes(c.energy)) q.energy=c.energy; if(c.light===true) q.light=true; if(c.reset===true) q.reset=true;
+  if(Object.keys(q).length) out[dk]=q; }); return out; }
 function effectiveList(idx){
-  const type = SCHEDULES[mode][idx];
+  const type = sched()[idx], ck0=checks[todayKey(dateForWeekday(idx))];
+  if(ck0 && ck0.reset) return {type, list:CARE[0].ex.slice(), reset:true};   // "Sore back today": this date only
   const cu = dayCustom(idx);
   const base = (type==='rest' ? [] : baseList(type).slice()).map(id=>cu.swap[id]||id);
   const list = base.filter(id=>EXR[id] && !cu.remove.includes(id));
@@ -2274,6 +2382,61 @@ function recomputeComplete(dayIdx){
   if(fin!==was) persistComplete(dk);
   return fin;
 }
+/* ---------- sets, reps and how much of a day is done ---------- */
+/* What the card asks for. rxBase reads the exercise's own text ('3 × 10–12 / side'); rx adds your changes and, on a light day, takes one set
+   off. Back-care doses and cardio have no sets: rx is null and the card has only its tick. */
+function rxBase(id){ const ex=EXR[id]; if(ex.rxLabel||ex.mins) return null;
+  const m=/^(\d+)\s*×\s*(\d+)(?:\s*[–-]\s*(\d+))?(\s*s\b)?(\s*\/\s*side)?(.*)$/.exec(ex.sets||''); if(!m) return null;
+  return {sets:+m[1], lo:+m[2], hi:+(m[3]||m[2]), secs:!!m[4], side:!!m[5], tail:m[6]||'', rest:parseInt(ex.rest,10)||0}; }
+function rx(id, dk){ const b=rxBase(id); if(!b) return null; const r={...b, ...(cfg[id]||{})}; if(r.hi<r.lo) r.hi=r.lo;
+  if(dk && checks[dk] && checks[dk].light && r.sets>2) r.sets--; return r; }
+function rxText(id, dk){ const r=rx(id, dk); return r? `${r.sets} × ${r.lo}${r.hi>r.lo?'–'+r.hi:''}${r.secs?' s':''}${r.side?' / side':''}${r.tail}` : EXR[id].sets; }
+function restOf(id){ const r=rx(id); return r? r.rest : (parseInt(EXR[id].rest,10)||0); }
+function daySets(dk, id){ return (setsBy[dk]&&setsBy[dk][id])||[]; }
+function putSets(dk, id, arr){ const day={...(setsBy[dk]||{})}; if(arr.length) day[id]=arr; else delete day[id];
+  if(Object.keys(day).length) setsBy[dk]=day; else delete setsBy[dk]; persistSets(dk); }
+function isDone(dk, id){ return !!(progress[dk]&&progress[dk][id]); }
+function exFrac(dk, id){ if(isDone(dk,id)) return 1; const r=rx(id,dk); return r? Math.min(1, daySets(dk,id).length/r.sets) : 0; }
+/* Optional cardio never holds a day back; a list of nothing else counts itself. */
+function listFrac(dk, list){ const need=list.filter(id=>!EXR[id].opt), l=need.length? need : list; return l.length? l.reduce((n,id)=>n+exFrac(dk,id),0)/l.length : 0; }
+function dayFrac(idx){ const dk=todayKey(dateForWeekday(idx)); return complete[dk]? 1 : listFrac(dk, effectiveList(idx).list); }
+function pct(f){ return f>=1? 100 : Math.min(99, Math.round(f*100)); }
+function fmtSets(id, arr){ if(!arr.length) return ''; const r=rxBase(id), unit=r&&r.secs?' s':'', out=[]; let w=null;
+  arr.forEach(x=>{ if(x.w!==w){ out.push((x.w? x.w+' × ' : '')+x.r); w=x.w; } else out[out.length-1]+=', '+x.r; });
+  let t=out.join(' · ')+(arr[0].w?'':unit||' reps'); if(t.length>40){ const b=arr[arr.length-1]; t=`${arr.length} sets, last ${b.w? b.w+' × ':''}${b.r}`; } return t; }
+/* Weight moves by the step the kit has: 2.5 kg on a bar, one plate on a stack, 1 kg on a dumbbell. The rest of what you typed stays. */
+function takesWeight(id){ const ex=EXR[id]; return ex.bell!=='none' || !!ex.cable || ['barbell','cable','machine','bench'].includes(ex.eq); }
+function stackKit(id){ return ['cable','machine'].includes(EXR[id].eq); }
+function stepWeight(w, dir, id){ const m=/\d+(?:[.,]\d+)?/.exec(w||''), kg=/kg|lb/i.test(w||''), step=EXR[id].eq==='barbell'||(stackKit(id)&&kg)? 2.5 : 1;
+  if(!m) return stackKit(id)? 'plate 1' : step+' kg';
+  const v=Math.max(step, Math.round((parseFloat(m[0].replace(',','.'))+dir*step)*10)/10); return w.replace(m[0], String(v)); }
+const LESS_IS_HARDER = new Set(['assistpull']);   // its plates help you
+function pastSessions(id, dk){ return Object.keys(setsBy).filter(d=>d<dk && setsBy[d][id]).sort().reverse().map(d=>({d, sets:setsBy[d][id]})); }
+/* What to do next time. Weight goes up only after two sessions in a row with every set at the top of the range, at the same weight, and a
+   back that felt no worse on the second. */
+function nextStep(id, dk){
+  const r=rx(id), h=pastSessions(id, dk); if(!r) return {text:''};
+  const w=takesWeight(id), full=x=>x.sets.length>=Math.min(r.sets,rxBase(id).sets) && x.sets.every(q=>q.r>=r.hi), unit=r.secs?'seconds':'reps';
+  if(!h.length){ const m=/^(.*?)\s*[x×*]\s*(\d+)/i.exec((logLast(id,dk)||{v:''}).v);
+    if(!m) return {text: w? 'First time: pick a weight you could lift two or three times more than asked.' : ''};
+    return {text: +m[2]>=r.hi? `Hit ${m[2]} last time. Do that on every set, twice in a row, before you add weight.` : `Aim for ${+m[2]+1} ${unit} this time.`}; }
+  const a=h[0], b=h[1], wa=a.sets[a.sets.length-1].w;
+  if(!full(a)){ const low=Math.min(...a.sets.map(q=>q.r)); return {text: low<r.lo&&w? `Below ${r.lo} last time: same weight or one step lighter, clean ${unit}.` : `Same${w?' weight':''}. Aim for 1 more on each set that stopped short of ${r.hi}.`}; }
+  const same=b && full(b) && b.sets.every(q=>q.w===wa) && a.sets.every(q=>q.w===wa);
+  if(!same) return {text:`All sets at ${r.hi}. Do it once more${w?' at this weight':''}, then go up.`};
+  const pa=checks[a.d]&&checks[a.d].pain, pb=checks[b.d]&&checks[b.d].pain;
+  if(pa!==undefined && pb!==undefined && pa>pb) return {text:`Your back felt worse last time (${pa} after ${pb}), so stay here today.`};
+  if(!w) return {text: r.secs? 'Twice at the top: add 5 seconds, or a harder version.' : 'Twice at the top: slow the way down to three seconds, or pick a harder version.'};
+  const nw=stepWeight(wa, LESS_IS_HARDER.has(id)? -1 : 1, id);
+  if(!wa) return {text:'Twice at the top: add the smallest weight step you have.'};
+  return {text:`Twice at the top. Take the smallest step you have, about ${nw}, and start again from ${r.lo}.`, w:nw}; }
+/* ---------- the week, moved your way ---------- */
+function setWeekPlan(a){ if(a.join()===SCHEDULES[mode].join()) delete dayPlans[mode]; else dayPlans[mode]=a; persistDays(); recheckAhead(); renderStrip(); renderWeek(); renderToday(); }
+function setDayType(i, t){ const a=sched().slice(); a[i]=t; setWeekPlan(a); }
+function swapDays(i, j){ const a=sched().slice(); [a[i],a[j]]=[a[j],a[i]]; setWeekPlan(a); }
+/* ---------- check-in ---------- */
+function putCheck(dk, o){ const c={...(checks[dk]||{}), ...o}; Object.keys(c).forEach(k=>{ if(c[k]===undefined||c[k]===false) delete c[k]; });
+  if(Object.keys(c).length) checks[dk]=c; else delete checks[dk]; persistCheck(dk); }
 /* Switching plan or place changes the lists, so today and the days ahead are re-checked; a day already
    trained keeps its tick, whatever it was trained with. */
 function recheckAhead(){ for(let i=weekdayIdx();i<7;i++) recomputeComplete(i); }
@@ -2591,7 +2754,7 @@ const DOS=[
        cap:'Crank up the incline and hang on to the console.', why:'Holding on hunches the back and lets your arms carry you. Lower the incline until you can walk hands-free.'}}]},
  {title:'Training decisions', pairs:[
   {t:'Making progress',
-   do:{glyph:'+1 rep', cap:'Add a rep or two each week until every set hits the top of the range, then the smallest weight step.', why:'The Log box on each card tells you which of the two to do next time.'},
+   do:{glyph:'+1 rep', cap:'Add a rep or two each week until every set hits the top of the range twice in a row, then the smallest weight step.', why:'The line under the set buttons tells you which of the two to do next time.'},
    dont:{glyph:'+5 kg', cap:'Jump weight the day you first scrape the bottom of the range.', why:'Form goes first, then a joint. Adding reps is progress too.'}},
   {t:'Pain',
    do:{glyph:'burn ✓', cap:'A burn in the muscle during a set and soreness the next day: carry on.', why:'That is the training effect. Sore muscles can be trained.'},
@@ -2613,6 +2776,7 @@ function renderDos(){
       <div class="dd-card dont">${p.dont.fig? figSVG(p.dont.fig,'dont') : `<div class="dd-glyph dont">${esc(p.dont.glyph)}</div>`}<div class="dd-txt"><b>Don't</b> ${esc(p.dont.cap)}<span>${esc(p.dont.why)}</span></div></div>
     </div>`).join('')}`).join('')}
     <p class="wk-note">General guidance for a common, non-specific back that sits too much; not a diagnosis. If any red flag on the Back care tab applies, see a doctor first.</p>`;
+  foldify(root, 'dos:', false);
 }
 
 /* ============================================================
@@ -2644,92 +2808,175 @@ function setLog(exId, dk, v){
   if(arr.length) logs[exId]=arr; else delete logs[exId];
   persistLog(exId);
 }
-function restSeconds(ex){ const r=parseInt(ex.rest,10); return isNaN(r)? 0 : r; }
-function estMinutes(list, around){ // around = seconds of warm-up and cool-down
+function estMinutes(list, around, dk){ // around = seconds of warm-up and cool-down
   let s=0;
   list.forEach(id=>{ const ex=EXR[id]; if(!ex) return;
     if(ex.mins){ s += ex.mins*60; return; }                  // cardio is its own minutes
     if(ex.rxLabel){ s += 65; return; }                       // a back-care dose is one timed block, not N sets
-    const m=/^(\d+)\s*×/.exec(ex.sets); let sets=m? parseInt(m[1],10) : 1;
-    if(/\/\s*side/i.test(ex.sets)) sets*=2;                   // 3 × 10 / side is six working sets
-    s += sets*40 + Math.max(0,sets-1)*restSeconds(ex) + 45; }); // 45 s to change plates between exercises
+    const r=rx(id, dk), sets=r? r.sets*(r.side?2:1) : 1;      // 3 × 10 / side is six working sets
+    s += sets*40 + Math.max(0,sets-1)*restOf(id) + 45; });     // 45 s to change plates between exercises
   return Math.round((s+around)/60);
 }
-function progressHint(ex, last){
-  if(!last) return '';
-  const m=/(\d+(?:[.,]\d+)?)\s*(?:kg|lb)?\s*(?:each)?\s*[x×*]\s*(\d+)/i.exec(last.v), r=/(\d+)\s*[–-]\s*(\d+)/.exec(ex.sets||'');
-  if(!m||!r) return '';
-  const reps=+m[2], bot=+r[1], top=+r[2];
-  if(reps>=top) return `Hit ${reps} last time: add the smallest weight step and aim for ${bot}.`;
-  return `Aim for ${reps+1} reps with the same weight this time.`;
-}
-function exCardHTML(exId, idx, colorVar, dateKey, removable){
-  const ex=EXR[exId]; if(!ex) return '';
-  const mm=exMuscles(exId);
-  const done = dateKey && progress[dateKey] && progress[dateKey][exId];
-  const rs = restSeconds(ex);
-  const hm = ex.rxLabel ? /(\d+)(?:\s*[–-]\s*\d+)?\s*s\b/.exec(ex.sets||'') : null;
-  const hold = hm ? parseInt(hm[1],10) : 0;
-  const last = dateKey? logLast(exId, dateKey) : null;
-  const hist = (logs[exId]||[]).slice(-5).reverse();
-  const showLog = dateKey && (!ex.rxLabel || ex.mins);
-  const compact = !!(dateKey && removable);                       // Today cards keep the essentials up front
-  const pref = compact ? sGet('dd-more:'+exId, null) : null;
-  const open = compact ? (pref===null ? (logs[exId]||[]).length<3 : !!pref) : true;
-  const top = `
-      <div class="ex-top">
-        <span class="ex-num">${String(idx+1).padStart(2,'0')}</span>
-        <h3 class="ex-name">${esc(ex.name)}</h3>
-        ${ex.alt? `<span class="ex-alt">${esc(ex.alt)}</span>`:''}
-        <span class="chip">${esc(ex.mus)}</span>
-        ${ex.eq? `<span class="chip eqchip">${esc(EQ_LABEL[ex.eq]||'Gym')}</span>`:''}
-        ${ex.opt? '<span class="opt-tag">optional finisher</span>':''}
-        ${removable? `<button class="rmbtn" type="button" data-rm="${exId}" title="Remove ${escA(ex.name)} from ${escA(DAY_NAMES[selectedDay])}">Remove</button>`:''}
-      </div>
-      ${notNowHTML(exId)}
-      ${muscleMapHTML(mm.p, mm.s, ex.rxLabel?'Targets':'Works')}
-      <div class="rx">
-        <span><span class="lbl">${esc(ex.rxLabel||'Sets × reps')}</span><b>${esc(ex.sets)}</b></span>
-        ${rs? `<span><span class="lbl">Rest</span><b>${esc(ex.rest)}</b></span>`:''}
-      </div>`;
-  const cuesHtml = `
+function cuesHTML(exId){ const ex=EXR[exId]; return `
       <ol class="cues">${ex.cues.map(c=>'<li>'+esc(c)+'</li>').join('')}</ol>
       <p class="avoid"><b>Avoid:</b> ${esc(ex.avoid)}</p>
-      ${SPINE[exId]? `<p class="spine"><b>Sore back?</b> ${esc(SPINE[exId])}</p>`:''}`;
-  const logHtml = showLog? `<div class="logwrap">
-        <span class="lbl">Log</span>
-        <input class="loginp" data-log="${exId}" placeholder="${escA(ex.ph || (ex.eq==='machine'||ex.eq==='cable'? 'plate 5 × 12' : ex.eq==='barbell'? '30 kg × 8' : '12 kg each × 10'))}" value="${escA(logToday(exId,dateKey))}" aria-label="Weight and reps used for ${escA(ex.name)}" maxlength="40">
-        ${last? `<span class="loglast">last: <b>${esc(last.v)}</b> · ${fmtDate(last.d)}</span>` : `<span class="loglast">first time — note ${ex.mins? 'the minutes and speed or level' : ex.eq==='machine'||ex.eq==='cable'? 'the plate the pin is in' : 'the weight you used'}</span>`}
-        ${last && progressHint(ex,last)? `<span class="loghint">${esc(progressHint(ex,last))}</span>`:''}
-        ${hist.length>1? `<details class="loghist"><summary>History</summary><ul>${hist.map(e=>`<li><b>${esc(e.v)}</b><span>${fmtDate(e.d)}</span></li>`).join('')}</ul></details>`:''}
-      </div>`:'';
-  const actions = `
-      <div class="ex-actions">
-        ${dateKey? `<button class="donebtn" type="button" data-ex="${exId}" aria-pressed="${done?'true':'false'}">${done?'Done ✓':'Mark done'}</button>`:''}
-        ${dateKey && rs? `<button class="restbtn" type="button" data-rest="${rs}" title="Start the rest timer">Rest ${rs} s ▶</button>`:''}
-        ${dateKey && hold? `<button class="restbtn" type="button" data-rest="${hold}" title="Count the hold">Hold ${hold} s ▶</button>`:''}
-        ${dateKey && ex.mins? `<button class="restbtn" type="button" data-rest="${ex.mins*60}" title="Count the minutes on the timer bar">Time ${ex.mins} min ▶</button>`:''}
-        ${removable? `<button class="swapbtn" type="button" data-swap="${exId}" title="Swap for another exercise from the same group">Swap ⇄</button>`:''}
-        ${refLinks(exId)}
-      </div>`;
-  const anim = `
+      ${SPINE[exId]? `<p class="spine"><b>Sore back?</b> ${esc(SPINE[exId])}</p>`:''}`; }
+function animHTML(exId){ return `
     <div class="anim-box" data-anim="${exId}">
       <div class="vbtns"><button type="button" data-v="three">¾</button><button type="button" data-v="front">front</button><button type="button" data-v="side">side</button></div>
       <span class="hint">drag to rotate ⟲</span>
-    </div>`;
-  if(compact) return `
-  <article class="ex-card compact" style="--tc:var(${colorVar})" data-exid="${exId}">
-    <div class="ex-body">${top}${logHtml}${actions}
-      <details class="more" data-more="${exId}"${open?' open':''}><summary>How to do it</summary>
-        <div class="more-in">${anim}<div class="how-text">${cuesHtml}</div></div>
-      </details>
-    </div>
-  </article>`;
+    </div>`; }
+function chipsHTML(ex){ return `<span class="chip">${esc(ex.mus)}</span>
+        ${ex.eq? `<span class="chip eqchip">${esc(EQ_LABEL[ex.eq]||'Gym')}</span>`:''}
+        ${ex.opt? '<span class="opt-tag">optional finisher</span>':''}`; }
+function rxHTML(exId, dk){ const ex=EXR[exId], rs=restOf(exId); return `<div class="rx">
+        <span><span class="lbl">${esc(ex.rxLabel||'Sets × reps')}</span><b>${esc(rxText(exId, dk))}</b></span>
+        ${rs? `<span><span class="lbl">Rest</span><b>${rs} s</b></span>`:''}
+      </div>`; }
+/* the seconds of a back-care hold, or of a timed set such as a plank */
+function holdOf(exId){ const ex=EXR[exId], r=rx(exId); if(r) return r.secs? r.lo : 0; const m=ex.rxLabel? /(\d+)(?:\s*[–-]\s*\d+)?\s*s\b/.exec(ex.sets||'') : null; return m? parseInt(m[1],10) : 0; }
+function timersHTML(exId, dk){ const ex=EXR[exId], rs=restOf(exId), hold=holdOf(exId); return dk? `${rs? `<button class="restbtn" type="button" data-rest="${rs}" title="Start the rest timer">Rest ${rs} s ▶</button>`:''}
+        ${hold? `<button class="restbtn" type="button" data-rest="${hold}" title="Count the hold">Hold ${hold} s ▶</button>`:''}
+        ${ex.mins? `<button class="restbtn" type="button" data-rest="${ex.mins*60}" title="Count the minutes on the timer bar">Time ${ex.mins} min ▶</button>`:''}` : ''; }
+function historyHTML(exId){ const hist=(logs[exId]||[]).slice(-5).reverse(); return hist.length>1? `<details class="loghist"><summary>History</summary><ul>${hist.map(e=>`<li><b>${esc(e.v)}</b><span>${fmtDate(e.d)}</span></li>`).join('')}</ul></details>` : ''; }
+function minutesLogHTML(exId, dk){ const ex=EXR[exId], last=logLast(exId, dk); return `<div class="logwrap">
+        <span class="lbl">Log</span>
+        <input class="loginp" data-log="${exId}" placeholder="${escA(ex.ph||'15 min')}" value="${escA(logToday(exId,dk))}" aria-label="Minutes and level for ${escA(ex.name)}" maxlength="40">
+        ${last? `<span class="loglast">last: <b>${esc(last.v)}</b> · ${fmtDate(last.d)}</span>` : ''}${historyHTML(exId)}</div>`; }
+/* The full card of All exercises and Back care. Today has its own, below. */
+function exCardHTML(exId, idx, colorVar, dateKey){
+  const ex=EXR[exId]; if(!ex) return '';
+  const mm=exMuscles(exId), done=dateKey && isDone(dateKey, exId);
   return `
   <article class="ex-card" style="--tc:var(${colorVar})" data-exid="${exId}">
-    ${anim}
-    <div class="ex-body">${top}${cuesHtml}${logHtml}${actions}</div>
+    ${animHTML(exId)}
+    <div class="ex-body">
+      <div class="ex-top"><span class="ex-num">${String(idx+1).padStart(2,'0')}</span><h3 class="ex-name">${esc(ex.name)}</h3>
+        ${ex.alt? `<span class="ex-alt">${esc(ex.alt)}</span>`:''}${chipsHTML(ex)}</div>
+      ${notNowHTML(exId)}
+      ${muscleMapHTML(mm.p, mm.s, ex.rxLabel?'Targets':'Works')}
+      ${rxHTML(exId, dateKey)}
+      ${cuesHTML(exId)}
+      <div class="ex-actions">
+        ${dateKey? `<button class="donebtn wide" type="button" data-ex="${exId}" aria-pressed="${done?'true':'false'}">${done?'Done ✓':'Mark done'}</button>`:''}
+        ${timersHTML(exId, dateKey)}${refLinks(exId)}
+      </div></div>
   </article>`;
+}
+/* ---------- Today's cards: one line when folded, the set buttons when open ---------- */
+const SECTION_NAME = {main:'Main', core:'Core', cardio:'Cardio'};
+const CORE_IDS = new Set(['birddog','superman','mcgillcurl']);
+function sectionOf(id){ return EXR[id].mus==='Cardio'? 'cardio' : EXR[id].mus==='Abs'||CORE_IDS.has(id)? 'core' : 'main'; }
+function sectionsOf(list){ return ['main','core','cardio'].map(k=>[k, list.filter(id=>sectionOf(id)===k)]).filter(x=>x[1].length); }
+let cardMode = sGet('dd-cards','one')==='all'? 'all' : 'one';   // one card open at a time, or all of them; per device
+let openCard, foldedCards=new Set(), adjOpen=null, draft={};     // openCard: undefined = the next one to do, null = none
+let DAY=null;                                                    // what Today is showing: {idx, dk, list, order, real, color, reset}
+function nextToDo(after){ const o=DAY.order, i=after? o.indexOf(after)+1 : 0, todo=o.filter(id=>!isDone(DAY.dk,id)); return o.slice(i).find(id=>todo.includes(id)) || todo[0] || null; }
+function cardIsOpen(id){ return cardMode==='all'? !foldedCards.has(id) : id===(openCard===undefined? nextToDo() : openCard); }
+function draftOf(id){ const {dk}=DAY, d=draft[dk+id]||{}, now=daySets(dk,id), last=pastSessions(id,dk)[0], r=rx(id,dk);
+  const old=last? null : /^(.*?)\s*[x×*]\s*(\d+)/i.exec((logLast(id,dk)||{v:''}).v);
+  const w = d.w!==undefined? d.w : now.length? now[now.length-1].w : last? last.sets[last.sets.length-1].w : old? old[1].trim() : '';
+  const n = d.r!==undefined? d.r : now.length? now[now.length-1].r : last? (last.sets[0]||{}).r : old? +old[2] : r.lo;
+  return {w, r:n}; }
+function setsHTML(id){ const {dk}=DAY, ex=EXR[id], r=rx(id,dk), have=daySets(dk,id), d=draftOf(id), next=nextStep(id,dk), last=logLast(id,dk), unit=r.secs?'s':'reps';
+  const label=x=>(x.w? x.w+' × ' : '')+x.r+(r.secs?' s':'');
+  return `<div class="sets">
+        <div class="setin">
+          ${takesWeight(id)? `<span class="fld"><span class="lbl">Weight</span><button class="stepbtn" type="button" data-step="w-" aria-label="${escA(ex.name)}: lighter">−</button><input class="winp" value="${escA(d.w)}" placeholder="${stackKit(id)?'plate 5':'12 kg'}" maxlength="20" aria-label="Weight for ${escA(ex.name)}"><button class="stepbtn" type="button" data-step="w+" aria-label="${escA(ex.name)}: heavier">+</button></span>`:''}
+          <span class="fld"><span class="lbl">${r.secs?'Seconds':'Reps'}</span><button class="stepbtn" type="button" data-step="r-" aria-label="${escA(ex.name)}: fewer ${unit}">−</button><input class="rinp" type="number" inputmode="numeric" min="1" max="999" value="${d.r}" aria-label="${r.secs?'Seconds':'Reps'} for ${escA(ex.name)}"><button class="stepbtn" type="button" data-step="r+" aria-label="${escA(ex.name)}: more ${unit}">+</button></span>
+        </div>
+        <div class="setrow" role="group" aria-label="Sets of ${escA(ex.name)}">${Array.from({length:Math.max(r.sets,have.length)},(_,k)=>{ const x=have[k];
+          return `<button class="setbtn${k===have.length?' nextset':''}" type="button" data-k="${k}" aria-pressed="${!!x}" aria-label="Set ${k+1}: ${x? escA(label(x))+', done. Tap to take it back' : 'tap when done'}"><b>${x?'✓':'Set '+(k+1)}</b><small>${x? esc(label(x)) : r.side?'both sides':''}</small></button>`; }).join('')}</div>
+        ${next.text? `<p class="loghint">${esc(next.text)}${next.w? ` <button class="usebtn" type="button" data-w="${escA(next.w)}">Use ${esc(next.w)}</button>`:''}</p>`:''}
+        ${last? `<div class="logwrap"><span class="loglast">last: <b>${esc(last.v)}</b> · ${fmtDate(last.d)}</span>${historyHTML(id)}</div>`:''}
+      </div>`; }
+function adjHTML(id){ const r=rx(id), c=cfg[id]; if(!r) return '';
+  const row=(k,name,v)=>`<span class="fld"><span class="lbl">${name}</span><button class="stepbtn" type="button" data-cfg="${k}" data-d="-1" aria-label="${name}: less">−</button><b>${v}</b><button class="stepbtn" type="button" data-cfg="${k}" data-d="1" aria-label="${name}: more">+</button></span>`;
+  return `<details class="adj"${adjOpen===id?' open':''}><summary>Adjust${c?' · changed':''}</summary><div class="setin">
+        ${row('sets','Sets',r.sets)}${row('lo',r.secs?'From (s)':'Reps from',r.lo)}${row('hi',r.secs?'To (s)':'Reps to',r.hi)}${row('rest','Rest (s)',r.rest)}
+        ${c?'<button class="resetbtn cfgreset" type="button">Default</button>':''}</div></details>`; }
+function dayCardHTML(id, idx){
+  const {dk, color, reset}=DAY, ex=EXR[id], mm=exMuscles(id), r=rx(id,dk), done=isDone(dk,id), open=cardIsOpen(id), have=daySets(dk,id).length;
+  const pref=sGet('dd-more:'+id, null), how= pref===null ? (logs[id]||[]).length<3 : !!pref;
+  const state= done? '' : r&&have? `${have} of ${r.sets} sets` : '';
+  return `
+  <article class="ex-card day${open?' open':''}${done?' isdone':''}" style="--tc:var(${color})" data-exid="${id}">
+    <div class="ex-head">
+      <span class="ex-num">${String(idx+1).padStart(2,'0')}</span>
+      <h3><button class="ex-fold" type="button" aria-expanded="${open}"><span class="ex-name">${esc(ex.name)}</span><small>${esc(rxText(id,dk))}${state? ` · <b>${state}</b>`:''}${ex.opt?' · optional':''}</small></button></h3>
+      <button class="donebtn" type="button" data-ex="${id}" aria-pressed="${done}" aria-label="${escA(ex.name)}: ${done?'done, tap to undo':'mark done'}">✓</button>
+      <span class="ex-bar" aria-hidden="true"><i style="width:${pct(exFrac(dk,id))}%"></i></span>
+    </div>
+    ${!open? '' : `<div class="ex-body">
+      ${notNowHTML(id)}
+      ${r? setsHTML(id) : ex.mins? minutesLogHTML(id,dk) : ''}
+      <div class="ex-actions">${timersHTML(id,dk)}${ex.opt? '<span class="opt-tag">optional finisher</span>':''}
+        ${reset? '' : `<button class="swapbtn" type="button" data-swap="${id}" title="Swap for another exercise from the same group">Swap ⇄</button>
+        <button class="rmbtn" type="button" data-rm="${id}" title="Remove ${escA(ex.name)} from ${escA(DAY_NAMES[DAY.idx])}">Remove</button>`}</div>
+      ${adjHTML(id)}
+      <details class="more" data-more="${id}"${how?' open':''}><summary>How to do it</summary>
+        <div class="more-in">${animHTML(id)}<div class="how-text">${ex.alt? `<p class="ex-alt">${esc(ex.alt)}</p>`:''}${cuesHTML(id)}<div class="vids">${refLinks(id)}</div>${muscleMapHTML(mm.p, mm.s, ex.rxLabel?'Targets':'Works')}</div></div>
+      </details></div>`}
+  </article>`;
+}
+function dayListHTML(){ const {list, dk, reset}=DAY; let n=0;
+  if(reset||isReset(list)) return `<div class="exlist">${list.map(id=>dayCardHTML(id,n++)).join('')}</div>`;
+  return sectionsOf(list).map(([k,ids])=>`<details class="sec" data-sec="${k}"${sGet('dd-fold:'+k,true)?' open':''}><summary><h2>${SECTION_NAME[k]}</h2>${secHeadHTML(dk,ids)}</summary>
+        <div class="exlist">${ids.map(id=>dayCardHTML(id,n++)).join('')}</div></details>`).join(''); }
+function secHeadHTML(dk, ids){ const f=ids.reduce((x,id)=>x+exFrac(dk,id),0)/ids.length; return `<span class="secbar" aria-hidden="true"><i style="width:${pct(f)}%"></i></span><span class="secn">${ids.filter(id=>isDone(dk,id)).length} of ${ids.length}</span>`; }
+function ringHTML(id, f, label){ return `<div class="ring" style="--p:${pct(f)}" role="img" aria-label="${label}: ${pct(f)}%"><span id="${id}">${pct(f)}%</span></div>`; }
+/* After a tap only the cards that changed are drawn again, so the page never jumps and nothing you typed elsewhere is lost. */
+function refreshCard(id){ const root=document.getElementById('view-today'), old=root.querySelector(`.ex-card[data-exid="${id}"]`); if(!old) return;
+  const t=document.createElement('template'); t.innerHTML=dayCardHTML(id, DAY.order.indexOf(id)).trim(); const card=t.content.firstChild; old.replaceWith(card); mountDayCard(card); mountAnims(card, true); }
+function refreshDay(){ const root=document.getElementById('view-today'), {dk, list, idx}=DAY;
+  root.querySelectorAll('.ex-card.day').forEach(c=>{ const id=c.dataset.exid; if(c.classList.contains('open')!==cardIsOpen(id)) refreshCard(id); });
+  root.querySelectorAll('details.sec').forEach(d=>{ const ids=[...d.querySelectorAll('.ex-card')].map(c=>c.dataset.exid); d.querySelectorAll('.secbar,.secn').forEach(x=>x.remove()); d.querySelector('summary').insertAdjacentHTML('beforeend', secHeadHTML(dk, ids)); });
+  const ring=root.querySelector('.ring'); if(ring) ring.outerHTML=ringHTML('daypct', dayFrac(idx), 'Done');
+  const sd=root.querySelector('#subdone'); if(sd) sd.textContent=doneCountText(dk, list);
+  renderSummary(root, dk, list, finishedList(dk, list)); renderStrip(); }
+function finishedList(dk, list){ return list.length>0 && list.every(id=>isDone(dk,id)||EXR[id].opt); }
+/* one place for everything that follows a set or a tick: completion, bars, the next card, the rest timer */
+function afterTick(id, moved){ const {dk, idx, list, real}=DAY, was=!!complete[dk], fin=recomputeComplete(idx);
+  if(moved && isDone(dk,id)) openCard=undefined;
+  refreshCard(id); refreshDay();
+  if(fin && !was){ const box=document.getElementById('summary'); if(box) box.scrollIntoView({block:'center', behavior:REDUCED?'auto':'smooth'}); return; }
+  if(moved && isDone(dk,id) && cardMode==='one'){ const nx=nextToDo(id), c=nx&&document.querySelector(`#view-today .ex-card[data-exid="${nx}"]`); if(c){ openCard=nx; refreshDay(); showCard(nx); } }
+  if(moved && !fin && real){ const rs=restOf(id); if(rs && !EXR[id].rxLabel) startTimer(rs); } }
+function showCard(id){ const c=document.querySelector(`#view-today .ex-card[data-exid="${id}"]`); if(!c) return; const b=c.getBoundingClientRect(), nav=document.querySelector('.appnav'), top=nav? nav.getBoundingClientRect().bottom : 0;
+  if(b.top<top || b.top>innerHeight*0.6) window.scrollBy({top:b.top-top-10, behavior:REDUCED?'auto':'smooth'}); }
+function tapSet(id, k, w, reps){ const {dk}=DAY, a=daySets(dk,id).slice(), r=rx(id,dk), adding=k>=a.length;
+  if(adding) a.push({w:takesWeight(id)? w.trim().slice(0,20) : '', r:Math.min(999, Math.max(1, Math.round(+reps)||r.lo))}); else a.splice(k,1);
+  draft[dk+id]={w, r:a.length&&adding? a[a.length-1].r : reps};
+  putSets(dk, id, a); setLog(id, dk, fmtSets(id, a));
+  if((a.length>=r.sets)!==isDone(dk,id)) flipTick(dk, id);
+  afterTick(id, adding); }
+function tapDone(id){ const {dk}=DAY, had=daySets(dk,id).slice(), on=flipTick(dk, id);
+  if(!on && had.length){ const r=rx(id,dk), all=had.length>=r.sets; putSets(dk, id, []); setLog(id, dk, '');
+    toast(`Cleared ${EXR[id].name}`, ()=>{ putSets(dk, id, had); setLog(id, dk, fmtSets(id, had)); if(all && !isDone(dk,id)) flipTick(dk, id); if(DAY.dk===dk) afterTick(id, false); }); }
+  afterTick(id, on); }
+function setCfg(id, k, d){ const b=rxBase(id), r=rx(id), c={...(cfg[id]||{})}, [lo,hi]=CFG_MAX[k]; let v=r[k]+d*(k==='rest'?15:r.secs&&k!=='sets'?5:1); v=Math.min(hi, Math.max(lo, v));
+  if(k==='lo'&&v>r.hi || k==='hi'&&v<r.lo) return;
+  c[k]=v; if(v===b[k]) delete c[k]; if(Object.keys(c).length) cfg[id]=c; else delete cfg[id]; persistCfg(id); adjOpen=id; refreshCard(id); refreshDay(); }
+function mountDayCard(card){
+  const id=card.dataset.exid, {dk, idx, list}=DAY, q=x=>card.querySelector(x), on=(sel,fn)=>card.querySelectorAll(sel).forEach(b=>b.addEventListener('click', ()=>fn(b)));
+  on('.ex-fold', ()=>{ const was=cardIsOpen(id); if(cardMode==='all'){ if(was) foldedCards.add(id); else foldedCards.delete(id); } else openCard=was? null : id;
+    refreshDay(); const f=document.querySelector(`#view-today .ex-card[data-exid="${id}"] .ex-fold`); if(f) f.focus({preventScroll:true}); });
+  on('.donebtn', ()=>{ tapDone(id); const b=document.querySelector(`#view-today .donebtn[data-ex="${id}"]`); if(b) b.focus({preventScroll:true}); });
+  const w=q('.winp'), r=q('.rinp'), keep=()=>{ draft[dk+id]={w:w? w.value : '', r:r.value}; };
+  [w,r].forEach(x=>x&&x.addEventListener('input', keep));
+  on('.setbtn', b=>{ const k=+b.dataset.k; tapSet(id, k, w? w.value : '', r.value); const n=document.querySelector(`#view-today .ex-card[data-exid="${id}"] .setbtn[data-k="${k}"]`); if(n) n.focus({preventScroll:true}); });
+  on('[data-step]', b=>{ const s=b.dataset.step; if(s[0]==='w') w.value=stepWeight(w.value, s[1]==='+'?1:-1, id); else r.value=Math.max(1, (Math.round(+r.value)||0)+(s[1]==='+'?1:-1)*(rx(id).secs?5:1)); keep(); });
+  on('.usebtn', b=>{ w.value=b.dataset.w; r.value=rx(id).lo; keep(); });
+  on('[data-cfg]', b=>{ const k=b.dataset.cfg, d=b.dataset.d; setCfg(id, k, +d); const n=document.querySelector(`#view-today .ex-card[data-exid="${id}"] [data-cfg="${k}"][data-d="${d}"]`); if(n) n.focus({preventScroll:true}); });
+  on('.cfgreset', ()=>{ delete cfg[id]; persistCfg(id); refreshCard(id); refreshDay(); });
+  const adj=q('details.adj'); if(adj) adj.addEventListener('toggle', ()=>{ if(adj.open) adjOpen=id; else if(adjOpen===id) adjOpen=null; });
+  on('.rmbtn', ()=>{ removeFromDay(idx, id); toast(`Removed ${EXR[id].name} from this ${DAY_NAMES[idx]} workout`, ()=>addToDay(idx, id)); });
+  on('.swapbtn', b=>{ const old=q('.swapsel'); if(old){ old.remove(); return; }
+    const grp=LIB_GROUPS.find(g=>g[3].includes(id)), cands=(grp?grp[3]:[]).filter(x=>x!==id && !list.includes(x) && haveKit(x) && !AVOID.has(x)).sort((x,y)=>cautions(x).length-cautions(y).length);
+    const sel=document.createElement('select'); sel.className='swapsel'; sel.setAttribute('aria-label','Swap '+EXR[id].name+' for');
+    sel.innerHTML='<option value="">Swap for…</option>'+cands.map(x=>`<option value="${x}">${cautions(x).length?'⚠ ':''}${esc(EXR[x].name)}</option>`).join('');
+    sel.addEventListener('change', ()=>{ if(sel.value){ if(openCard===id) openCard=sel.value; swapOnDay(idx, id, sel.value); } }); b.after(sel); sel.focus(); });
+  mountCardExtras(card, dk);
 }
 function mountAnims(root, eager){ // eager: build the canvases now (Today's few cards); otherwise when the card scrolls into view
   anims = anims.filter(a=>{ if(a.canvas.isConnected) return true; if(io) io.unobserve(a.canvas); visible.delete(a); return false; });
@@ -2823,7 +3070,6 @@ function mountCardExtras(root, dk){
     inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ save(); inp.blur(); } });
   });
   root.querySelectorAll('.restbtn').forEach(b=>b.addEventListener('click', ()=>startTimer(parseInt(b.getAttribute('data-rest'),10))));
-  root.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click', ()=>showView(b.getAttribute('data-goto'))));
   root.querySelectorAll('details.more').forEach(d=>d.addEventListener('toggle', ()=>{ sSet('dd-more:'+d.getAttribute('data-more'), d.open); if(d.open) mountAnims(d); }));
 }
 
@@ -2858,12 +3104,33 @@ function mountPicker(root, dayIdx){
 }
 
 function sameTypeInfo(dayIdx){ // 'Push 2/2 this week · same list as Monday'
-  const t=SCHEDULES[mode][dayIdx]; if(t==='rest') return null;
-  const idxs=SCHEDULES[mode].map((x,i)=>x===t?i:-1).filter(i=>i>=0); if(idxs.length<2) return null;
+  const t=sched()[dayIdx]; if(t==='rest') return null;
+  const idxs=sched().map((x,i)=>x===t?i:-1).filter(i=>i>=0); if(idxs.length<2) return null;
   const k=idxs.indexOf(dayIdx)+1, first=idxs[0];
   const same = JSON.stringify(effectiveList(dayIdx).list)===JSON.stringify(effectiveList(first).list);
   return {k, n:idxs.length, first, same};
 }
+function checkinHTML(dk){
+  const c=checks[dk]||{}, asked=c.pain!==undefined && c.energy!==undefined && !checkEdit, en=['','low','okay','good'];
+  const before=Object.keys(checks).filter(d=>d<dk && checks[d].pain!==undefined).sort().pop(), was=before? checks[before].pain : null;
+  const bad=c.pain>=6, soso=c.energy===1 || c.pain>=4 || (was!==null && c.pain>=was+2);
+  const offer= !asked? '' : `${bad? `<p>That is a lot of pain for training. Do the Spine Reset today; the workout is back next time. New pain, or pain running down a leg? Read the doctor list on <button class="linkbtn" type="button" data-goto="care">Back care</button> first.</p><button class="flarebtn" type="button" id="painreset">Switch to the Spine Reset</button>` : ''}
+      ${soso||c.light? `${bad?'':`<p>${c.light? 'Light day: one set fewer on every exercise. Keep the weight the same or lower.' : 'A light day keeps the habit without digging a hole: one set fewer on every exercise.'}</p>`}<button class="modebtn" type="button" id="lightbtn" aria-pressed="${!!c.light}">${c.light?'Light day is on ✓':'Make it a light day'}</button>`:''}`;
+  return `
+    <section class="checkin" id="checkin">${asked? `<div class="ci-line"><span>Today: back <b>${c.pain}/10</b>${was!==null? ` <small>(last time ${was})</small>`:''}, energy <b>${en[c.energy]}</b></span><button class="linkbtn" type="button" data-again>change</button></div>${offer}` : `
+      <h2>Before you start</h2>
+      <div class="ci-row"><span class="lbl">Back pain now, 0 = none</span><div class="ci-btns">${Array.from({length:11},(_,i)=>`<button type="button" data-pain="${i}" aria-pressed="${c.pain===i}">${i}</button>`).join('')}</div></div>
+      <div class="ci-row"><span class="lbl">Energy</span><div class="ci-btns">${[1,2,3].map(i=>`<button type="button" class="word" data-energy="${i}" aria-pressed="${c.energy===i}">${en[i][0].toUpperCase()+en[i].slice(1)}</button>`).join('')}</div></div>`}
+    </section>`; }
+let checkEdit=false;
+function mountCheckin(root, dk){ const box=root.querySelector('#checkin'); if(!box) return;
+  const save=o=>{ const edit=checkEdit; putCheck(dk, o); const c=checks[dk]||{}; if(edit) checkEdit=false; if(c.pain===undefined||c.energy===undefined) checkEdit=false; renderToday(); renderStrip(); };
+  box.querySelectorAll('[data-pain]').forEach(b=>b.addEventListener('click', ()=>save({pain:+b.dataset.pain})));
+  box.querySelectorAll('[data-energy]').forEach(b=>b.addEventListener('click', ()=>save({energy:+b.dataset.energy})));
+  const again=box.querySelector('[data-again]'); if(again) again.addEventListener('click', ()=>{ checkEdit=true; renderToday(); });
+  const l=box.querySelector('#lightbtn'); if(l) l.addEventListener('click', ()=>{ putCheck(dk, {light:!(checks[dk]&&checks[dk].light)}); recomputeComplete(DAY.idx); renderToday(); renderStrip(); });
+  const p=box.querySelector('#painreset'); if(p) p.addEventListener('click', ()=>startReset(DAY.idx)); }
+function startReset(idx){ putCheck(todayKey(dateForWeekday(idx)), {reset:true}); openCard=undefined; recomputeComplete(idx); renderToday(); renderStrip(); window.scrollTo({top:0}); toast(`${DAY_NAMES[idx]} is now the Spine Reset. The workout is back next ${DAY_NAMES[idx]}.`); }
 function doneCountText(dk, list){ const n=list.filter(x=>progress[dk]&&progress[dk][x]).length; return `${n} of ${list.length} done`; }
 function renderSummary(root, dk, list, fin){
   const box=root.querySelector('#summary'); if(!box) return;
@@ -2888,45 +3155,47 @@ function hideToast(){ const t=document.getElementById('toast'); if(!t) return; t
 let pickerOpen=false, pendingToday=false;
 /* A remote merge arrives on a 90 s poll. Re-rendering Today replaces the log inputs, so an
    entry being typed would vanish; hold the render until the field is left. */
+function typing(a){ return !!(a && a.classList && ['loginp','winp','rinp'].some(c=>a.classList.contains(c))); }
 function safeRenderToday(){
   const a=document.activeElement;
-  if(a && a.classList && a.classList.contains('loginp')){ pendingToday=true; return; }
+  if(typing(a)){ pendingToday=true; return; }
   pendingToday=false; renderToday();
 }
 document.addEventListener('focusout', e=>{
-  if(pendingToday && e.target.classList && e.target.classList.contains('loginp')) setTimeout(safeRenderToday, 0);
+  if(pendingToday && typing(e.target)) setTimeout(safeRenderToday, 0);
 });
 function renderToday(){
   const root=document.getElementById('view-today');
   const wd=weekdayIdx();
   const dayIdx=selectedDay;
   const isRealToday = dayIdx===wd;
-  const {type,list}=effectiveList(dayIdx);
+  const {type,list,reset}=effectiveList(dayIdx);
   const wo=WORKOUTS[type];
   const dk=todayKey(dateForWeekday(dayIdx));
   const dateLabel=dateForWeekday(dayIdx).toLocaleDateString(undefined,{day:'numeric', month:'long'});
   const cu=dayCustom(dayIdx);
-  const hasCustom = cu.add.length>0 || cu.remove.length>0 || Object.keys(cu.swap).length>0;
+  const hasCustom = reset || cu.add.length>0 || cu.remove.length>0 || Object.keys(cu.swap).length>0;
   const jumpBtn = isRealToday? '' : `<button class="jumpbtn" type="button" id="jumptoday">Jump to today →</button>`;
   const todayPill = isRealToday? '<span class="todaypill">Today</span>' : '';
 
   const isFlare = isReset(list);
-  const isCustomSession = type==='rest' && list.length>0;
+  const isCustomSession = type==='rest' && list.length>0 && !isFlare;
   const headerColor = isFlare ? '--care' : type==='rest' ? (isCustomSession? '--core':'--restc') : wo.c;
   const headerName = isFlare ? 'Spine Reset' : isCustomSession? 'Custom Session' : (type==='rest'? 'Rest Day' : wo.name);
+  DAY={idx:dayIdx, dk, list, order:isFlare? list : sectionsOf(list).flatMap(x=>x[1]), real:isRealToday, color:headerColor, reset:!!reset};
   const nameHtml = esc(headerName).replace(' ', ' <span class="accent">')+'</span>';
   const focusPart = isFlare ? ' · flare-up day, the workout waits' : type!=='rest' ? ' · '+esc(focusOf(wo)) : '';
   const plain = list.length===0 || isFlare;   // a rest day and the Spine Reset are gentle already: no warm-up, no cool-down
   const warm = plain? [] : flowSteps('warm', type, list), cool = plain? [] : flowSteps('cool', type, list);
-  const estPart = list.length? ` · ≈ ${estMinutes(list, isFlare? 300 : flowSecs(warm)+flowSecs(cool))} min` : '';
+  const estPart = list.length? ` · ≈ ${estMinutes(list, isFlare? 300 : flowSecs(warm)+flowSecs(cool), dk)} min` : '';
   const sub = `${esc(DAY_NAMES[dayIdx])}${todayPill} · ${dateLabel}${focusPart} · ${list.length} exercise${list.length===1?'':'s'}${estPart}${list.length? ` · <span id="subdone">${doneCountText(dk,list)}</span>`:''}`;
   const rp = isFlare? null : sameTypeInfo(dayIdx);
-  const ordText = rp ? `<b>${['1st','2nd','3rd'][rp.k-1]||rp.k+'th'} ${esc(STRIP_LABEL[type])} of ${rp.n} this week.</b> ${rp.k>1 ? (rp.same ? `Same list as ${DAY_NAMES[rp.first]}: the second session is on purpose, a muscle is ready again after two to three days.` : `${DAY_NAMES[rp.first]}'s list, with your changes.`) : `It comes round again on ${DAY_NAMES[SCHEDULES[mode].indexOf(type, dayIdx+1)]}.`}` : '';
+  const ordText = rp ? `<b>${['1st','2nd','3rd'][rp.k-1]||rp.k+'th'} ${esc(STRIP_LABEL[type])} of ${rp.n} this week.</b> ${rp.k>1 ? (rp.same ? `Same list as ${DAY_NAMES[rp.first]}: the second session is on purpose, a muscle is ready again after two to three days.` : `${DAY_NAMES[rp.first]}'s list, with your changes.`) : `It comes round again on ${DAY_NAMES[sched().indexOf(type, dayIdx+1)]}.`}` : '';
   const flareBtn = (type!=='rest' && !isFlare) ? `<button class="flarebtn" type="button" id="flarebtn" title="Replace today's exercises with the Spine Reset">Sore back today? Do the Spine Reset instead</button>` : '';
   const resetDone=CARE[0].ex.filter(id=>progress[todayKey()]&&progress[todayKey()][id]).length, resetN=CARE[0].ex.length;
   const careCta = `
       <div class="carecta">
-        <div>${resetDone>=resetN? '<b>Spine Reset done today ✓</b> That is the part of the plan that fixes back pain.' : `<b>Sitting most of the day?</b> Do the Spine Reset ${list.length? 'after this workout or later today' : 'today'}${warm.length? '; the warm-up above is what to do before you lift' : ''}.${resetDone? ` <span class="loglast">Spine Reset today · ${resetDone} of ${resetN} ✓</span>`:''}`}</div>
+        <div>${resetDone>=resetN? '<b>Spine Reset done today ✓</b> That is the part of the plan that fixes back pain.' : `<b>Sitting most of the day?</b> Do the Spine Reset ${list.length? 'after this workout or later today' : 'today'}${warm.length? '; the warm-up at the top is what to do before you lift' : ''}.${resetDone? ` <span class="loglast">Spine Reset today · ${resetDone} of ${resetN} ✓</span>`:''}`}</div>
         <button class="carebtn" type="button" data-goto="care">Open Back care →</button>
       </div>`;
   let bodyHtml='';
@@ -2951,17 +3220,18 @@ function renderToday(){
       <div class="restcard" style="border-color:var(--care)">
         <h2>Flare-up day</h2>
         <p>Today is the Spine Reset instead of the workout. Tick the moves as you go; the session counts as done when the list is finished.
-        When the back settles, tap <b>Reset ${esc(DAY_NAMES[dayIdx])} to default</b> below to get the workout back.</p>
+        ${reset? `This is for today only; next ${esc(DAY_NAMES[dayIdx])} the workout is back. Feeling better already? Use the button below the list.` : `Tap <b>Reset ${esc(DAY_NAMES[dayIdx])} to default</b> below to get the workout back.`}</p>
       </div>
-      <div class="exlist">${list.map((id,i)=>exCardHTML(id,i,headerColor,dk,true)).join('')}</div>
+      ${dayListHTML()}
       <div id="summary" class="summary" role="status"></div>`;
   } else {
     bodyHtml = `
       ${flowBoxHTML('warm', warm, dk)}
-      ${careCta}
-      <div class="exlist">${list.map((id,i)=>exCardHTML(id,i,headerColor,dk,true)).join('')}</div>
+      <div class="listhead"><span>Tap a set when you finish it.</span><button class="linkbtn" type="button" id="cardmode">${cardMode==='one'?'Open all':'One at a time'}</button></div>
+      ${dayListHTML()}
       <div id="summary" class="summary" role="status"></div>
-      ${flowBoxHTML('cool', cool, dk)}`;
+      ${flowBoxHTML('cool', cool, dk)}
+      ${careCta}`;
   }
 
   const dm=listMuscles(list);
@@ -2974,46 +3244,35 @@ function renderToday(){
       <div class="sub">${sub}${jumpBtn}</div>
       ${ordText? `<div class="sub ord">${ordText}</div>`:''}
       ${flareBtn? `<div class="sub">${flareBtn}</div>`:''}</div>
-      ${list.length? muscleMapHTML(dm.p, dm.s, isFlare?'Targets':'Today') : ''}
+      ${list.length? `<div class="dh-side">${ringHTML('daypct', dayFrac(dayIdx), 'Done')}${muscleMapHTML(dm.p, dm.s, isFlare?'Targets':'Today')}</div>` : ''}
     </div>
     ${setupCard}
+    ${isRealToday && list.length && !isFlare? checkinHTML(dk) : ''}
     ${bodyHtml}
-    ${hasCustom? `<p class="wk-note"><button class="resetbtn" type="button" id="resetday">Reset ${esc(DAY_NAMES[dayIdx])} to default</button></p>`:''}
-    <details class="pickwrap" id="pickwrap"${pickerOpen?' open':''}><summary>${type==='rest'&&!list.length? 'Train anyway — add exercises' : 'Add an exercise'}</summary>${pickerHTML(dayIdx, list)}</details>`;
+    ${hasCustom? `<p class="wk-note"><button class="resetbtn" type="button" id="resetday">${reset? 'Back to the workout' : `Reset ${esc(DAY_NAMES[dayIdx])} to default`}</button></p>`:''}
+    ${reset? '' : `<details class="pickwrap" id="pickwrap"${pickerOpen?' open':''}><summary>${type==='rest'&&!list.length? 'Train anyway — add exercises' : 'Add an exercise'}</summary>${pickerHTML(dayIdx, list)}</details>`}
+    <p class="wk-note"><button class="linkbtn" type="button" data-goto="week">Change or move this day's workout →</button></p>`;
   root.querySelectorAll('.exlist').forEach(x=>mountAnims(x, true)); mountAnims(root);   // the warm-up and cool-down figures wait until they scroll into view
   mountFlow(root, 'warm', warm, dk); mountFlow(root, 'cool', cool, dk);
 
-  mountDone(root, dk, (id, nowOn)=>{
-    const fin=recomputeComplete(dayIdx);
-    renderSummary(root, dk, list, fin);
-    const sd=root.querySelector('#subdone'); if(sd) sd.textContent=doneCountText(dk, list);
-    renderStrip();
-    if(fin){ const box=root.querySelector('#summary'); if(box) box.scrollIntoView({block:'center', behavior:REDUCED?'auto':'smooth'}); }
-    else if(nowOn && isRealToday){ const rs=restSeconds(EXR[id]); if(rs && !EXR[id].rxLabel) startTimer(rs); }
-  });
-  renderSummary(root, dk, list, !!complete[dk] && list.length>0 && list.every(x=>(progress[dk]&&progress[dk][x])||EXR[x].opt));
-  mountCardExtras(root, dk);
-  root.querySelectorAll('.rmbtn').forEach(btn=>{
-    btn.addEventListener('click', ()=>{ const id=btn.getAttribute('data-rm'); removeFromDay(dayIdx, id); toast(`Removed ${EXR[id].name} from every ${DAY_NAMES[dayIdx]}`, ()=>addToDay(dayIdx, id)); });
-  });
-  root.querySelectorAll('.swapbtn').forEach(b=>b.addEventListener('click', ()=>{
-    const from=b.getAttribute('data-swap'); const card=b.closest('.ex-card'); const old=card.querySelector('.swapsel'); if(old){ old.remove(); return; }
-    const grp=LIB_GROUPS.find(g=>g[3].includes(from)); const cands=(grp?grp[3]:[]).filter(id=>id!==from && !list.includes(id) && haveKit(id) && !AVOID.has(id)).sort((a,b)=>cautions(a).length-cautions(b).length);
-    const sel=document.createElement('select'); sel.className='swapsel'; sel.setAttribute('aria-label','Swap '+EXR[from].name+' for');
-    sel.innerHTML='<option value="">Swap for…</option>'+cands.map(id=>`<option value="${id}">${cautions(id).length?'⚠ ':''}${esc(EXR[id].name)}</option>`).join('');
-    sel.addEventListener('change', ()=>{ if(sel.value) swapOnDay(dayIdx, from, sel.value); });
-    b.after(sel); sel.focus();
-  }));
+  renderSummary(root, dk, list, finishedList(dk, list));
+  root.querySelectorAll('.ex-card.day').forEach(mountDayCard);
+  root.querySelectorAll('.flow .restbtn').forEach(b=>b.addEventListener('click', ()=>startTimer(parseInt(b.getAttribute('data-rest'),10))));
+  root.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click', ()=>showView(b.getAttribute('data-goto'))));
+  root.querySelectorAll('details.sec').forEach(d=>d.addEventListener('toggle', ()=>sSet('dd-fold:'+d.dataset.sec, d.open)));
+  mountCheckin(root, dk);
+  const cm=document.getElementById('cardmode'); if(cm) cm.addEventListener('click', ()=>{ cardMode=cardMode==='one'?'all':'one'; openCard=undefined; foldedCards.clear(); sSet('dd-cards', cardMode); renderToday(); });
   const jt=document.getElementById('jumptoday');
-  if(jt) jt.addEventListener('click', ()=>{ selectedDay=wd; renderToday(); renderStrip(); });
+  if(jt) jt.addEventListener('click', ()=>{ selectedDay=wd; openCard=undefined; renderToday(); renderStrip(); });
   const rb=document.getElementById('resetday');
-  if(rb) rb.addEventListener('click', ()=>commitCustom(dayIdx, {add:[], remove:[], swap:{}}));
+  if(rb) rb.addEventListener('click', ()=>{ if(reset){ putCheck(dk, {reset:false}); recomputeComplete(dayIdx); renderToday(); renderStrip(); } else commitCustom(dayIdx, {add:[], remove:[], swap:{}}); });
   const fb=document.getElementById('flarebtn');
-  if(fb) fb.addEventListener('click', ()=>{ commitCustom(dayIdx, {add:CARE[0].ex.slice(), remove:list.slice(), swap:{}}); toast(`${DAY_NAMES[dayIdx]} is now the Spine Reset. Reset the day when your back settles.`); });
+  if(fb) fb.addEventListener('click', ()=>startReset(dayIdx));
   const pw=document.getElementById('pickwrap'); if(pw) pw.addEventListener('toggle', ()=>{ pickerOpen=pw.open; });
   mountPicker(root, dayIdx);
 }
 
+let dayEdit=null;
 function weekStreak(){ // consecutive scheduled sessions completed, counting back from the last scheduled day (today does not break it)
   let n=0; const now=new Date();
   for(let i=0;i<180;i++){ const d=new Date(now); d.setDate(now.getDate()-i); const list=effectiveList(weekdayIdx(d)).list; if(!list.length) continue;
@@ -3022,8 +3281,8 @@ function weekStreak(){ // consecutive scheduled sessions completed, counting bac
 }
 function renderWeek(){
   const root=document.getElementById('view-week');
-  const wd=weekdayIdx(); const sched=SCHEDULES[mode];
-  const days=sched.map((t,i)=>({t, i, list:effectiveList(i).list, dk:todayKey(dateForWeekday(i))}));
+  const wd=weekdayIdx(); const week=sched();
+  const days=week.map((t,i)=>({t, i, list:effectiveList(i).list, dk:todayKey(dateForWeekday(i))}));
   const sessions=days.filter(d=>d.list.length).length;
   const doneDays=days.filter(d=>d.list.length && complete[d.dk]);
   const trained=[]; doneDays.forEach(d=>trained.push(...d.list)); const tm=listMuscles(trained); const streak=weekStreak();
@@ -3031,7 +3290,7 @@ function renderWeek(){
     <div class="dayhead withmap">
       <div class="dh-t"><h1>Week <span class="accent">Plan</span></h1>
       <div class="sub">This week: ${doneDays.length} of ${sessions} sessions done${streak? ` · streak: ${streak} session${streak===1?'':'s'}`:''}</div></div>
-      ${trained.length? muscleMapHTML(tm.p, tm.s, 'Trained this week') : ''}
+      <div class="dh-side">${sessions? ringHTML('weekpct', days.filter(d=>d.list.length).reduce((n,d)=>n+dayFrac(d.i),0)/sessions, 'This week done') : ''}${trained.length? muscleMapHTML(tm.p, tm.s, 'Trained this week') : ''}</div>
     </div>
     <div class="modegroup" role="group" aria-label="Where you train">
       <span class="lab">Where:</span>
@@ -3054,9 +3313,15 @@ function renderWeek(){
           <div class="focus">${title}</div>
           ${list.length?'<ul>'+list.map(id=>'<li>'+esc(EXR[id].name)+(baseList(t).includes(id)?'':' <span class="added" title="not in the base plan">+</span>')+'</li>').join('')+'</ul>':''}
           ${edited?'<div class="edited">edited · reset from the Today tab</div>':''}
+          ${list.length? `<span class="chipbar"><i style="width:${pct(dayFrac(i))}%"></i></span>`:''}
+          <details class="dayedit"${dayEdit===i?' open':''}><summary>Change or move</summary>
+            <label>Workout <select class="daysel">${Object.keys(WORKOUTS).map(x=>`<option value="${x}"${x===t?' selected':''}>${esc(WORKOUTS[x].name)}</option>`).join('')}</select></label>
+            <label>Trade places with <select class="daymove"><option value="">choose a day</option>${week.map((x,j)=>j===i?'':`<option value="${j}">${DAY_NAMES[j]} (${esc(STRIP_LABEL[x])})</option>`).join('')}</select></label>
+          </details>
         </div>`;
       }).join('')}
     </div>
+    ${dayPlans[mode]? `<p class="wk-note"><button class="resetbtn" type="button" id="weekreset">Back to the plan's own week</button></p>`:''}
     <p class="wk-note"><b>Which plan?</b> <b>Strong Back</b> is the one for a sore or easily tired body: three full-body days, two short core and easy-cardio days, two rests.
     <b>Push / Pull / Legs</b> trains every muscle twice a week in six longer sessions. The times on Today include the warm-up, the cool-down and the optional easy walk.
     <b>Upper / Lower</b> keeps the twice-a-week rhythm in four sessions of 40–65 minutes and leaves Wednesday, Saturday and Sunday free: use it in weeks with
@@ -3066,9 +3331,14 @@ function renderWeek(){
     <b>Starting from no exercise with a sore back?</b> Use Strong Back or Full body for the first six weeks. <b>Sport rule:</b> a match counts as a leg day, so no Legs the day before and no overhead pressing on match day. With a Saturday match on the Upper / Lower plan, the match is Friday's Lower session: skip it or move it to Sunday.</p>`;
   root.querySelectorAll('.modebtn[data-mode]').forEach(btn=>btn.addEventListener('click', ()=>setMode(btn.getAttribute('data-mode'))));
   root.querySelectorAll('.modebtn[data-place]').forEach(btn=>btn.addEventListener('click', ()=>setPlace(btn.getAttribute('data-place'))));
-  const go=el=>{ selectedDay=parseInt(el.getAttribute('data-day'),10); renderStrip(); showView('today'); };
+  const go=el=>{ selectedDay=parseInt(el.getAttribute('data-day'),10); openCard=undefined; renderStrip(); showView('today'); };
   root.querySelectorAll('.wkgo').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); go(b); }));
   root.querySelectorAll('.wk-card').forEach(card=>card.addEventListener('click', ()=>go(card)));
+  root.querySelectorAll('.dayedit').forEach(d=>{ const i=+d.closest('.wk-card').dataset.day; d.addEventListener('click', e=>e.stopPropagation());
+    d.addEventListener('toggle', ()=>{ if(d.open) dayEdit=i; else if(dayEdit===i) dayEdit=null; });
+    d.querySelector('.daysel').addEventListener('change', e=>setDayType(i, e.target.value));
+    d.querySelector('.daymove').addEventListener('change', e=>{ if(e.target.value!==''){ dayEdit=null; swapDays(i, +e.target.value); } }); });
+  const wr=document.getElementById('weekreset'); if(wr) wr.addEventListener('click', ()=>setWeekPlan(SCHEDULES[mode].slice()));
 }
 
 function renderLibrary(){
@@ -3079,14 +3349,39 @@ function renderLibrary(){
       <h1>All <span class="accent">Exercises</span></h1>
       <div class="sub">Every variety, by body part. Cards marked <b>Gym</b> need the apartment gym; everything else works at home too. <b>Not for now</b> marks what your choices on My setup leave out of the plans.</div>
     </div>
+    <div class="libbar"><input type="search" id="libq" placeholder="Search: row, chest, cable…" aria-label="Search exercises" value="${escA(libQ)}">
+      ${[['all','All'],['suits','Suits me'],['home','Works at home']].map(([k,n])=>`<button class="pchip" type="button" data-lf="${k}" aria-pressed="${libF===k}">${n}</button>`).join('')}</div>
+    <p class="wk-note" id="libnone" hidden>Nothing matches. Try a muscle or a machine.</p>
     ${LIB_GROUPS.map(([title,cvar,sub,ids])=>`
-      <div class="lib-group" style="--tc:var(${cvar})">
-        <h2><span class="dot"></span>${title} <span style="color:var(--muted);font-size:16px">· ${ids.length} varieties</span></h2>
+      <details class="lib-group" style="--tc:var(${cvar})" data-g="${escA(title)}">
+        <summary><h2><span class="dot"></span>${title} <span class="cnt">· ${ids.length}</span></h2></summary>
         <p class="gsub">${sub}</p>
         <div class="exlist">${ids.map((id,i)=>exCardHTML(id,i,cvar,null)).join('')}</div>
-      </div>`).join('')}`;
+      </details>`).join('')}`;
+  root.querySelector('#libq').addEventListener('input', e=>{ libQ=e.target.value; filterLibrary(); });
+  root.querySelectorAll('[data-lf]').forEach(b=>b.addEventListener('click', ()=>{ libF=b.dataset.lf; root.querySelectorAll('[data-lf]').forEach(x=>x.setAttribute('aria-pressed', String(x===b))); filterLibrary(); }));
+  if(libQ||libF!=='all') filterLibrary();
   mountAnims(root);
 }
+let libQ='', libF='all';
+/* Search and filter hide cards in place; groups with a match open themselves, and close again when nothing is asked. */
+function filterLibrary(){ const root=document.getElementById('view-library'), q=libQ.trim().toLowerCase(), asked=!!q||libF!=='all'; let any=false;
+  root.querySelectorAll('.lib-group').forEach(g=>{ let n=0;
+    g.querySelectorAll('.ex-card').forEach(c=>{ const id=c.dataset.exid, ex=EXR[id], m=exMuscles(id);
+      const text=[ex.name, ex.alt, ex.mus, EQ_LABEL[ex.eq]||'', mmNames(m.p)].join(' ').toLowerCase();
+      const ok=q.split(/\s+/).every(w=>text.includes(w)) && (libF==='all' || !AVOID.has(id) && (libF==='home'? !ex.eq : haveKit(id)&&!cautions(id).length));
+      c.hidden=!ok; if(ok) n++; });
+    g.hidden=!n; g.open=asked&&n>0; g.querySelector('.cnt').textContent='· '+n; if(n) any=true; });
+  root.querySelector('#libnone').hidden=any; mountAnims(root); }
+/* Turns every heading of a long page, and what follows it, into a fold-out. What must always be read (.fine, .wk-note) stays outside.
+   Opened parts stay open while the page is drawn again. */
+const foldOpen=new Set();
+function foldify(box, tag, firstOpen){ if(!box) return; const kids=[...box.children]; let d=null, n=0; const keep=[];
+  kids.forEach(el=>{ if(el.tagName==='H2'){ const key=tag+el.textContent; d=document.createElement('details'); d.className='fold'; d.open=foldOpen.has(key)||(firstOpen&&n===0&&!foldOpen.has('-'+key)); n++;
+      const s=document.createElement('summary'); el.before(d); s.appendChild(el); d.appendChild(s);
+      d.addEventListener('toggle', function(){ if(this.open){ foldOpen.add(key); foldOpen.delete('-'+key); mountAnims(this); } else { foldOpen.delete(key); foldOpen.add('-'+key); } }); }
+    else if(d){ if(el.matches('.fine,.wk-note')) keep.push(el); else d.appendChild(el); } });
+  keep.forEach(el=>box.appendChild(el)); }
 
 /* ---------- My setup: body switches, equipment, plan ---------- */
 function renderSetup(){
@@ -3192,7 +3487,7 @@ function renderGuide(){
       <ol>
         <li>Keep the weight and add a rep or two each week until you hit the <b>top</b> of the rep range on <b>all</b> sets.</li>
         <li>Then increase the weight by the smallest step, which drops you back to the bottom of the range.</li>
-        <li>Repeat. Type each weight into the <b>Log</b> box on the card and the card tells you what to aim for next time.</li>
+        <li>Repeat. The card keeps what you did on every set and tells you what to aim for next time. It suggests more weight only after <b>two</b> sessions in a row at the top of the range, and not when your back felt worse.</li>
         <li>When the pair is maxed out and 15+ reps are easy: raise the range to 15–25 reps with 2–3 reps in reserve, go one-sided (Bulgarian split squat, single-leg RDL, one-arm row, step-up), or lower for three seconds and pause one second at the bottom.</li>
       </ol>
       <p>For raises, flys and kickbacks the smallest weight step is often too big: first add reps up to 20, then slow the lowering to three seconds, then take the jump and accept dropping to 8–10 reps. Every 6–8 weeks, or when two sessions in a row feel worse than the last, take one week at half the sets.</p>
@@ -3211,18 +3506,22 @@ function renderGuide(){
       <p>Back pain from sitting is the most common reason people stop a home programme — and stopping is the wrong move. The
       <b>Back care</b> tab has a 15-minute daily Spine Reset (stretches and asanas), a spine-protecting core routine, a 90-second desk
       break with a stand-up reminder, and desk-setup advice. The <b>Do &amp; Don't</b> tab shows the positions that hurt and the ones that help. Exercises in the plan that load the lower back carry a
-      <b>"Sore back?"</b> note with the adjustment to make. On a bad day, tap <b>Sore back today</b> at the top of the Today tab and the session
+      <b>"Sore back?"</b> note with the adjustment to make. On a bad day, tap <b>Sore back today</b> at the top of the Today tab and that one session
       becomes the Spine Reset.</p>
 
-      <h2>Logging your weights</h2>
-      <p>Every exercise card on the Today tab has a <b>Log</b> box — type what you used (for example <i>12 kg × 10</i>) and press
-      Enter. Next time, the card shows your last entry and a hint: at the top of the rep range it says add the smallest weight step, below it
-      says aim for one more rep. Open <b>History</b> on the card for the last five entries. Marking an exercise done starts its rest timer.</p>
+      <h2>Logging your sets</h2>
+      <p>Open a card on Today, set the weight and reps with − and + (they start from last time), and tap <b>Set 1</b>, <b>Set 2</b>, <b>Set 3</b> as you finish
+      them. Each tap saves the set and starts the rest timer; the last one marks the exercise done and opens the next. Tap a finished set to take it back.
+      The round ✓ marks a whole exercise done without counting sets.</p>
+      <p><b>The percentage</b> counts sets, so two of three sets is two thirds of that exercise. The optional walk or bike never holds back 100%.
+      <b>Adjust</b> on a card changes its sets, reps and rest for good. <b>Change or move</b> on the Week plan tab gives a day another workout or trades it with another day.</p>
+      <p><b>Before you start</b> asks for your back pain and your energy. A poor day is offered as a light day with one set fewer; a bad one as the Spine Reset, for that date only.</p>
 
       <p class="fine">This plan is general fitness guidance for healthy adults, not medical advice. If you have an injury, a
       heart condition, or any medical concern, check with a doctor before starting. Progress data lives only in this browser
       on this device.</p>
     </div>`;
+  foldify(root.querySelector('.guide'), 'guide:', true);
 }
 
 function renderPlanBar(){
@@ -3234,19 +3533,20 @@ function renderPlanBar(){
 }
 function renderStrip(){
   const strip=document.getElementById('weekstrip');
-  const wd=weekdayIdx(); const sched=SCHEDULES[mode];
-  strip.innerHTML=sched.map((t,i)=>{
+  const wd=weekdayIdx(); const week=sched();
+  strip.innerHTML=week.map((t,i)=>{
     const list=effectiveList(i).list;
-    const isDone=list.length>0&&complete[todayKey(dateForWeekday(i))];
-    const n=sched.filter(x=>x===t).length, k=sched.slice(0,i+1).filter(x=>x===t).length, rep=t!=='rest'&&n>1;
+    const isDone=list.length>0&&complete[todayKey(dateForWeekday(i))], part=list.length&&!isDone? pct(dayFrac(i)) : 0;
+    const n=week.filter(x=>x===t).length, k=week.slice(0,i+1).filter(x=>x===t).length, rep=t!=='rest'&&n>1;
     const cls=[i===wd?'today':'', i===selectedDay?'selected':''].filter(Boolean).join(' ');
-    return `<button class="daychip ${cls}" type="button" style="--tc:var(${WORKOUTS[t].c})" data-day="${i}"${i===selectedDay?' aria-current="true"':''} aria-label="${DAY_NAMES[i]}: ${STRIP_LABEL[t]}${rep?' '+k+' of '+n:''}${isDone?', done':''}${i===wd?', today':''}${i===selectedDay?', selected':''}">
+    return `<button class="daychip ${cls}" type="button" style="--tc:var(${WORKOUTS[t].c})" data-day="${i}"${i===selectedDay?' aria-current="true"':''} aria-label="${DAY_NAMES[i]}: ${STRIP_LABEL[t]}${rep?' '+k+' of '+n:''}${isDone?', done':part?`, ${part}% done`:''}${i===wd?', today':''}${i===selectedDay?', selected':''}">
       <span class="d"><span class="dot"></span>${DAY_SHORT[i]}${isDone?' <span class="done">✓</span>':''}</span>
       <span class="w">${STRIP_LABEL[t]}${rep?`<small>${k}/${n}</small>`:''}</span>
+      ${list.length? `<span class="chipbar"><i style="width:${isDone?100:part}%"></i></span>`:''}${part? `<small class="chippct">${part}%</small>`:''}
     </button>`;
   }).join('');
   strip.querySelectorAll('.daychip').forEach(c=>c.addEventListener('click',()=>{
-    selectedDay=parseInt(c.getAttribute('data-day'),10);
+    selectedDay=parseInt(c.getAttribute('data-day'),10); openCard=undefined; foldedCards.clear(); checkEdit=false;
     renderStrip(); showView('today');
   }));
   const sel=strip.querySelector('.daychip.selected');
@@ -3262,6 +3562,7 @@ function showView(v){
   try{ if(v==='today') safeRenderToday(); else if(v==='week') renderWeek(); else if(v==='care') renderCare(); else if(v==='setup') renderSetup(); }catch(e){ console.error(e); }
   views.forEach(name=>{ document.getElementById('view-'+name).hidden=(name!==v); });
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected', t.getAttribute('data-view')===v?'true':'false'));
+  const tb=document.querySelector('.tab[data-view="'+v+'"]'), nv=tb.parentElement; nv.scrollLeft=Math.max(0, tb.offsetLeft-nv.offsetLeft-(nv.clientWidth-tb.offsetWidth)/2);   // one row on a phone
   currentView=v; updateBar();
   window.scrollTo({top:0});
 }
@@ -3381,11 +3682,11 @@ function renderCare(){
   const routineHTML = r=>{
     const doneN = r.ex.filter(id=>progress[dk]&&progress[dk][id]).length;
     return `
-    <section class="routine" style="--tc:var(--care)">
-      <div class="rhead">
+    <details class="routine fold" style="--tc:var(--care)" data-r="${r.id}"${foldOpen.has('r:'+r.id)||(r.id==='reset'&&!foldOpen.has('-r:reset'))?' open':''}>
+      <summary class="rhead">
         <h2><span class="dot"></span>${esc(r.name)}</h2>
         <span class="rdone" data-rdone="${r.id}">${doneN? `${doneN} of ${r.ex.length} done today`:''}</span>
-      </div>
+      </summary>
       <p class="when">${esc(r.when)}</p>
       <p class="rdesc">${esc(r.desc)}</p>
       <div class="exlist">${r.ex.map((id,i)=>exCardHTML(id,i,'--care',dk,false)).join('')}</div>
@@ -3401,7 +3702,7 @@ function renderCare(){
         </ol>
         <div class="remind" id="remindbox"></div>
       </div>`:''}
-    </section>`;
+    </details>`;
   };
   root.innerHTML=`
     <div class="dayhead" style="--tc:var(--care)">
@@ -3478,6 +3779,8 @@ function renderCare(){
       General guidance for common, non-specific back pain linked to sitting. It is not a diagnosis or a substitute for seeing a doctor
       or physiotherapist — please do that if any red flag above applies, or if things are not improving.</p>
     </div>`;
+  foldify(root.querySelector('.care-intro'), 'care:', false); foldify(root.querySelector('.care-guide'), 'care:', false);
+  root.querySelectorAll('details.routine').forEach(d=>d.addEventListener('toggle', ()=>{ foldOpen[d.open?'add':'delete']('r:'+d.dataset.r); foldOpen[d.open?'delete':'add']('-r:'+d.dataset.r); if(d.open) mountAnims(d); }));
   mountAnims(root);
   mountDone(root, dk, ()=>{
     CARE.forEach(r=>{ const el=root.querySelector(`[data-rdone="${r.id}"]`); if(!el) return;
