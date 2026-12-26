@@ -12,7 +12,7 @@ that device keeps its data only in its own browser (the header then says *change
 |---|---|---|
 | Keycap Atlas | `docs/keycap-atlas.html` | `keycap-atlas.json` — shortcuts and commands, by app and OS |
 | Strongroom | `docs/strongroom.html` | `strongroom-vault.json` — password vault, ciphertext only |
-| Dumbbell Dojo | `docs/dumbbell-dojo.html` | `dumbbell-dojo.json` — ticks (timestamps), weight logs, plan choice, day edits |
+| Dumbbell Dojo | `docs/dumbbell-dojo.html` | `dumbbell-dojo.json` — ticks (timestamps), weight logs, plan choice, My setup (body switches, equipment), day edits |
 | Tally Board | `docs/tally-board.html` | `tally-board.json` — activities, session log, plans, milestones, notes |
 | Spine Bell | `docs/spine-bell.html` | `spine-bell.json` — per-device counters and the daily diary |
 | Event Log | `docs/event-log.html` | `event-log.json` — event types, one-off and repeating events, settings |
@@ -512,9 +512,10 @@ all three.
 
 ## Dumbbell Dojo notes (after the 2026-09-14 review)
 
-- **Plans**: keys `ppl6`, `ul4`, `full3`, `bro5` are stored in Drive, so never rename them. `ppl6` (Push / Pull / Legs, each muscle
+- **Plans**: keys `back5`, `ppl6`, `ul4`, `full3`, `bro5` are stored in Drive, so never rename them. `ppl6` (Push / Pull / Legs, each muscle
   twice a week) is the default; `ul4` is the 4-day Upper / Lower plan for sport or flare-up weeks; `full3` is a real full-body A / B / C;
-  `bro5` is the six-session body-part split. The plan bar above the week strip switches between them from the Today tab.
+  `bro5` is the six-session body-part split; `back5` (Strong Back, added 2026-12-26) is three full-body days, two short core and
+  easy-cardio days and two rests, recommended on My setup but never switched on by the page. The plan bar above the week strip switches between them from the Today tab.
 - **Day edits** are stored per weekday as `{add, remove, swap}`; Swap keeps the replacement in the original's slot. "Sore back today"
   turns the day into the Spine Reset (remove everything, add the reset moves); "Reset Wednesday to default" (whichever
   day it is) undoes it, and keeps that day's ticks and weight logs.
@@ -532,19 +533,31 @@ all three.
 - **Rendering**: All exercises, Back care and Do & Don't render on first visit. Today's 3D canvases are built at once (`mountAnims(root, true)`);
   everywhere else a card's canvas is built when it scrolls into view, and the animation loop stops when nothing is visible.
 - **Do & Don't tab**: `DOS` holds the pairs and `figSVG` draws the side-view figures from a few joint coordinates.
-- **Gym or Home** (added 2026-12-11): the `place` key (`gym`, the default, or `home`) picks which list fills each day:
-  `WORKOUTS[type].gym` or `WORKOUTS[type].ex`. The plans and schedules are the same for both. Day edits are kept per place:
-  home edits stay under `customex:0`..`6`, gym edits go under `customex:g0`..`g6`, so removing a move at the gym never changes
-  the home day. Switching plan or place re-checks completion for today and later days only, so a day already trained keeps its tick.
-- **Gym exercises** carry `eq` (`bench`, `barbell`, `cable`, `machine`, `cardio`): Home leaves them out of Add and Swap, and their
+- **Slots** (since 2026-12-26): `WORKOUTS[type].slots` is one list per workout for both places. Each slot names exercises that train
+  the same thing, best first, and `baseList(type)` takes the first that fits the equipment (`haveKit`) and the body switches
+  (`cautions`) and is not on the list yet; a slot with nothing that fits is skipped. So a machine exercise always has its dumbbell or
+  floor version behind it. `place` (`gym`, the default, or `home`) decides which equipment counts.
+- **My setup** (keys `body` and `kit`): `BODY` lists the switches and the tags each one leaves out, `TAGS` the tags of each exercise,
+  `SAFER` what a "Not for now" note suggests instead. `KIT_GYM` is the equipment list (`on` = ticked until told otherwise), `KIT_OF` what
+  each exercise needs; at home only a bench counts (`none`, `flat`, `adj`). A tagged exercise leaves the plans but can still be added by
+  hand (⚠ in Add and Swap). `AVOID` exercises are only shown in All exercises, so they can be recognised. Never rename an id in any of these.
+- **Day edits belong to place, weekday and workout**: `customex:<day>:<workout>` at home, `customex:g<day>:<workout>` at the gym. Records
+  from before that (`customex:0`, `customex:g0`) are still read, but only where everything they remove or swap belongs to that workout
+  (its slots plus `was`, what the day used to hold); before, an edit made on one plan showed up on the same weekday of every plan. Old
+  records are never deleted; an empty new record means "ignore the old one here". Switching plan, place or setup re-checks completion
+  for today and later days only, so a day already trained keeps its tick.
+- **Gym exercises** carry `eq` (`bench`, `barbell`, `cable`, `machine`, `cardio`) and need an entry in `KIT_OF`. Their
   cards show a "Gym ·" chip. Their IDs are stored in Drive, so never rename them: `bbbench`, `dbbench`, `inclinedb`, `latpull`,
   `cablerow`, `csrow`, `facepull`, `pullthrough`, `seatedpress`, `cablelateral`, `bbcurl`, `pushdown`, `legext`, `legcurl`,
-  `hipthrust`, `pallof`, `inclinewalk`, `bike`, `elliptical`.
+  `hipthrust`, `pallof`, `inclinewalk`, `bike`, `elliptical`; since 2026-12-26 also `chestpress`, `pecdeck`, `machrow`, `revpec`, `straightarm`,
+  `assistpull`, `mshoulder`, `legpress`, `hipabd`, `hipadd`, `calfm`, `cablekick`, `cablecurl`, `curlm`, `antihold`, `recumbent`. The new
+  exercises have no checked page link yet (MuscleWiki refuses scripts), so their cards use the video search.
 - **Cardio cards** (`inclinewalk`, `bike`, `elliptical`) are optional (`opt`), count `mins` in the session estimate, have a Log box
-  and a "Time N min" button on the rest timer. Every gym list ends with the incline walk.
+  and a "Time N min" button on the rest timer. Every workout ends with the easy flat walk (`flatwalk`) or, on core days, the
+  recumbent or spin bike when there is one.
 - **Warm-up and cool-down** (added 2026-12-15): two fold-out boxes on Today, `#warmbox` above the exercises and `#coolbox` under
   the session summary. `flowSteps('warm'|'cool', type, list)` builds the steps from `FLOW`: each workout has a kind (`FLOW_KIND`:
-  upper, pull, lower, core, full) and each kind a short list. The warm-up opens with `FLOW_START` (elliptical at the gym, marching
+  upper, pull, lower, core, full) and each kind a short list. The warm-up opens with `flowStart()` (the first cardio machine the gym has, marching
   at home) and ends with a light set of the day's first loaded lift, so it follows Remove and Swap. A rest day and a flare-up day
   have neither box; a cardio-only day has only the cool-down.
 - **Warm-up ticks** sit in the same `progress:<date>` record as the exercise ticks, under `w:<step>` and `c:<step>`. They never count
@@ -555,9 +568,12 @@ all three.
 - **More than two keyframes** in `p` play round in a loop (`march`, `armcircles`); two swing back and forth. `protract` on a pose
   moves the shoulders forward or back, for the shoulder-blade moves.
 - **3D props**: a prop is a `box`, a `seg` (one line) or a `quad` (a flat pad). `cable:{at, from}` draws the cable from the hands
-  to the pulley. Bells are `wrists`, `bar` (plates), `latbar`, `handle`, `handleR` or `ankles` (a machine's roller pad).
-- **Checker**: `python tools/check-dumbbell-dojo.py` runs the Gym/Home switch, per-place day edits, past-day ticks, Add and Swap
-  filtering, cardio cards, the warm-up and cool-down of every workout, backups and every new 3D figure on both `docs/` and `site/`. `--sheet DIR` saves a picture of every
+  to the pulley. Bells are `wrists`, `bar` (plates), `latbar`, `handle`, `handles`, `handleR`, `chest`, or a machine's pad:
+  `ankles`, `kneepad`, `kneepads`, `kneetop`, `footplate`.
+- **Checker**: `python tools/check-dumbbell-dojo.py` runs every workout against every place, body switch and a range of
+  equipment, the Gym/Home switch, per-place day edits, old edits not leaking, past-day ticks, Add and Swap
+  filtering, cardio cards, the warm-up and cool-down of every workout, backups and every new 3D figure on both `docs/` and `site/`, eight sections at a
+  time (`--jobs=1` for one, `--only=name` for part of it). `--sheet DIR` saves a picture of every
   new figure from three angles; look at it after changing a pose.
 
 ## Hack Shelf: find it again, copy it, keep it fresh

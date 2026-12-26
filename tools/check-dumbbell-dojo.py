@@ -5,6 +5,8 @@ driven in headless Chrome, signed out, on a fixed date (Wednesday 16 Dec 2026, s
   python tools/check-dumbbell-dojo.py              # docs/dumbbell-dojo.html (built), then site/dumbbell-dojo.html
   python tools/check-dumbbell-dojo.py --headed     # watch it
   python tools/check-dumbbell-dojo.py --sheet DIR  # also write a contact sheet of every gym and warm-up 3D figure
+  python tools/check-dumbbell-dojo.py --only=sets  # only the sections whose name contains "sets"
+  python tools/check-dumbbell-dojo.py --jobs=1     # one browser instead of several side by side
 
 Nothing here can reach Google: the page is never signed in and every request that leaves the local server is
 aborted; any host other than Google Fonts is reported as a failure. docs/ keeps its data in the Drive store's
@@ -12,7 +14,7 @@ local cache (localStorage 'dd.doc'); site/ keeps the older one-key-per-thing loc
 
 Exit code 0 means every check passed; each failure is printed with the section it came from.
 """
-import base64, datetime, functools, http.server, os, re, socket, sys, threading, urllib.parse
+import base64, datetime, functools, http.server, json, multiprocessing, os, re, socket, sys, threading, time, urllib.parse
 from playwright.sync_api import sync_playwright
 
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -34,11 +36,17 @@ WARM_IDS = ['march', 'easywalk', 'armcircles', 'wallscap', 'bladesqueeze', 'hiph
 GYM_LEGS_WARM = ['elliptical', 'catcow', 'hipflexor', 'bwbridge', 'bwsquat', 'light']
 GYM_LEGS_COOL = ['easywalk', 'figure4', 'hamstring', 'hipflexor']
 GYM_LISTS = {
-    'push': ['bbbench', 'inclinedb', 'seatedpress', 'cablelateral', 'pushdown', 'skullcrusher', 'inclinewalk'],
-    'pull': ['latpull', 'cablerow', 'csrow', 'pullthrough', 'facepull', 'bbcurl', 'inclinewalk'],
-    'legs': ['goblet', 'legcurl', 'legext', 'hipthrust', 'pallof', 'sideplank', 'inclinewalk'],
+    'push': ['bbbench', 'inclinedb', 'seatedpress', 'cablelateral', 'fly', 'pushdown', 'flatwalk'],
+    'pull': ['latpull', 'cablerow', 'pullthrough', 'facepull', 'bbcurl', 'hammer', 'flatwalk'],
+    'legs': ['goblet', 'legcurl', 'legext', 'hipthrust', 'pallof', 'sideplank', 'flatwalk'],
 }
-HOME_LEGS = ['goblet', 'slrdl', 'bulgarian', 'bridge', 'calf', 'sideplank', 'deadbug']
+HOME_LEGS = ['goblet', 'bridgewalk', 'boxsquat', 'bridge', 'dbdeadbug', 'sideplank', 'flatwalk']
+# December 2026: the machines, the seated and floor versions for home, and the ones shown only as "not for now"
+MACHINE_IDS = ['chestpress', 'pecdeck', 'machrow', 'revpec', 'straightarm', 'assistpull', 'mshoulder', 'legpress',
+               'hipabd', 'hipadd', 'calfm', 'cablekick', 'cablecurl', 'curlm', 'antihold', 'recumbent']
+NEW_HOME_IDS = ['dbdeadbug', 'suitcasehold', 'suitcasecarry', 'wmcgill', 'boxsquat', 'seatedcurl', 'seatedlateral',
+                'clamshell', 'sidelegraise', 'bridgewalk', 'wallsit', 'pronew', 'flatwalk']
+AVOID_IDS = ['torsorot', 'abcrunch', 'stairclimb', 'jog', 'backext']
 
 
 def check(cond, msg):
@@ -52,7 +60,7 @@ def check(cond, msg):
 
 def run_section(name, fn, *a):
     SECTION[0] = name
-    print('-', name)
+    print('-', name, flush=True)
     try:
         fn(*a)
     except Exception as e:
@@ -75,7 +83,7 @@ STORED_JS = """()=>{
   const raw=localStorage.getItem('dd.doc');
   if(raw){ const items=(JSON.parse(raw).doc||{}).items||{}; const o={}; for(const k in items){ const it=items[k]; if(it&&!it.deleted) o[k]=it.v; } return o; }
   const g=k=>{ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }; const o={};
-  if(g('dd-place')!=null) o.place=g('dd-place'); if(g('dd-mode')!=null) o.mode=g('dd-mode');
+  ['body','kit','links'].forEach(k=>{ if(g('dd-'+k)!=null) o[k]=g('dd-'+k); }); if(g('dd-place')!=null) o.place=g('dd-place'); if(g('dd-mode')!=null) o.mode=g('dd-mode');
   const cu=g('dd-customex')||{}; for(const k in cu) o['customex:'+k]=cu[k];
   const cp=g('dd-complete')||{}; for(const k in cp) o['complete:'+k]=cp[k];
   const pr=g('dd-progress')||{}; for(const k in pr) o['progress:'+k]=pr[k];
@@ -119,7 +127,7 @@ class Session:
 
     # ---- helpers
     def open(self):
-        self.page.goto(self.base + PAGE)
+        self.page.goto(self.base + PAGE, timeout=30000)
         self.page.locator('#view-today .dayhead').wait_for()
 
     def reload(self):
@@ -171,9 +179,8 @@ def data_integrity(s):
     r = s.ev("""()=>{
       const out={missing:[], noGym:[], noMap:[], groups:{}, musMismatch:[], eqHome:[], noEq:[], cardioBad:[], lastNotCardio:[]};
       Object.keys(WORKOUTS).forEach(t=>{ const w=WORKOUTS[t]; if(t==='rest') return;
-        (w.ex||[]).concat(w.gym||[]).forEach(id=>{ if(!EXR[id]) out.missing.push(t+':'+id); });
-        if(!Array.isArray(w.gym)||!w.gym.length) out.noGym.push(t);
-        else { const last=w.gym[w.gym.length-1]; if(!EXR[last]||EXR[last].mus!=='Cardio') out.lastNotCardio.push(t+':'+last); } });
+        w.slots.flat().forEach(id=>{ if(!EXR[id]) out.missing.push(t+':'+id); if(AVOID.has(id)) out.noGym.push(t+':'+id); });
+        const last=[].concat(w.slots[w.slots.length-1]); if(!last.every(id=>EXR[id].mus==='Cardio')) out.lastNotCardio.push(t+':'+last); });
       Object.keys(EXR).forEach(id=>{ if(!EXM[id]) out.noMap.push(id); });
       LIB_GROUPS.forEach(([title,cv,sub,ids])=>ids.forEach(id=>{ (out.groups[id]=out.groups[id]||[]).push(title); if(EXR[id]&&EXR[id].mus!==title) out.musMismatch.push(id+' is '+EXR[id].mus+' in '+title); }));
       out.ungrouped=Object.keys(EXR).filter(id=>!out.groups[id]); out.twice=Object.keys(out.groups).filter(id=>out.groups[id].length>1);
@@ -181,20 +188,24 @@ def data_integrity(s):
       out.cardio=Object.fromEntries(Object.keys(EXR).filter(id=>EXR[id].mus==='Cardio').map(id=>[id,{opt:!!EXR[id].opt, mins:EXR[id].mins||0, sets:EXR[id].sets}]));
       return out; }""")
     check(not r['missing'], 'every exercise named in a plan exists (%s)' % r['missing'][:5])
-    check(not r['noGym'], 'every workout has a gym list (%s)' % r['noGym'])
-    check(not r['lastNotCardio'], 'every gym list ends with a cardio finisher (%s)' % r['lastNotCardio'])
+    check(not r['noGym'], 'no workout names an exercise from the avoid list (%s)' % r['noGym'])
+    check(not r['lastNotCardio'], 'every workout ends with a cardio finisher (%s)' % r['lastNotCardio'])
     check(not r['noMap'], 'every exercise has a muscle map (%s)' % r['noMap'][:5])
     check(not r['ungrouped'], 'every exercise is in an All exercises group (%s)' % r['ungrouped'][:5])
     check(not r['twice'], 'no exercise is in two groups (%s)' % r['twice'][:5])
     check(not r['musMismatch'], "an exercise's group is the one its picker filter uses (%s)" % r['musMismatch'][:3])
-    for i in GYM_IDS + CARDIO_IDS:
+    for i in GYM_IDS + CARDIO_IDS + MACHINE_IDS:
         check(i in r['ids'], 'gym exercise %s exists' % i)
         check(bool(r['eq'].get(i)), '%s is tagged with its gym equipment (eq)' % i)
     for i in WARM_IDS:
         check(i in r['ids'], 'warm-up move %s exists' % i)
         check(r['groups'].get(i) == ['Warm-up'], '%s is in the Warm-up group (%s)' % (i, r['groups'].get(i)))
         check(not r['eq'].get(i), '%s needs no gym equipment' % i)
-    home = [i for i in r['ids'] if i not in GYM_IDS + CARDIO_IDS + WARM_IDS]
+    for i in NEW_HOME_IDS:
+        check(i in r['ids'] and not r['eq'].get(i), '%s exists and needs no gym' % i)
+    for i in AVOID_IDS:
+        check(i in r['ids'], 'not-for-now exercise %s exists' % i)
+    home = [i for i in r['ids'] if i not in GYM_IDS + CARDIO_IDS + WARM_IDS + MACHINE_IDS + NEW_HOME_IDS + AVOID_IDS]
     check(len(home) == 54, 'the 54 home and back-care exercises are all still there (%d)' % len(home))
     check(not [i for i in home if r['eq'].get(i)], 'no home exercise is tagged as gym-only')
     for i in CARDIO_IDS:
@@ -203,10 +214,149 @@ def data_integrity(s):
         if c:
             check(c['opt'], '%s is optional, so it never blocks a finished session' % i)
             check(c['mins'] > 0, '%s has a duration in minutes (%r)' % (i, c['mins']))
-    lists = s.ev("Object.fromEntries(Object.keys(WORKOUTS).map(t=>[t,WORKOUTS[t].gym||null]))")
+    kits = s.ev("Object.keys(EXR).filter(id=>EXR[id].eq&&!AVOID.has(id)&&!KIT_OF[id])")
+    check(not kits, 'every gym exercise names the equipment it needs (%s)' % kits[:5])
+    lists = s.ev("Object.fromEntries(Object.keys(WORKOUTS).map(t=>[t,baseList(t)]))")
     for t, want in GYM_LISTS.items():
         check(lists.get(t) == want, 'gym %s list is %s (%s)' % (t, want, lists.get(t)))
-    check(s.ev("WORKOUTS.legs.ex.join()") == ','.join(HOME_LEGS), 'the home Legs + Core list is unchanged')
+
+
+BODY_KEYS = ['back', 'twist', 'impact', 'knees', 'tired']
+
+
+def safe_days(s):
+    """Every workout x place x body switches x equipment: enough to do, nothing the switches rule out."""
+    s.open()
+    r = s.ev("""(bk)=>{ const bad=[], few=[], dup=[], noKit=[]; let n=0;
+      const kits=[[], KIT_GYM.filter(k=>k.on).map(k=>k.id), KIT_GYM.map(k=>k.id), ['legpress'], ['cable'], ['bench','cable','treadmill']];
+      const benches=['none','flat','adj'], names=Object.keys(WORKOUTS).filter(t=>t!=='rest'), all=Object.keys(EXR);
+      PLACES.forEach(p=>{ place=p; (p==='gym'?kits:benches).forEach(kt=>{ kit = p==='gym'? {gym:kt, bench:'none'} : {gym:[], bench:kt};
+        for(let m=0;m<32;m++){ body={}; bk.forEach((k,i)=>body[k]=!!(m&(1<<i)));
+          names.forEach(t=>{ n++; const l=baseList(t), tag=[p,JSON.stringify(kt),m,t].join('|');
+            const b=l.filter(id=>AVOID.has(id)||cautions(id).length); if(b.length) bad.push(tag+':'+b);
+            const nk=l.filter(id=>!haveKit(id)); if(nk.length) noKit.push(tag+':'+nk);
+            if(new Set(l).size!==l.length) dup.push(tag);
+            const core=/^core/.test(t), lifts=l.filter(id=>!EXR[id].opt).length; if(lifts<(core?3:4)) few.push(tag+':'+l); }); } }); });
+      place='gym'; return {n, bad, few, dup, noKit}; }""", BODY_KEYS)
+    check(r['n'] > 4000, 'all combinations were really tried (%d)' % r['n'])
+    check(not r['bad'], 'no day holds an exercise its switches rule out (%d, e.g. %s)' % (len(r['bad']), r['bad'][:2]))
+    check(not r['noKit'], 'no day needs equipment that is not ticked (%d, e.g. %s)' % (len(r['noKit']), r['noKit'][:2]))
+    check(not r['dup'], 'no day lists an exercise twice (%s)' % r['dup'][:2])
+    check(not r['few'], 'every day keeps at least 4 lifts, 3 on a core day (%d, e.g. %s)' % (len(r['few']), r['few'][:3]))
+    # with the switches on, nothing that twists, jars or goes at a fast walk is suggested anywhere else either
+    r = s.ev("""()=>{ body={back:true,twist:true,impact:true,knees:true,tired:true}; const bad=[];
+      CARE.forEach(c=>c.ex.forEach(id=>{ if(cautions(id).length) bad.push('care '+c.id+':'+id); }));
+      PLACES.forEach(p=>{ place=p; Object.keys(WORKOUTS).forEach(t=>['warm','cool'].forEach(w=>flowSteps(w,t,baseList(t)).forEach(x=>{ if(cautions(x.id).length) bad.push(p+t+w+':'+x.id); }))); });
+      return {bad, page:document.documentElement.innerHTML.match(/jumping jacks|seated twist/ig)}; }""")
+    check(not r['bad'], 'warm-ups, cool-downs and Back care follow the switches too (%s)' % r['bad'][:4])
+    check(not r['page'], 'no jumping jacks and no seated twist left in the page (%s)' % r['page'])
+
+
+def my_setup(s):
+    """The one-time card, the body switches and the equipment list."""
+    s.open()
+    p = s.page
+    check(p.locator('#setupcard').count() == 1, 'a fresh page asks to be set up')
+    p.locator('#setupcard [data-goto="setup"]').click()
+    check(p.locator('#view-setup').is_visible(), 'the card opens My setup')
+    for k in BODY_KEYS:
+        check(p.locator('#view-setup [data-body="%s"]' % k).count() == 1, 'there is a %s switch' % k)
+    check(p.locator('[data-body="back"]').is_checked(), 'Back-friendly starts on')
+    check(not p.locator('[data-body="knees"]').is_checked(), 'the others start off')
+    p.locator('[data-body="knees"]').check()
+    check((s.stored().get('body') or {}).get('knees') is True, 'a switch is saved (%r)' % s.stored().get('body'))
+    check(not p.locator('[data-kit="legpress"]').is_checked() and p.locator('[data-kit="cable"]').is_checked(), 'only the known equipment starts ticked')
+    p.locator('[data-kit="legpress"]').check()
+    p.locator('[data-kit="chestpress"]').check()
+    check('legpress' in (s.stored().get('kit') or {}).get('gym', []), 'a machine is saved (%r)' % s.stored().get('kit'))
+    p.locator('.tab[data-view="today"]').click()
+    check(s.today_ids()[0] == 'legpress', 'the leg press takes the squat slot on the gym Wednesday (%s)' % s.today_ids())
+    check(p.locator('#setupcard').count() == 0, 'the card is gone once something is set')
+    s.reload()
+    check(s.today_ids()[0] == 'legpress', 'and after a reload')
+    s.set_place('home')
+    check(s.today_ids()[0] == 'goblet', 'Home does not use the machine (%s)' % s.today_ids())
+    check('hipthrust' not in s.today_ids(), 'no bench at home yet')
+    p.locator('.tab[data-view="setup"]').click()
+    p.locator('[data-bench="adj"]').click()
+    p.locator('.tab[data-view="today"]').click()
+    check('hipthrust' in s.today_ids(), 'a bench at home brings the hip thrust (%s)' % s.today_ids())
+    s.pick_day(MON)
+    check('inclinedb' in s.today_ids() and 'seatedpress' in s.today_ids(), 'and the bench presses (%s)' % s.today_ids())
+    # turning Back-friendly off brings the classic lifts back
+    p.locator('.tab[data-view="setup"]').click()
+    p.locator('[data-body="back"]').uncheck()
+    s.pick_day(1)
+    check('rdl' in s.today_ids(), 'with Back-friendly off the Romanian deadlift is back (%s)' % s.today_ids())
+
+
+def cautions_shown(s):
+    s.open()
+    p = s.page
+    p.locator('.tab[data-view="library"]').click()
+    chip = s.ev("""(ids)=>ids.map(id=>[id, !!document.querySelector('#view-library .ex-card[data-exid="'+id+'"] .notnow')])""",
+                AVOID_IDS + ['twist', 'row', 'goodmorning', 'goblet', 'csrow', 'deadbug'])
+    got = dict(chip)
+    for i in AVOID_IDS + ['twist', 'row', 'goodmorning']:
+        check(got[i], '%s is marked "Not for now"' % i)
+    for i in ('goblet', 'csrow', 'deadbug'):
+        check(not got[i], '%s is not' % i)
+    txt = s.ev("""document.querySelector('#view-library .ex-card[data-exid="row"] .notnow').textContent""")
+    check('One-Arm Row' in txt or 'Chest-Supported Row' in txt or 'Seated Cable Row' in txt, 'and names a safer swap (%r)' % txt)
+    p.locator('.tab[data-view="today"]').click()
+    p.locator('#pickwrap > summary').click()
+    warn = s.ev("""(ids)=>ids.map(id=>{const b=document.querySelector('#view-today .paddbtn[data-add="'+id+'"]'); return [id, !!b, !!(b&&b.classList.contains('careful'))];})""", ['twist', 'chestpress', 'deadbug'])
+    check(warn[0][1] and warn[0][2], 'the picker still offers the Russian twist, with a warning (%s)' % warn[0])
+    check(not warn[1][1], 'it leaves out a machine you have not ticked (%s)' % warn[1])
+    check(warn[2][1] and not warn[2][2], 'a safe one carries no warning (%s)' % warn[2])
+    p.locator('#view-today .paddbtn[data-add="twist"]').click()
+    check('twist' in s.today_ids(), 'your own choice is respected: it can be added')
+
+
+def old_edits(s):
+    """Day edits belong to one workout. An edit from before that was stored must not leak into another plan."""
+    reset = ['pelvictilt', 'catcow', 'kneechest', 'childpose', 'cobra', 'figure4', 'hamstring', 'hipflexor', 'supinetwist', 'openbook', 'bwbridge']
+    seed = {'customex:0': {'add': reset, 'remove': ['floorpress', 'squeeze', 'fly', 'pullover', 'pushup'], 'swap': {}},
+            'customex:g2': {'add': [], 'remove': [], 'swap': {'pallof': 'plank'}}}
+    s.page.add_init_script("""(()=>{ if(localStorage.getItem('seeded')) return; localStorage.setItem('seeded','1'); const seed=%s, now=Date.now();
+      const items={}; for(const k in seed) items[k]={id:k, v:seed[k], updatedAt:now}; items.place={id:'place', v:'home', updatedAt:now}; items.mode={id:'mode', v:'full3', updatedAt:now};
+      localStorage.setItem('dd.doc', JSON.stringify({doc:{v:1, app:'dumbbell-dojo', items}, dirty:false}));
+      const cu={}; for(const k in seed) cu[k.slice(9)]=seed[k]; localStorage.setItem('dd-customex', JSON.stringify(cu)); localStorage.setItem('dd-place','"home"'); localStorage.setItem('dd-mode','"full3"'); })()""" % json.dumps(seed))
+    s.open()
+    s.pick_day(MON)
+    ids = s.today_ids()
+    check(ids == s.ev("baseList('fullA')"), 'a Monday edit made on another plan leaves Full Body A alone (%d cards: %s)' % (len(ids), ids))
+    s.page.locator('#planbar .pbtn[data-mode="bro5"]').click()
+    check(set(reset) <= set(s.today_ids()) and 'floorpress' not in s.today_ids(), 'it still applies to the Chest day it was made for (%s)' % s.today_ids())
+    s.page.locator('#resetday').click()
+    check(s.today_ids() == s.ev("baseList('chest')"), 'and Reset clears it there (%s)' % s.today_ids())
+    s.reload()
+    s.pick_day(MON)
+    check(s.today_ids() == s.ev("baseList('chest')"), 'also after a reload')
+    check('customex:0' in s.stored(), 'the old record itself is not deleted')
+    # new edits: made on one workout, invisible to the next plan, back when you return
+    s.page.locator('#view-today .rmbtn[data-rm="squeeze"]').click()
+    s.page.locator('#planbar .pbtn[data-mode="full3"]').click()
+    check(s.today_ids() == s.ev("baseList('fullA')"), 'a new edit does not follow you to another plan')
+    s.page.locator('#planbar .pbtn[data-mode="bro5"]').click()
+    check('squeeze' not in s.today_ids() and 'floorpress' in s.today_ids(), 'and is still there when you switch back (%s)' % s.today_ids())
+
+
+def strong_back(s):
+    s.open()
+    p = s.page
+    check(s.ev("SCHEDULES.back5") == ['fullA', 'coreA', 'fullB', 'rest', 'fullC', 'coreB', 'rest'], 'Strong Back: three full-body days, two core days, two rests')
+    check(s.ev('mode') == 'ppl6', 'nobody is switched to it by the page')
+    p.locator('.tab[data-view="setup"]').click()
+    p.locator('#view-setup [data-mode="back5"]').click()
+    check(s.ev('mode') == 'back5' and s.stored().get('mode') == 'back5', 'one tap picks it')
+    p.locator('.tab[data-view="today"]').click()
+    check('Full Body B' in s.heading(), 'Wednesday is then Full Body B (%r)' % s.heading())
+    s.pick_day(1)
+    loaded = s.ev("effectiveList(1).list.filter(id=>EXR[id].mus==='Abs'&&isLoaded(id)).length")
+    check(loaded >= 2, 'a core day has at least two weighted core moves (%d)' % loaded)
+    r = s.ev("""()=>{ const o={}; PLACES.forEach(q=>{ place=q; ['coreday','coreA','coreB'].forEach(t=>{ o[q+t]=baseList(t).filter(isLoaded).length; }); }); place='gym'; return o; }""")
+    check(all(v >= 2 for v in r.values()), 'every core day has weight in it, gym and home (%s)' % r)
 
 
 def place_switch(s):
@@ -238,20 +388,20 @@ def per_place_edits(s):
     s.page.locator('#view-today .rmbtn[data-rm="legext"]').click()
     check('legext' not in s.today_ids(), 'Remove takes Leg Extension off the gym Wednesday')
     st = s.stored()
-    check((st.get('customex:g2') or {}).get('remove') == ['legext'], 'the gym edit is saved under customex:g2 (%r)' % st.get('customex:g2'))
-    check('customex:2' not in st, 'and not under the home key customex:2')
+    check((st.get('customex:g2:legs') or {}).get('remove') == ['legext'], 'the gym edit is saved under customex:g2:legs (%r)' % st.get('customex:g2:legs'))
+    check('customex:2:legs' not in st, 'and not under the home key customex:2:legs')
     s.set_place('home')
     check(s.today_ids() == HOME_LEGS, 'the home Wednesday is untouched (%s)' % s.today_ids())
-    s.page.locator('#view-today .rmbtn[data-rm="calf"]').click()
-    check('calf' not in s.today_ids(), 'a home edit works on Home')
-    check((s.stored().get('customex:2') or {}).get('remove') == ['calf'], 'and is saved under customex:2')
+    s.page.locator('#view-today .rmbtn[data-rm="boxsquat"]').click()
+    check('boxsquat' not in s.today_ids(), 'a home edit works on Home')
+    check((s.stored().get('customex:2:legs') or {}).get('remove') == ['boxsquat'], 'and is saved under customex:2:legs')
     s.set_place('gym')
     ids = s.today_ids()
-    check('legext' not in ids and 'calf' not in ids and 'goblet' in ids, 'back on Gym the gym edit is still there (%s)' % ids)
+    check('legext' not in ids and 'boxsquat' not in ids and 'goblet' in ids, 'back on Gym the gym edit is still there (%s)' % ids)
     s.page.locator('#resetday').click()
     check(s.today_ids() == GYM_LISTS['legs'], 'Reset restores the gym list')
     s.set_place('home')
-    check('calf' not in s.today_ids(), 'and leaves the home edit alone')
+    check('boxsquat' not in s.today_ids(), 'and leaves the home edit alone')
 
 
 def past_days_keep_done(s):
@@ -291,8 +441,8 @@ def picker_and_swap(s):
 
 def cardio_cards(s):
     s.open()
-    card = s.page.locator('#view-today .ex-card[data-exid="inclinewalk"]')
-    check(card.count() == 1, 'the gym Wednesday ends with the incline walk')
+    card = s.page.locator('#view-today .ex-card[data-exid="flatwalk"]')
+    check(card.count() == 1, 'the gym Wednesday ends with the easy flat walk')
     check(card.locator('.opt-tag').count() == 1, 'it is marked optional')
     ph = card.locator('.loginp').get_attribute('placeholder') if card.locator('.loginp').count() else ''
     check('min' in (ph or ''), 'it has a Log box for minutes (%r)' % ph)
@@ -322,7 +472,7 @@ def flow_plans(s):
           out.push({p, t, w, keys:st.map(x=>x.key), bad:st.filter(x=>!EXR[x.id]||!x.dose||!(x.secs>0)).map(x=>x.key),
             gymOnly:st.filter(x=>EXR[x.id]&&EXR[x.id].eq&&x.key!=='light').map(x=>x.key), mins:flowMinutes(st),
             light:(st.find(x=>x.key==='light')||{}).id||null, first:list[0]}); }); }); }); place='gym'; return out; }""")
-    check(len(rows) == 2 * 2 * 16, 'all 16 workouts at 2 places have a warm-up and a cool-down (%d rows)' % len(rows))
+    check(len(rows) == 2 * 2 * 18, 'all 18 workouts at 2 places have a warm-up and a cool-down (%d rows)' % len(rows))
     for r in rows:
         tag = '%s %s %s' % (r['p'], r['t'], r['w'])
         check(not r['bad'], '%s: every step has a move, a dose and a length (%s)' % (tag, r['bad']))
@@ -418,7 +568,8 @@ def flow_other_days(s):
     check(s.steps('#warmbox')[0] == 'march', 'at home the warm-up starts with marching (%s)' % s.steps('#warmbox'))
     p.locator('#view-today .rmbtn[data-rm="goblet"]').click()
     first = s.ev("flowSteps('warm','legs',effectiveList(2).list).find(x=>x.key==='light').id")
-    check(first == s.today_ids()[0], 'removing the first lift moves the light set to the next one (%s)' % first)
+    want = next(i for i in s.today_ids() if s.ev("id=>isLoaded(id)&&EXR[id].mus!=='Abs'", i))
+    check(first == want != 'goblet', 'removing the first lift moves the light set to the next one with a weight (%s, %s)' % (first, want))
     s.set_place('gym')
     p.locator('#flarebtn').click()
     check(p.locator('#warmbox').count() == 0 and p.locator('#coolbox').count() == 0, 'a flare-up day has neither: the Spine Reset is gentle already')
@@ -462,7 +613,7 @@ def flare_up(s):
     check('Spine' in s.heading(), 'Sore back today turns the gym Wednesday into the Spine Reset (%r)' % s.heading())
     ids = s.today_ids()
     check(ids == s.ev('CARE[0].ex'), 'the list is the Spine Reset moves')
-    check('customex:g2' in s.stored(), 'saved as a gym edit')
+    check('customex:g2:legs' in s.stored(), 'saved as a gym edit')
 
 
 def backups(s):
@@ -483,7 +634,7 @@ def backups(s):
 def figures(s):
     s.open()
     s.page.locator('.tab[data-view="library"]').click()
-    ids = GYM_IDS + CARDIO_IDS + WARM_IDS
+    ids = GYM_IDS + CARDIO_IDS + WARM_IDS + MACHINE_IDS + NEW_HOME_IDS + AVOID_IDS
     res = s.ev("""(ids)=>ids.map(id=>{ const box=document.querySelector('#view-library [data-anim="'+id+'"]');
         if(!box) return [id,'no card'];
         if(!box.dataset.made){ box.dataset.made='1'; makeAnim(id, box); }
@@ -500,7 +651,8 @@ def figures(s):
         check(row[2] > 50, '%s moves between its two keyframes (%d pixels differ)' % (row[0], row[2]))
     chips = s.ev("[...document.querySelectorAll('#view-library .ex-card[data-exid=\"latpull\"] .eqchip')].map(c=>c.textContent)")
     check(chips and 'Gym' in chips[0], 'a gym exercise card carries a Gym chip (%s)' % chips)
-    if SHEET:
+    if SHEET and s.label == 'site/':
+        ids = MACHINE_IDS + NEW_HOME_IDS + AVOID_IDS if '--new' in sys.argv else ids
         os.makedirs(SHEET, exist_ok=True)
         url = s.ev("""(ids)=>{ const W=230,H=214, views=[[0.55,0.26],[1.5,0.26],[0.06,0.26]], c=document.createElement('canvas');
             c.width=W*views.length*2; c.height=(H+18)*ids.length; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
@@ -558,6 +710,7 @@ def rest_sound(s):
     s.ev("document.dispatchEvent(new Event('visibilitychange'))")
     check(resumes() > r, 'coming back to the page wakes it too (%d)' % (resumes() - r))
     r, t = resumes(), s.ev('window.__tones')
+    s.ev('io && io.disconnect(); visible.clear()')          # the figures are not what this checks, and drawing a minute of them is slow
     p.clock.run_for(61000)
     check('GO' in s.ev("document.getElementById('tdisplay').textContent"), 'the rest ends with GO!')
     check(resumes() > r, 'rest over wakes an "interrupted" context before the bell (%d)' % (resumes() - r))
@@ -607,7 +760,8 @@ def layout_phone(s):
     check(sw <= w, 'All exercises fits %d px (%d)' % (w, sw))
 
 
-SECTIONS = (('data', data_integrity, None), ('Home / Gym switch', place_switch, None),
+SECTIONS = (('data', data_integrity, None), ('safe days', safe_days, None), ('my setup', my_setup, None), ('my setup 390px', my_setup, (390, 844)),
+            ('cautions shown', cautions_shown, None), ('old day edits', old_edits, None), ('strong back plan', strong_back, None), ('Home / Gym switch', place_switch, None),
             ('day edits per place', per_place_edits, None), ('past days keep their tick', past_days_keep_done, None),
             ('picker and swap', picker_and_swap, None), ('cardio cards', cardio_cards, None),
             ('warm-up plans', flow_plans, None), ('warm-up cards', flow_cards, None),
@@ -617,38 +771,62 @@ SECTIONS = (('data', data_integrity, None), ('Home / Gym switch', place_switch, 
             ('layout 390px', layout_phone, (390, 844)))
 
 
-def run_target(browser, label, directory):
+def jobs_for(only):
+    secs = [x for x in SECTIONS if not only or any(o.lower() in x[0].lower() for o in only)]
+    secs.sort(key=lambda x: not x[0].startswith('rest bell'))      # the slowest first, so none of them starts last
+    return [(label, x[0]) for x in secs for label in ('docs/', 'site/')]
+
+
+BROWSER = []
+
+
+def start_worker():
+    pw = sync_playwright().start()
+    BROWSER.append(pw.chromium.launch(channel='chrome', headless=not HEADED))
+
+
+def run_job(job):
+    """One section of one half, in a fresh context. Returns its own counts, so nothing is lost or counted twice."""
+    label, name = job
+    fn, vp = next((f, v) for n, f, v in SECTIONS if n == name)
+    PASSES[0], FAILS[:] = 0, []
+    t = time.time()
+    directory = os.path.join(ROOT, label.strip('/'))
     if not os.path.exists(os.path.join(directory, PAGE)):
         SECTION[0] = label
-        check(False, '%s does not exist' % os.path.join(os.path.basename(directory), PAGE))
-        return
+        check(False, '%s%s does not exist' % (label, PAGE))
+        return job, PASSES[0], list(FAILS), 0
     httpd, base = serve(directory)
+    s = Session(BROWSER[0], base, label, viewport=vp or (1280, 800))
     try:
-        print('==', label)
-        for name, fn, vp in SECTIONS:
-            s = Session(browser, base, label, viewport=vp or (1280, 800))
-            try:
-                run_section('%s %s' % (label, name), fn, s)
-            finally:
-                s.finish()
+        run_section('%s %s' % (label, name), fn, s)
     finally:
+        s.finish()
         httpd.shutdown()
+    return job, PASSES[0], list(FAILS), time.time() - t
 
 
 def main():
-    only = [a.split('=', 1)[1] for a in sys.argv if a.startswith('--only=')]
-    global SECTIONS
-    if only:
-        SECTIONS = tuple(x for x in SECTIONS if any(o.lower() in x[0].lower() for o in only))
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel='chrome', headless=not HEADED)
-        run_target(browser, 'docs/', os.path.join(ROOT, 'docs'))
-        run_target(browser, 'site/', os.path.join(ROOT, 'site'))
-        browser.close()
-    print('\n%d checks passed, %d failed' % (PASSES[0], len(FAILS)))
-    for x in FAILS:
+    arg = lambda name, fb=None: next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--%s=' % name)), fb)
+    jobs = jobs_for([a.split('=', 1)[1] for a in sys.argv if a.startswith('--only=')])
+    n = 1 if HEADED else min(int(arg('jobs', '8')), max(1, len(jobs)))
+    passed, fails, seen, times, t0 = 0, [], set(), [], time.time()
+    with multiprocessing.Pool(n, start_worker) as pool:      # each worker takes the next section when it is free
+        for job, ok, bad, secs in pool.imap_unordered(run_job, jobs, chunksize=1):
+            passed += ok
+            fails += bad
+            seen.add(job)
+            times.append((secs, '%s %s' % job))
+    for j in jobs:
+        if j not in seen:
+            fails.append('%s %s never ran' % j)
+    if not jobs:
+        fails.append('no section has that name')
+    print('slowest: ' + ', '.join('%s %.0f s' % (nm, sc) for sc, nm in sorted(times, reverse=True)[:4]))
+    print('\n%d checks passed, %d failed, %d sections, %.0f s' % (passed, len(fails), len(seen), time.time() - t0))
+    for x in fails:
         print('  ' + x)
-    sys.exit(1 if FAILS else 0)
+    sys.exit(1 if fails else 0)
 
 
 if __name__ == '__main__':
