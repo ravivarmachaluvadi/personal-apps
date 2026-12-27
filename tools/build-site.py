@@ -382,6 +382,7 @@ el = rd('site/event-log.html')
 el = with_nav(el, '<body>\n<main id="app">')
 el = rep(el, '<title>Event Log</title>',
          '<title>Event Log</title>\n<script src="config.js"></script>\n<script src="drive-sync.js"></script>')
+el = rep(el, '<script src="../docs/event-core.js"></script>', '<script src="event-core.js"></script>')   # its dates and states; Home loads it too
 assert "file:'event-log.json'" in el, 'anchor not found: event-log Drive store'
 assert 'cacheKey:\'eventlog.doc\'' in el, 'anchor not found: event-log cache key'
 assert 'innerHTML' not in el, 'event log must build DOM with h(), not innerHTML'
@@ -584,6 +585,11 @@ for _ic in json.load(open(os.path.join(DOCS, 'manifest.webmanifest'), encoding='
     assert os.path.isfile(os.path.join(DOCS, *_ic['src'].split('/'))), 'manifest icon missing (run tools/make-icons.py): ' + _ic['src']
 assert "navigator.serviceWorker.register('sw.js')" in _idx, 'launcher must register sw.js'
 assert "DriveStore.open({file:'home.json'" in _idx, "anchor not found: launcher's home.json Drive store"
+# Home shows what is due in Event Log: the same file and rules, but its own copy in the browser, never Event Log's
+assert "DriveStore.open({file:'event-log.json',cacheKey:'home.eventlog'" in _idx, "launcher: Event Log's file must be opened with Home's own cache key"
+assert "EventCore.follow(EV,'eventlog.doc'" in _idx and "EC.follow(STORE,'home.eventlog'" in rd('docs/event-log.html'), 'Home and Event Log must follow each other\'s copy'
+for _f in ('docs/index.html', 'docs/event-log.html'):
+    assert rd(_f).count('<script src="event-core.js"></script>') == 1, _f + ' must load event-core.js once'
 for _api in ('innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write'):
     assert _api not in _idx, 'launcher must build DOM with createElement/textContent, never ' + _api
 _decls = re.findall(r'^  function ([A-Za-z_$][\w$]*)\s*\(', _idx, re.M)
@@ -620,7 +626,7 @@ _pre = re.findall(r"'([^']+)'", _m.group(1))
 for _u in _pre:
     if _u != './':
         assert os.path.isfile(os.path.join(DOCS, *_u.split('/'))), 'sw.js PRECACHE names a missing file: ' + _u
-_missing = [f for f, _, _ in _nav_pages if f not in _pre] + [f for f in ('./', 'index.html', 'app-nav.js', 'drive-sync.js', 'config.js') if f not in _pre]
+_missing = [f for f, _, _ in _nav_pages if f not in _pre] + [f for f in ('./', 'index.html', 'app-nav.js', 'drive-sync.js', 'config.js', 'event-core.js') if f not in _pre]
 assert not _missing, 'sw.js PRECACHE must include every app and the shared files: missing ' + ', '.join(_missing)
 assert "url.origin !== self.location.origin" in _sw, 'sw.js must leave other sites (Google sign-in, Drive) alone'
 

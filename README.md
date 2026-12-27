@@ -76,7 +76,7 @@ On a phone: open the site, sign in, and use *Install app* (see [Home](#home-toda
 
 | Section | What it holds |
 |---|---|
-| Today | The to-do list: add (with an optional due date), tick, untick, delete with *Undo*, and *Paste a list* (one to-do per line; `-`, `*`, `1.` and `[ ]` bullets are dropped) |
+| Today | The to-do list: add (with an optional due date), tick, untick, delete with *Undo*, and *Paste a list* (one to-do per line; `-`, `*`, `1.` and `[ ]` bullets are dropped). Below it, *From Event Log*: what is overdue, due today or due in the next seven days |
 | Apps | The thirteen app cards; on a phone (560 px or narrower) two columns, icon and name only |
 | Learning | The Learning Hub on GitHub Pages and its seven tools |
 | Career | Portfolio, the Java practice website (Code Viewer's website copy on the Learning Hub) and the `java-interview-practice` repo |
@@ -95,6 +95,28 @@ On a phone: open the site, sign in, and use *Install app* (see [Home](#home-toda
   but it stays in the file. A page left open past midnight moves to the new day by itself.
 - Typed text reaches the page only through `textContent`; the build refuses every markup-string API in this
   page, as it does for Hack Shelf.
+
+### From Event Log
+
+Dates planned in [Event Log](#event-log-plan-tick-archive-look-up) show here too, so nobody has to open that page to
+find out what is due.
+
+| On Home | How it works |
+|---|---|
+| What is listed | Everything overdue, due today, and due in the next seven days, in date order; one line under it names what comes after that |
+| A repeat | At most two lines: its last missed date (*and 9 earlier*) and its next one, so a daily habit does not fill the list. Missed dates before the last one you ticked are not shown |
+| The tick | Marks it done in Event Log, with *Undo* for eight seconds. Later: Event Log → History → *Reopen* |
+| The title | Opens Event Log on that date (`event-log.html#ev=<id>`) |
+| Nothing planned | One line saying what would show here, and a link to add a date (`event-log.html#add`) |
+
+- The rules are Event Log's own: both pages load `docs/event-core.js`, so they cannot disagree on what is overdue.
+- Home opens `event-log.json` with a cache key of its own (`home.eventlog`) and never writes Event Log's
+  (`eventlog.doc`): two open pages writing one copy would lose changes. Instead each page looks into the other's copy
+  when it opens, when it comes back into view and as soon as that copy changes, and takes what is newer
+  (`EventCore.follow`). So a tick shows on the other page at once, also when signed out.
+- Reading writes nothing to Drive, and no `event-log.json` is made for someone who never used Event Log.
+- The dates of a repeat are records made half a year ahead. If Event Log was not opened for so long that they ran out,
+  Home makes the next ones itself.
 
 ### Install on a phone
 
@@ -117,7 +139,8 @@ registering `docs/sw.js` (every page registers it too, through `app-nav.js`). On
 runs the to-do list on a fixed date (2026-11-06): order, overdue, markup shown as text, tick and untick, delete
 and Undo, paste, reload, and the next day. It also checks every same-site link answers 200, that the external
 links are exactly the planned ones, the manifest and its icons, the service worker, and layout at 390 and
-1280 px in light and dark. `LAUNCHER_SHOTS=<folder>` saves a screenshot of each layout.
+1280 px in light and dark. `LAUNCHER_SHOTS=<folder>` saves a screenshot of each layout. The *From Event Log* list is
+checked by `tools/check-event-log.py`.
 
 ## Moving between apps: the strip, Home and Back
 
@@ -214,7 +237,7 @@ open with no signal too (a gym basement, a bus), on any device that has opened t
 
 | What | How |
 |---|---|
-| Saved in advance | When the worker installs: Home, the thirteen apps, Steady Pace, Flow Lens, `app-nav.js`, `drive-sync.js`, `config.js`, `sign.js`, the manifest, the icons and the Keycap Atlas starter set (`PRECACHE`; the build checks every name exists and every app is in it) |
+| Saved in advance | When the worker installs: Home, the thirteen apps, Steady Pace, Flow Lens, `app-nav.js`, `drive-sync.js`, `config.js`, `event-core.js`, `sign.js`, the manifest, the icons and the Keycap Atlas starter set (`PRECACHE`; the build checks every name exists and every app is in it) |
 | Saved on first use | Anything else on the site (Flow Lens's 5 MB Mermaid, the games), the first time it is opened online |
 | Online | Network first: you always get the newest version, and the saved copy is refreshed with it |
 | No answer | The saved copy, if the network fails or says nothing for 4 seconds; that slow answer still refreshes the copy when it comes. For 30 seconds after, a page's scripts and files take the saved copy at once, so they do not each wait 4 seconds again; opening a page always tries the network first |
@@ -387,6 +410,8 @@ the browser keeps drawing dark-scheme controls (Dumbbell Dojo's day names were w
   need a Clock app that supports it (Google Clock and Samsung Clock do). Untested on real hardware so far.
 - **Notifications**: Android Chrome shows the Spine Bell, Tally Board, Dumbbell Dojo and Event Log banners
   through `docs/sw.js` (Android refuses page-level notifications).
+- **A date, not a countdown** (a bill, a renewal, an appointment): Event Log's *Put on my calendar* hands it to your
+  calendar app, which does ring with the phone in your pocket, on Android and iPhone alike.
 - **iPhone sound**: Safari gives web audio the "ambient" session, which the ring/silent switch mutes, and after a
   locked screen, a call or another app's sound it leaves the sound "interrupted". All four timers (Asana Rounds,
   Spine Bell, Dumbbell Dojo's rest bell, Time Took's ring) wake interrupted sound on a tap, on return to the page and before the bell.
@@ -449,7 +474,9 @@ did that happen* — discrete dated events with a lifecycle. The two do not shar
 
 Every event belongs to a type you define yourself: name, 1–3 character code, colour, and how long its resolved
 events stay in the active views. A type marked **log only** is for things you record after the fact (a test
-result); its events are created already done and it cannot carry a repeat.
+result): an event dated today or earlier is saved as already done, and the type cannot carry a repeat. A date still to
+come is planned whatever its type (until December 2026 it was saved as done, so it never showed as due). The form says
+which of the two will happen before you press *Add*.
 
 ### The three states, and the one that is not stored
 
@@ -460,8 +487,10 @@ fact, and would churn the merge on every device for no information.
 
 ### Archiving replaces purging
 
-Resolved and missed events drop out of Today, Calendar and Timeline once they are older than the archive
-window (default 30 days, overridable per type and per event, `Never` allowed), and live on in **History**,
+Resolved events, and missed dates of a repeat, drop out of Today, Calendar and Timeline once they are older than the
+archive window (default 30 days, overridable per type and per event, `Never` allowed). A **one-off date you missed does
+not**: the licence still has to be renewed, so it stays under *Overdue* until you tick or skip it. What has left lives on
+in **History**,
 which is searchable by text, type, state and any from/to date range. **Nothing is ever deleted automatically.** Deleting is
 always a button you press.
 
@@ -494,13 +523,42 @@ untouched, unpinned** occurrences of the old revision and generates the new revi
 you already ticked, skipped or edited by hand is never touched — history is immutable. A rule you delete
 leaves its history behind; a second button deletes that too.
 
+A generated date is stamped `updatedAt: 1`, the oldest possible. When two copies meet, the newest stamp wins, so a date
+that one device has only just worked out can never undo the tick you gave the same date on another.
+
+### Put on my calendar
+
+Every planned date and every repeat (Types tab) has a **Put on my calendar** button, and it is offered right after you
+add one. Choose when to be reminded (on the day, or 1, 3 or 7 days before) and at what time; for a repeat, the whole
+repeat or only this date. The preview says exactly what your calendar will get.
+
+- *Open Google Calendar* is an ordinary link that opens Google Calendar with everything filled in. **Press Save there.**
+  The page has no access to your calendar: it asks for no permission, and it cannot see whether you saved, or change or
+  delete the entry later. The row says *sent to calendar*, or *calendar has the old date* once you move it.
+- *Calendar file* is the same entry as an `.ics` file with an alarm, for Apple Calendar and others.
+- The entry holds the title, when it is due and a link back to tick it off. Your note is left out: the text travels in a
+  web address.
+- Google's own notification comes 30 minutes before the entry by default; a link cannot set that.
+
+What Google Calendar does with a repeat in such a link was tried in the real thing on 27 December 2026 (nothing saved):
+
+| Repeat | Google Calendar shows | What Event Log sends |
+|---|---|---|
+| Every N days, weekly, monthly on a day, yearly | The same repeat | The same repeat |
+| The last day of the month (`BYMONTHDAY=-1`) | *Monthly on day 31*, which leaves out the short months | The 28th: early, never late |
+| The 29th to 31st, or the last day where there is none | *Unsupported recurrence* | The 28th: early, never late |
+| Some days before the 1st to 7th | (never the same day of the month) | A fixed day of the month before, at least that many days ahead |
+| Every second week on several days, some of them moved into another week | Depends on where your week starts | Not offered; one date at a time |
+
+An all-day entry would be announced at 5 pm the day before, so Event Log always sends a timed one.
+
 ### Reminders
 
 Both switched **off** by default, in Settings.
 
 - **Browser notifications** reuse `docs/sw.js`. One banner per day per device. They only fire while the page is
   open — a static page cannot wake itself in the background.
-- **Calendar export** writes an `.ics` (one `VEVENT` per occurrence, never an `RRULE`, stable `UID` so
+- **Calendar export**, for many dates at once, writes an `.ics` (one `VEVENT` per occurrence, never an `RRULE`, stable `UID` so
   re-importing updates rather than duplicates). Import it and your phone's own calendar owns the alarm, which
   is the only thing that rings with the phone in your pocket.
 
@@ -509,6 +567,16 @@ Both switched **off** by default, in Settings.
 Settings → Developer → **Pretend today is**. Stored in `localStorage` only, never in Drive, with a banner while
 it is on. Every view, the archive derivation and the generator all read `today()`, so one date change exercises
 all three.
+
+### Checking it
+
+`python tools/check-event-log.py` (about 20 seconds, headless Chrome, a fixed date, nothing reaches Google) drives both
+the built page and `site/event-log.html`: everyday use, log-only types, overdue and archiving, the calendar dialog, the
+file, links to a date, and the layout at 390 and 1280 px in light and dark. It also drives Home's list: order, tick and
+undo, both pages open at once, a pretend Drive, an old copy in the browser, and the installed app. Every repeating entry
+is unrolled by `python-dateutil`, which shares no code with the page, and compared with the page's own dates (about 1,500
+combinations): never late, never missing, at most three days early. `--only=home` runs part of it;
+`EVENTLOG_SHOTS=<folder>` saves screenshots.
 
 ## Dumbbell Dojo notes (after the 2026-09-14 review)
 
@@ -1241,6 +1309,8 @@ the old `Documents/FromClaude/FromClaude/Personal` folder and are linked from th
   back to browser-only storage when `drive-sync.js` is absent, so it opens straight from the filesystem. The
   build only injects the two script tags, then asserts the store is wired, that the page uses no `innerHTML`,
   and that no function is declared twice (a duplicate is hoisted over the first and wins silently).
+- `docs/event-core.js` — Event Log's dates, states, repeats and calendar entries, shared with Home's *From Event Log*
+  list; not built. The source page loads it as `../docs/event-core.js`, which the build points at `event-core.js`.
 - `site/hack-shelf.html` — page source, built exactly like Event Log. Because it renders text and code you typed,
   the build refuses every markup-string API (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`),
   where Event Log's build refuses only `innerHTML`.
@@ -1277,6 +1347,8 @@ the old `Documents/FromClaude/FromClaude/Personal` folder and are linked from th
 - `docs/manifest.webmanifest`, `docs/icons/` — what makes the site installable; `tools/make-icons.py` redraws
   the icons.
 - `tools/check-launcher.py` — Home's checker (see *Testing* in the Home section).
+- `tools/check-event-log.py` — Event Log's checker, and that of Home's *From Event Log* list (see *Checking it* in the
+  Event Log section). Needs `pip install python-dateutil`; its pretend Drive is the one in `check-dumbbell-dojo.py`.
 - `seed/shortcuts.txt`, `seed/build-seed.mjs` — the starter shortcut set and its builder.
 - `seed/ocr-notebook-to-csv.py` — turns OCR text of a scanned password notebook into the vault's import CSV.
 - `seed/text-notebook-to-csv.py` — the same for a notebook already typed as plain text (blank line between

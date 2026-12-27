@@ -26,7 +26,7 @@
  */
 var CACHE = 'personal-apps-pages-v1';
 var PRECACHE = [
-  './', 'index.html', 'app-nav.js', 'drive-sync.js', 'config.js', 'sign.js', 'manifest.webmanifest',
+  './', 'index.html', 'app-nav.js', 'drive-sync.js', 'config.js', 'event-core.js', 'sign.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'data/keycap-atlas.json',
   'asana-rounds.html', 'drop-tray.html', 'strongroom.html', 'hack-shelf.html', 'shoebox.html',
   'tally-board.html', 'spine-bell.html', 'dumbbell-dojo.html', 'keycap-atlas.html', 'event-log.html',

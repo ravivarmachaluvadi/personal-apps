@@ -279,6 +279,13 @@
         });
       };
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', keep); else keep();
+      /* and those Home adds as it goes (what is due in Event Log): the ones above no longer have a target */
+      document.addEventListener('click', function (ev) {
+        var a = ev.target && ev.target.closest && ev.target.closest('a[href][target="_blank"]');
+        if (!a || nav.contains(a) || a.origin !== location.origin) return;
+        a.removeAttribute('target');
+        follow(a, ev);
+      });
     }
   }
 

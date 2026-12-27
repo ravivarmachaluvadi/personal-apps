@@ -109,6 +109,8 @@ label.ck .hint{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .pill.missed{background:var(--danger-soft);color:var(--danger)}
 .pill.cancelled{background:var(--surface-2);color:var(--faint)}
 .pill.keep{background:var(--accent-soft);color:var(--accent)}
+.ev.hit{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.stale{color:var(--warn);font-weight:600}
 .cal-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .cal-head h2{margin:0;flex:1 1 auto}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
@@ -141,6 +143,10 @@ label.ck .hint{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .banner{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn);border-radius:12px;padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(16px);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font:600 13.5px Figtree,system-ui,sans-serif;opacity:0;pointer-events:none;transition:.18s;z-index:60;max-width:88vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+/* a message with something to do next: wider, tappable, and up for longer */
+.toast.act{display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);padding:7px 8px 7px 16px;border-radius:14px;text-align:left}
+.toast.act.on{pointer-events:auto}
+.toast.act button{flex:none;font:600 13.5px Figtree,system-ui,sans-serif;border:0;border-radius:9px;background:var(--accent);color:var(--accent-ink);padding:8px 12px;min-height:36px;cursor:pointer}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);padding:0;max-width:min(580px,94vw);width:100%;box-shadow:var(--shadow);max-height:88vh;overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:rgba(10,12,16,.5)}
 .dlg{padding:18px 20px 20px;display:grid;gap:13px}
@@ -148,10 +154,13 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
 .dlg h3{font:500 11.5px "DM Mono",ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);margin:6px 0 0}
 /* a long dialog scrolls, so its title and its action row are pinned: otherwise the
    only way out of Settings is to scroll to the bottom, or guess that Esc works */
-.dlgh{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:3;background:var(--surface);margin:-18px -20px 0;padding:15px 20px 10px;border-bottom:1px solid var(--line)}
+.dlg h2.dlgh{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:3;background:var(--surface);margin:-18px -20px 0;padding:15px 20px 10px;border-bottom:1px solid var(--line)}
 .btn.x{padding:3px 10px;font-size:15px;line-height:1.3;min-height:30px;color:var(--muted)}
 .dlg .end{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:0;z-index:3;background:var(--surface);margin:0 -20px -20px;padding:12px 20px;border-top:1px solid var(--line)}
 .dlg .esc{color:var(--faint);font-size:12.5px;margin-right:auto;align-self:center}
+.cdprev{background:var(--surface-2);border-radius:10px;padding:11px 13px;display:grid;gap:3px;overflow-wrap:anywhere}
+.cdprev span{color:var(--muted);font-size:13.5px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .prev{background:var(--surface-2);border-radius:10px;padding:9px 12px;font:13px "DM Mono",ui-monospace,monospace;color:var(--muted);line-height:1.7;overflow-wrap:anywhere}
 .tcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 15px}
 .tcard .hd{display:flex;gap:10px;align-items:center;margin-bottom:8px}
@@ -304,7 +313,7 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
           <div class="fld" style="flex:0 0 160px"><label for="tArch">Archive after</label><select id="tArch"></select></div>
         </div>
         <div class="fld"><label>Colour</label><div class="sw" id="tColor"></div></div>
-        <label class="ck"><input type="checkbox" id="tPlan" checked><span>Can be planned ahead<span class="hint">Turn this off for things you only record after the fact, like a test result.</span></span></label>
+        <label class="ck"><input type="checkbox" id="tPlan" checked><span>Can be planned ahead<span class="hint">Turn this off for things you only record after the fact, like a test result: they are saved as already done. A date still to come is planned all the same.</span></span></label>
         <div class="row"><button class="btn pri" id="tAdd" type="button">Add type</button></div>
       </div>
     </details>
@@ -405,13 +414,35 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
   </div>
 </form></dialog>
 
+<dialog id="calDlg"><div class="dlg">
+  <h2 class="dlgh"><span>Put on my calendar</span><button class="btn quiet x" type="button" id="cdX" aria-label="Close">&#10005;</button></h2>
+  <div><b id="cdWhat"></b><div class="foot" id="cdWhen" style="margin:2px 0 0"></div></div>
+  <div class="seg" id="cdScope" style="justify-self:start">
+    <button type="button" data-s="all">Every time</button>
+    <button type="button" data-s="one"></button>
+  </div>
+  <div class="fld"><label>Remind me</label><div class="chips" id="cdLead">
+    <button type="button" data-l="0">On the day</button>
+    <button type="button" data-l="1">1 day before</button>
+    <button type="button" data-l="3">3 days before</button>
+    <button type="button" data-l="7">1 week before</button>
+  </div></div>
+  <div class="fld" style="max-width:140px"><label for="cdTime">At</label><input type="time" id="cdTime"></div>
+  <div class="cdprev" id="cdPrev" aria-live="polite"></div>
+  <div class="end">
+    <span class="foot" id="cdHow" style="flex:1 1 100%;margin:0">Google Calendar opens with this filled in: press <b>Save</b> there. The file is for Apple Calendar and others.</span>
+    <button class="btn" type="button" id="cdFile">Calendar file</button>
+    <a class="btn pri" id="cdGo" target="_blank" rel="noopener">Open Google Calendar</a>
+  </div>
+</div></dialog>
+
 <dialog id="settings"><div class="dlg">
   <h2 class="dlgh"><span>Settings</span><button class="btn quiet x" type="button" id="sX" aria-label="Close settings">&#10005;</button></h2>
   <h3>Reminders</h3>
-  <label class="ck"><input type="checkbox" id="sNotify"><span>Browser notifications<span class="hint">Banners only appear while this page is open. For an alarm that rings with the phone in your pocket, use the calendar export below &mdash; your phone&rsquo;s own calendar app owns the alarm and keeps working whether this page is open or not.</span></span></label>
+  <label class="ck"><input type="checkbox" id="sNotify"><span>Browser notifications<span class="hint">Banners only appear while this page is open. For a reminder that rings with the phone in your pocket, press <b>Put on my calendar</b> on a date or a repeat &mdash; your calendar app then does the reminding, whether this page is open or not. Home lists what is due as well.</span></span></label>
   <div class="row"><button class="btn sm" id="sNotifyTest" type="button">Send a test notification</button><span class="foot" id="sNotifyState"></span></div>
   <h3>Calendar file</h3>
-  <label class="ck"><input type="checkbox" id="sIcs"><span>Enable .ics export<span class="hint">Adds download buttons that hand your planned events to Google Calendar, Apple Calendar or Outlook.</span></span></label>
+  <label class="ck"><input type="checkbox" id="sIcs"><span>Enable .ics export<span class="hint">For many dates at once: adds download buttons that hand your planned events to Google Calendar, Apple Calendar or Outlook.</span></span></label>
   <label class="ck"><input type="checkbox" id="sIcsAlarm"><span>Include an alarm in exported events<span class="hint">12 hours before an all-day event, 1 hour before a timed one.</span></span></label>
   <div class="row"><button class="btn sm" id="sIcsNext" type="button">Download the next 180 days</button><button class="btn sm" id="sIcsAll" type="button">Download everything ahead</button></div>
   <h3>Archive</h3>
@@ -419,7 +450,7 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
     <div class="fld" style="flex:1 1 170px"><label for="sArch">Move to History after</label><select id="sArch"></select></div>
     <div class="fld" style="flex:1 1 170px"><label for="sHorizon">Generate repeats ahead</label><select id="sHorizon"></select></div>
   </div>
-  <span class="foot">Archived events leave Today, Calendar and Timeline but stay in History and stay in the file. Nothing is ever deleted unless you delete it.</span>
+  <span class="foot">Archived events leave Today, Calendar and Timeline but stay in History and stay in the file. A one-off date you missed stays under Overdue until you tick or skip it. Nothing is ever deleted unless you delete it.</span>
   <h3>Appearance</h3>
   <div class="seg" id="sTheme">
     <button type="button" data-t="auto" class="on">Auto</button>
@@ -448,29 +479,23 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
 </div></dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="event-core.js"></script>
 <script>
 (function(){
   'use strict';
   function $(s){return document.querySelector(s);}
 
   /* ---------- dates: every date in this app is a local YYYY-MM-DD string ---------- */
-  var WDL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-  var MOL=['January','February','March','April','May','June','July','August','September','October','November','December'];
-  var MOS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  function pad(n){return n<10?'0'+n:''+n;}
-  function keyOf(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
-  function toDate(k){var p=String(k).split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
-  function addDays(k,n){var d=toDate(k);d.setDate(d.getDate()+n);return keyOf(d);}
-  function diffDays(a,b){return Math.round((toDate(b)-toDate(a))/86400000);}
-  function weekStart(k){var d=toDate(k);var dow=(d.getDay()+6)%7;return addDays(k,-dow);}
-  function daysInMonth(y,m0){return new Date(y,m0+1,0).getDate();}
+  /* the date arithmetic, the states and the repeats are in docs/event-core.js, because Home needs them too */
+  var EC=EventCore,WDL=EC.WDL,MOL=EC.MOL,MOS=EC.MOS,DATE_RE=EC.DATE_RE,pad=EC.pad,keyOf=EC.keyOf,toDate=EC.toDate,addDays=EC.addDays,
+    diffDays=EC.diffDays,weekStart=EC.weekStart,daysInMonth=EC.daysInMonth,byDate=EC.byDate,byTime=EC.byTime,nextDates=EC.nextDates;
   function fmtLong(k){var d=toDate(k);return WDL[d.getDay()]+' '+d.getDate()+' '+MOL[d.getMonth()];}
   function fmtShort(k){var d=toDate(k);return d.getDate()+' '+MOS[d.getMonth()]+' '+d.getFullYear();}
+  function fmtDay(k){return WDL[toDate(k).getDay()].slice(0,3)+' '+fmtShort(k);}
   function rel(k){var n=diffDays(today(),k);if(n===0)return 'today';if(n===1)return 'tomorrow';if(n===-1)return 'yesterday';return n>0?'in '+n+' days':(-n)+' days ago';}
   function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
   function copy(o){return JSON.parse(JSON.stringify(o));}
 
-  var DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
   var FAKE='';
   try{FAKE=localStorage.getItem('eventlog.faketoday')||'';}catch(e){}
   if(!DATE_RE.test(FAKE))FAKE='';
@@ -482,6 +507,9 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
 
   /* ---------- store ---------- */
   var ITEMS={},BOOTED=false;
+  var core=EC.make({items:function(){return ITEMS;},today:today});
+  var types=core.types,rules=core.rules,events=core.events,typeById=core.typeById,typeOf=core.typeOf,ruleOf=core.ruleOf,
+    getSettings=core.getSettings,stateOf=core.stateOf,isArchived=core.isArchived;
   function localFallback(){
     var K='eventlog.local',d=null;
     try{d=JSON.parse(localStorage.getItem(K));}catch(e){}
@@ -493,7 +521,7 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
   var STORE=(window.DriveStore
     ? DriveStore.open({file:'event-log.json',cacheKey:'eventlog.doc',
         empty:function(){return {v:1,app:'event-log',items:{}};},
-        onChange:function(doc,src){ITEMS=doc.items;if(src==='remote'&&BOOTED){reconcileAll();renderAll();}}})
+        onChange:function(doc,src){ITEMS=doc.items;if(src==='remote'&&BOOTED){reconcileAll();renderAll();if(goId&&ITEMS[goId])showEv();}}})
     : localFallback());
   ITEMS=STORE.doc.items;
   function put(it){it.updatedAt=Date.now();STORE.mutate(function(d){d.items[it.id]=it;});renderAll();}
@@ -505,21 +533,9 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
   function mountSync(el){if(window.DriveStore)DriveStore.mountStatus(el,STORE);else el.textContent='Saved in this browser only';}
 
   /* ---------- accessors ---------- */
-  function live(kind){var out=[];Object.keys(ITEMS).forEach(function(k){var it=ITEMS[k];if(it&&!it.deleted&&it.kind===kind)out.push(it);});return out;}
-  function types(){return live('type').sort(function(a,b){return (a.order||0)-(b.order||0)||String(a.name||'').localeCompare(String(b.name||''));});}
-  function rules(){return live('rule');}
-  function events(){return live('event');}
-  function typeById(id){var t=ITEMS[id];return (t&&!t.deleted&&t.kind==='type')?t:null;}
-  function typeOf(e){return typeById(e.typeId);}
-  function ruleOf(e){if(!e.ruleId)return null;var r=ITEMS[e.ruleId];return (r&&!r.deleted&&r.kind==='rule')?r:null;}
   function tcolor(t){return 'var(--c'+((t&&t.color)||0)+')';}
   function tcode(t){return t?(t.code||mono(t.name)):'\u2014';}
-  function byDate(a,b){return a.date<b.date?-1:a.date>b.date?1:byTime(a,b);}
-  function byTime(a,b){var x=a.time||'99:99',y=b.time||'99:99';return x<y?-1:x>y?1:String(a.title||'').localeCompare(String(b.title||''));}
-
   /* ---------- settings (an ordinary item, because drive-sync only merges items) ---------- */
-  var SDEF={notify:false,notifyHour:8,ics:false,icsAlarm:false,archiveDays:30,horizonDays:180,theme:'auto'};
-  function getSettings(){var s=ITEMS.settings,o={};Object.keys(SDEF).forEach(function(k){o[k]=(s&&!s.deleted&&s[k]!==undefined)?s[k]:SDEF[k];});return o;}
   function setSetting(k,v){var o=getSettings();o[k]=v;o.id='settings';o.kind='settings';put(o);}
   /* the header sun/moon shows the theme a tap switches to; it writes the same Settings theme as the gear menu */
   var darkQ=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
@@ -531,144 +547,14 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
     p.setAttribute('d',dark?THEME_ICON.sun:THEME_ICON.moon);svg.appendChild(p);while(b.firstChild)b.removeChild(b.firstChild);b.appendChild(svg);b.setAttribute('aria-label',label);b.title=label;}
   function applyTheme(){var t=getSettings().theme;if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);paintThemeBtn();}
 
-  /* ---------- derived state: nothing here ever writes ---------- */
-  function stateOf(e){if(e.state==='done')return 'done';if(e.state==='cancelled')return 'cancelled';return e.date<today()?'missed':'planned';}
-  function effArchiveDays(e){
-    if(e.archiveDays!==null&&e.archiveDays!==undefined)return e.archiveDays;
-    var t=typeOf(e);if(t&&t.archiveDays!==null&&t.archiveDays!==undefined)return t.archiveDays;
-    return getSettings().archiveDays;
-  }
-  function archiveAnchor(e){
-    if(e.state==='done'||e.state==='cancelled')return e.doneAt?keyOf(new Date(e.doneAt)):e.date;
-    return e.date;
-  }
-  function isArchived(e){
-    if(e.keep)return false;
-    var d=effArchiveDays(e);if(d<0)return false;
-    if(e.state==='planned'&&e.date>=today())return false;
-    return addDays(archiveAnchor(e),d)<=today();
-  }
   function archivedCount(){var n=0;events().forEach(function(e){if(isArchived(e))n++;});return n;}
-
-  /* ---------- recurrence: pure, no store access ---------- */
-  var GUARD=4000,MAX_PER_RULE=400,MAX_TOTAL=2000;
-  function nextDates(rule,fromKey,toKey,limit){
-    var out=[];
-    if(!rule||!rule.start)return out;
-    var start=rule.start;
-    var stop=(rule.until&&rule.until<toKey)?rule.until:toKey;
-    if(stop<start)return out;
-    var cap=(+rule.count>0)?+rule.count:0, made=0;
-    var n=Math.max(1,Math.min(365,+rule.n||1));
-    var i,k,key,day,dim;
-    if(rule.freq==='weekly'){
-      var wd=(rule.wd&&rule.wd.length)?rule.wd:[toDate(start).getDay()];
-      var anchor=weekStart(start),w=anchor;
-      for(i=0;i<GUARD&&w<=stop;i++){
-        if(Math.round(diffDays(anchor,w)/7)%n===0){
-          for(var j=0;j<7;j++){
-            var d=addDays(w,j);
-            if(d<start)continue;
-            if(d>stop)break;
-            if(wd.indexOf(toDate(d).getDay())<0)continue;
-            if(cap&&made>=cap)return out;
-            made++;
-            if(d>=fromKey){out.push(d);if(out.length>=limit)return out;}
-          }
-        }
-        w=addDays(w,7);
-      }
-      return out;
-    }
-    if(rule.freq==='monthly'){
-      var sd=toDate(start),y0=sd.getFullYear(),m0=sd.getMonth();
-      var dom=(rule.dom===-1)?-1:Math.max(1,Math.min(31,+rule.dom||sd.getDate()));
-      for(i=0;i<GUARD;i++){
-        var mm=m0+i*n, yy=y0+Math.floor(mm/12), m2=((mm%12)+12)%12;
-        dim=daysInMonth(yy,m2);
-        if(dom===-1)day=dim;
-        else if(dom<=dim)day=dom;
-        else if(rule.clamp==='skip'){ if(yy>y0+200)break; continue; }
-        else day=dim;
-        key=yy+'-'+pad(m2+1)+'-'+pad(day);
-        if(key>stop)break;
-        if(key<start)continue;
-        if(cap&&made>=cap)break;
-        made++;
-        if(key>=fromKey){out.push(key);if(out.length>=limit)return out;}
-      }
-      return out;
-    }
-    if(rule.freq==='yearly'){
-      var sy=toDate(start),y1=sy.getFullYear();
-      var mo=(rule.month===undefined||rule.month===null)?sy.getMonth():+rule.month;
-      var dy=Math.max(1,Math.min(31,+rule.day||sy.getDate()));
-      for(i=0;i<GUARD;i++){
-        var yy2=y1+i*n;
-        dim=daysInMonth(yy2,mo);
-        if(dy<=dim)day=dy;
-        else if(rule.clamp==='skip'){ if(yy2>y1+400)break; continue; }
-        else day=dim;
-        key=yy2+'-'+pad(mo+1)+'-'+pad(day);
-        if(key>stop)break;
-        if(key<start)continue;
-        if(cap&&made>=cap)break;
-        made++;
-        if(key>=fromKey){out.push(key);if(out.length>=limit)return out;}
-      }
-      return out;
-    }
-    k=start;
-    for(i=0;i<GUARD&&k<=stop;i++){
-      if(cap&&made>=cap)break;
-      made++;
-      if(k>=fromKey){out.push(k);if(out.length>=limit)return out;}
-      k=addDays(k,n);
-    }
-    return out;
-  }
 
   /* ---------- generation and reconciliation ---------- */
   var capHit=false;
-  function occId(r,seq){return 'o-'+r.id+'-'+(+r.rev||1)+'-'+seq;}
-  function sweepable(e,r){
-    return e.kind==='event'&&!e.deleted&&e.gen&&e.ruleId===r.id
-      &&(+e.rev||0)<(+r.rev||1)&&e.state==='planned'
-      &&e.date>=today()&&!e.touched&&!e.keep;
-  }
-  function orphaned(e){
-    return e.kind==='event'&&!e.deleted&&e.gen&&e.ruleId&&!ruleOf(e)
-      &&e.state==='planned'&&e.date>=today()&&!e.touched&&!e.keep;
-  }
   function reconcileAll(){
     if(!storeReady())return;
-    var writes=[],now=Date.now(),rs=rules();
-    Object.keys(ITEMS).forEach(function(k){
-      var e=ITEMS[k];
-      if(!e||e.kind!=='event'||e.deleted)return;
-      var hit=orphaned(e);
-      if(!hit)for(var i=0;i<rs.length;i++){if(sweepable(e,rs[i])){hit=true;break;}}
-      if(hit)writes.push({id:e.id,kind:'event',deleted:true,updatedAt:now});
-    });
-    var dead={};writes.forEach(function(w){dead[w.id]=1;});
-    var s=getSettings(),from=today(),to=addDays(from,Math.max(30,Math.min(730,s.horizonDays)));
-    var liveCount=events().length;
-    capHit=false;
-    rs.forEach(function(r){
-      if(r.paused)return;
-      var dates=nextDates(r,from,to,MAX_PER_RULE+1);
-      if(dates.length>MAX_PER_RULE){dates=dates.slice(0,MAX_PER_RULE);capHit=true;}
-      for(var i=0;i<dates.length;i++){
-        if(liveCount+writes.length>=MAX_TOTAL){capHit=true;return;}
-        var id=occId(r,dates[i]);
-        if(ITEMS[id]||dead[id])continue;
-        writes.push({id:id,kind:'event',typeId:r.typeId,title:r.title,date:dates[i],
-          time:r.time||'',state:'planned',note:r.note||'',doneAt:null,
-          ruleId:r.id,rev:(+r.rev||1),seq:dates[i],gen:true,touched:false,keep:false,
-          archiveDays:null,icsSeq:0});
-      }
-    });
-    if(writes.length)putQuiet(writes);
+    var r=core.reconcile();capHit=r.capHit;
+    if(r.writes.length)STORE.mutate(function(d){r.writes.forEach(function(w){d.items[w.id]=w;});});
   }
   function sweepRuleAll(r){
     var out=[],now=Date.now();
@@ -707,7 +593,11 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
   }
   function mono(name){var w=String(name||'?').trim().split(/\s+/);return (w.length>1?w[0][0]+w[1][0]:String(name||'?').slice(0,2)).toUpperCase();}
   var tTimer=null;
-  function toast(msg){var t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(tTimer);tTimer=setTimeout(function(){t.classList.remove('on');},2300);}
+  function toast(msg,label,act){
+    var t=$('#toast');clear(t);t.appendChild(h('span',{text:msg}));t.classList.toggle('act',!!act);
+    if(act)t.appendChild(h('button',{type:'button',text:label,onclick:function(){t.classList.remove('on');act();}}));
+    t.classList.add('on');clearTimeout(tTimer);tTimer=setTimeout(function(){t.classList.remove('on');},act?9000:msg.length>60?5000:2300);
+  }
   function colorPicker(container,count,cur,onPick){
     clear(container);
     for(var i=0;i<count;i++)(function(i){
@@ -725,7 +615,22 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
   var HORIZON=[['30','30 days'],['90','90 days'],['180','180 days'],['365','1 year']];
 
   /* ---------- event actions ---------- */
-  function setState(e,st){var c=copy(e);c.state=st;c.doneAt=(st==='planned')?null:Date.now();put(c);}
+  function setState(e,st){
+    put(EC.withState(e,st));
+    /* only what this page sent, and only a reminder that is still to come: the page cannot delete it there */
+    if(st!=='planned'&&e.cal&&e.cal.on>=today())toast((st==='done'?'Done. ':'Skipped. ')+'If you saved its reminder in your calendar, delete it there.');
+  }
+  /* A date still to come is always planned. "Log only" types are saved as done, but that is for what has happened:
+     an appointment next week saved as done would never be shown as due. */
+  function plannedOn(ty,date){return !ty||ty.plannable!==false||date>today();}
+  function addEvent(typeId,title,date,time,note){
+    var planned=plannedOn(typeById(typeId),date);
+    var e={id:uid('e'),kind:'event',typeId:typeId,title:title,date:date,time:time||'',state:planned?'planned':'done',note:note||'',
+      doneAt:planned?null:Date.now(),ruleId:'',rev:0,seq:'',gen:false,touched:false,keep:false,archiveDays:null,icsSeq:0};
+    put(e);
+    if(date>today())toast('Added for '+fmtDay(date),'Put on my calendar',function(){openCal(ITEMS[e.id]||e);});
+    else toast(planned?'Added':'Added as done');
+  }
   function toggleKeep(e){var c=copy(e);c.keep=!c.keep;put(c);toast(c.keep?'Kept in Today':'Unpinned');}
   function moveTo(e,date){var c=copy(e);c.date=date;if(c.gen)c.touched=true;c.icsSeq=(+c.icsSeq||0)+1;put(c);toast('Moved to '+fmtShort(date));}
   function moveControl(e){
@@ -743,7 +648,7 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
   function evRow(e,opts){
     opts=opts||{};
     var t=typeOf(e),st=stateOf(e);
-    var row=h('div',{class:'ev'});
+    var row=h('div',{class:'ev','data-id':e.id});
     row.appendChild(h('div',{class:'mg',style:'background:'+tcolor(t),title:t?t.name:'No type'},[tcode(t)]));
     var body=h('div',{class:'body'});
     body.appendChild(h('div',{class:'ttl',text:e.title||'(untitled)'}));
@@ -760,7 +665,7 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
     if(e.note)bits.push(e.note);
     if(e.gen)bits.push(ruleOf(e)?'repeats':'was part of a repeat that has been removed');
     if(isArchived(e))bits.push('archived');
-    body.appendChild(h('div',{class:'sub',text:bits.join(' \u00b7 ')}));
+    body.appendChild(h('div',{class:'sub'},[bits.join(' \u00b7 ')].concat(calNote(e,bits.length))));
     row.appendChild(body);
     row.appendChild(h('span',{class:'pill '+st,text:st}));
     if(e.keep)row.appendChild(h('span',{class:'pill keep',text:'kept'}));
@@ -770,6 +675,7 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
       acts.appendChild(h('button',{class:'btn sm',type:'button',text:'Skip',onclick:function(){setState(e,'cancelled');}}));
       if(e.date!==today())acts.appendChild(h('button',{class:'btn sm',type:'button',text:'To today',onclick:function(){moveTo(e,today());}}));
       acts.appendChild(moveControl(e));
+      if(st==='planned')acts.appendChild(calBtn(e));
     }else{
       acts.appendChild(h('button',{class:'btn sm',type:'button',text:'Reopen',onclick:function(){setState(e,'planned');}}));
       acts.appendChild(h('button',{class:'btn sm quiet',type:'button',text:e.keep?'Unpin':'Keep',onclick:function(){toggleKeep(e);}}));
@@ -853,7 +759,7 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
     });
     var f=$('#todayFoot');clear(f);
     var ac=archivedCount();
-    if(ac)f.appendChild(h('span',{},[String(ac)+' resolved event'+(ac===1?'':'s')+' moved to ',
+    if(ac)f.appendChild(h('span',{},[String(ac)+' older event'+(ac===1?'':'s')+' moved to ',
       h('button',{type:'button',text:'History',onclick:function(){showTab('history');}}),'.']));
     var n=$('#nToday'),c=over.length+now.length;
     n.textContent=String(c);n.hidden=!c;n.className='n'+(over.length?' warn':'');
@@ -1006,7 +912,8 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
         (ad===null||ad===undefined?'default':(ad<0?'never':ad+' days'))}));
       rules().filter(function(r){return r.typeId===ty.id;}).forEach(function(r){
         card.appendChild(h('div',{class:'rule'},[
-          h('span',{class:'txt'},[h('b',{text:r.title||ty.name}),' \u2014 '+ruleText(r)]),
+          h('span',{class:'txt'},[h('b',{text:r.title||ty.name}),' \u2014 '+ruleText(r)].concat(calNote(r,1))),
+          r.paused?null:calBtn(r),
           h('button',{class:'btn sm quiet',type:'button',text:r.paused?'Resume':'Pause',onclick:function(){
             var c=copy(r);c.paused=!c.paused;put(c);reconcileAll();renderAll();}}),
           h('button',{class:'btn sm',type:'button',text:'Edit',onclick:function(){openRule(r);}}),
@@ -1100,6 +1007,7 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
       out.push(h('button',{class:'btn sm pri',type:'button',text:'Done',onclick:function(){setState(e,'done');}}));
       out.push(h('button',{class:'btn sm',type:'button',text:'Skip',onclick:function(){setState(e,'cancelled');}}));
     }else out.push(h('button',{class:'btn sm quiet',type:'button',text:'Reopen',onclick:function(){setState(e,'planned');}}));
+    if(st==='planned')out.push(calBtn(e));
     out.push(h('button',{class:'btn sm quiet',type:'button',text:e.keep?'Unpin':'Keep',onclick:function(){toggleKeep(e);}}));
     out.push(confirmBtn('Delete','Yes',function(){remove(e.id);}));
     return out;
@@ -1219,11 +1127,20 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
       .replace(/\r\n|\r|\n/g,'\\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
   }
   function icsDate(k){return k.replace(/-/g,'');}
-  function tzName(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){return '';}}
+  /* Chrome still gives India's time zone its old name; calendars are given the current one */
+  function tzName(){try{return (Intl.DateTimeFormat().resolvedOptions().timeZone||'').replace('Asia/Calcutta','Asia/Kolkata');}catch(e){return '';}}
+  function icsStamp(){return new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');}
+  var ICS_TOP=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Personal Apps//Event Log//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+  /* one reminder, as made by EventCore.remind: it rings at its own time */
+  function remindIcs(id,m,details){
+    var tz=tzName(),at=EC.span(m),z=tz?';TZID='+tz:'';
+    return ICS_TOP.concat(['BEGIN:VEVENT','UID:'+id+'-reminder@event-log.personal-apps','DTSTAMP:'+icsStamp(),'SEQUENCE:'+Math.floor(Date.now()/1000),
+      'DTSTART'+z+':'+at[0],'DTEND'+z+':'+at[1]],m.rrule?['RRULE:'+m.rrule]:[],[fold('SUMMARY:'+icsEsc(m.title))],details?[fold('DESCRIPTION:'+icsEsc(details))]:[],
+      ['BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY',fold('DESCRIPTION:'+icsEsc(m.title)),'END:VALARM','END:VEVENT','END:VCALENDAR']).join('\r\n')+'\r\n';
+  }
   function buildIcs(list){
-    var s=getSettings(),tz=tzName();
-    var stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
-    var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Personal Apps//Event Log//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+    var s=getSettings(),tz=tzName(),stamp=icsStamp();
+    var L=ICS_TOP.slice();
     list.forEach(function(e){
       var t=typeOf(e),st=stateOf(e);
       L.push('BEGIN:VEVENT');
@@ -1272,6 +1189,102 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
     if(!list.length){toast('Nothing to export');return;}
     download('event-log-'+today()+'.ics',buildIcs(list),'text/calendar;charset=utf-8');
     toast('Exported '+list.length+' '+label);
+  }
+
+  /* ---------- put on my calendar ----------
+     One entry in your own calendar, from docs/event-core.js, as a link that opens Google Calendar with everything
+     filled in, or as a file. Nothing goes out until you press one of the two, and the page can only remember that you
+     did: not whether you saved it there, and it cannot change or delete it later. */
+  var cdSrc=null,cdOcc=null,cdAll=false,cdLead=0,cdTouched=false,cdNow=null;
+  function calKey(x){return x.kind==='rule'?[timingKey(x),x.time||''].join('|'):x.date+'|'+(x.time||'');}
+  function calOk(x){return !!(x&&x.cal&&x.cal.key===calKey(x));}
+  function leadText(n){return n===7?'1 week before':n?n+' day'+(n===1?'':'s')+' before':'on the day';}
+  /* what a row says about the calendar: its own entry, or that of the repeat it belongs to */
+  function calNote(x,after){
+    var r=x.kind==='event'?ruleOf(x):null,own=x.cal||!r?x:(x.touched?null:r);
+    if(!own||!own.cal||(x.kind==='event'&&stateOf(x)!=='planned'))return [];
+    var sep=after?' \u00b7 ':'';
+    return calOk(own)?[sep+'sent to calendar, '+leadText(own.cal.lead)]:[sep,h('span',{class:'stale',text:'calendar has the old date'+(own.kind==='rule'?'s':'')})];
+  }
+  function calBtn(x){
+    var r=x.kind==='event'?ruleOf(x):null,sent=x.cal?calOk(x):!x.touched&&calOk(r);
+    return h('button',{class:'btn sm calbtn'+(sent?' quiet':''),type:'button',text:sent?'Send again':'Put on my calendar',onclick:function(){openCal(x);}});
+  }
+  function openCal(x){
+    var r=x.kind==='rule'?x:ruleOf(x),d=new Date();
+    cdSrc=r&&!r.paused&&!x.touched?r:null;
+    cdOcc=x.kind==='event'?x:events().filter(function(e){return e.ruleId===x.id&&stateOf(e)==='planned';}).sort(byDate)[0]||null;
+    if(!cdSrc&&!cdOcc)return;
+    cdNow={day:today(),time:pad(d.getHours())+':'+pad(d.getMinutes())};
+    cdAll=!!cdSrc;cdTouched=false;
+    var was=(cdAll?cdSrc:cdOcc).cal;
+    cdLead=was?was.lead:+lsGet('eventlog.calLead','0')||0;
+    if(was){cdTouched=true;$('#cdTime').value=was.at;}
+    fitLead();
+    $('#cdScope').hidden=!cdSrc||!cdOcc;
+    if(cdOcc)$('#cdScope [data-s=one]').textContent='Only '+fmtShort(cdOcc.date).replace(/ \d{4}$/,'');
+    $('#toast').classList.remove('on');
+    paintCal();$('#calDlg').showModal();
+  }
+  /* the usual head start may have gone by for this date: offer the longest one that has not */
+  function fitLead(){while(cdLead&&remindNow().why==='past')cdLead=cdLead===7?3:cdLead===3?1:0;}
+  function remindNow(){
+    var x=cdAll?cdSrc:cdOcc,t=$('#cdTime');
+    if(!cdTouched){
+      t.value=cdLead?'09:00':(x.time||'09:00');
+      /* something for today, set after nine in the morning: the next full hour, while there is one */
+      if(!cdAll&&!cdLead&&x.date===cdNow.day&&t.value<=cdNow.time&&cdNow.time<'23:00')t.value=pad(+cdNow.time.slice(0,2)+1)+':00';
+    }
+    return EC.remind(x,{lead:cdLead,time:t.value},cdNow);
+  }
+  function calDetails(){
+    var page=location.protocol==='file:'?'':location.href.split('#')[0].split('?')[0];
+    return page?'Tick it off: '+page+(cdAll?'':'#ev='+cdOcc.id):'';
+  }
+  function paintCal(){
+    var m=remindNow(),x=cdAll?cdSrc:cdOcc,box=$('#cdPrev');
+    $('#cdWhat').textContent=x.title||'(untitled)';
+    $('#cdWhen').textContent=cdAll?ruleText(cdSrc):fmtDay(cdOcc.date)+(cdOcc.time?' at '+cdOcc.time:'')+' \u00b7 '+rel(cdOcc.date);
+    segSet('#cdScope','s',cdAll?'all':'one');segSet('#cdLead','l',String(cdLead));
+    clear(box);
+    if(m.ok){
+      box.appendChild(h('b',{text:m.title}));
+      box.appendChild(h('span',{text:(m.every?m.every.charAt(0).toUpperCase()+m.every.slice(1)+(m.rrule?', from ':', '):'')+fmtDay(m.date)+' at '+m.time}));
+      if(m.note)box.appendChild(h('span',{text:m.note}));
+      box.appendChild(h('span',{text:'Google normally notifies you 30 minutes before; you can change that there.'}));
+    }else box.appendChild(h('span',{text:m.why==='past'?'That moment has already passed. Pick a later time or a shorter head start.'
+      :m.why==='over'?'This repeat has no dates left to remind you of.'
+      :'Calendars do not repeat this pattern correctly, so it is not offered. '+(cdOcc?'You can still add it one date at a time.':'')}));
+    $('#cdGo').hidden=$('#cdFile').hidden=$('#cdHow').hidden=!m.ok;
+    if(m.ok)$('#cdGo').href=EC.googleUrl(m,calDetails(),tzName());else $('#cdGo').removeAttribute('href');
+    return m;
+  }
+  function calSent(m,msg){
+    var x=ITEMS[(cdAll?cdSrc:cdOcc).id];
+    if(x&&!x.deleted){var c=copy(x);c.cal={on:m.date,at:m.time,lead:m.lead,date:m.first,key:calKey(x),sentAt:Date.now()};put(c);}
+    lsSet('eventlog.calLead',String(m.lead));
+    $('#calDlg').close();toast(msg);
+  }
+
+  /* ---------- a link to one date: event-log.html#ev=<id> (from Home, or from the calendar entry), and #add ---------- */
+  var goId='';
+  function readHash(){
+    var x=/^#(ev=(.+)|add)$/.exec(location.hash);if(!x)return;
+    try{history.replaceState(null,'',location.href.split('#')[0]);}catch(e){}
+    if(x[2]){try{goId=decodeURIComponent(x[2]);}catch(e){goId='';}showEv();}
+    else{showTab('today');$('#addBox').open=true;$('#evTitle').focus();}
+  }
+  function showEv(){
+    var e=ITEMS[goId];
+    if(!e||e.deleted||e.kind!=='event'){showTab('today');return;}   // not here (yet): tried again when Drive has answered
+    var id=goId,find=function(){return Array.prototype.filter.call(document.querySelectorAll('.panel:not([hidden]) .ev'),function(r){return r.getAttribute('data-id')===id;})[0];};
+    goId='';showTab('today');
+    if(!find()){
+      var d=toDate(e.date);calY=d.getFullYear();calM=d.getMonth();selDay=e.date;
+      if(isArchived(e))$('#calArch').checked=true;
+      showTab('calendar');
+    }
+    var row=find();if(row){row.classList.add('hit');row.scrollIntoView({block:'center'});}
   }
 
   /* ---------- rule dialog ---------- */
@@ -1340,7 +1353,7 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
       clamp:rClamp,
       start:$('#rStart').value||today(),until:$('#rUntil').value||'',
       count:Math.max(0,+$('#rCount').value||0),
-      rev:rEdit?(+rEdit.rev||1):1,paused:rEdit?!!rEdit.paused:false
+      rev:rEdit?(+rEdit.rev||1):1,paused:rEdit?!!rEdit.paused:false,cal:(rEdit&&rEdit.cal)||null
     };
   }
   function rulePreview(){
@@ -1380,10 +1393,16 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
     var all=types();
     var opts=all.map(function(t){return [t.id,t.name+(t.plannable===false?' (log only)':'')];});
     ['#evType','#dType'].forEach(function(s){var el=$(s);if(el)fillSelect(el,opts,el.value);});
-    $('#evHint').textContent=all.length?'':'Add a type first, on the Types tab.';
+    addHint();
     $('#evAdd').disabled=!all.length;
     $('#dAdd').disabled=!all.length;
     return ts;
+  }
+
+  function addHint(){
+    var ty=typeById($('#evType').value),date=$('#evDate').value||today();
+    $('#evHint').textContent=!types().length?'Add a type first, on the Types tab.'
+      :!ty||ty.plannable!==false?'':plannedOn(ty,date)?'Still to come, so it will be planned.':'Log only: it will be saved as already done.';
   }
 
   /* ---------- notifications ---------- */
@@ -1456,23 +1475,18 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
   function wire(){
     mountSync($('#sync'));
     Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){
-      b.addEventListener('click',function(){showTab(b.getAttribute('data-tab'));});});
+      b.addEventListener('click',function(){goId='';showTab(b.getAttribute('data-tab'));});});
 
     $('#evDate').value=today();
     $('#evAdd').addEventListener('click',function(){
       var title=$('#evTitle').value.trim();
       if(!title){toast('What is it?');return;}
-      var ty=typeById($('#evType').value);
-      var date=$('#evDate').value||today();
-      var planned=!ty||ty.plannable!==false;
-      put({id:uid('e'),kind:'event',typeId:$('#evType').value,title:title,date:date,
-        time:$('#evTime').value||'',state:planned?'planned':'done',note:$('#evNote').value.trim(),
-        doneAt:planned?null:Date.now(),ruleId:'',rev:0,seq:'',gen:false,touched:false,keep:false,
-        archiveDays:null,icsSeq:0});
+      addEvent($('#evType').value,title,$('#evDate').value||today(),$('#evTime').value,$('#evNote').value.trim());
       $('#evTitle').value='';$('#evNote').value='';$('#evTime').value='';
-      toast('Added');$('#evTitle').focus();
+      $('#evTitle').focus();
     });
     $('#evTitle').addEventListener('keydown',function(e){if(e.key==='Enter')$('#evAdd').click();});
+    ['#evType','#evDate'].forEach(function(s){$(s).addEventListener('input',addHint);$(s).addEventListener('change',addHint);});
 
     $('#calPrev').addEventListener('click',function(){calM--;if(calM<0){calM=11;calY--;}renderCal();});
     $('#calNext').addEventListener('click',function(){calM++;if(calM>11){calM=0;calY++;}renderCal();});
@@ -1481,12 +1495,8 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
     $('#dAdd').addEventListener('click',function(){
       var title=$('#dTitle').value.trim();
       if(!title){toast('What is it?');return;}
-      var ty=typeById($('#dType').value),planned=!ty||ty.plannable!==false;
-      put({id:uid('e'),kind:'event',typeId:$('#dType').value,title:title,date:selDay,
-        time:$('#dTime').value||'',state:planned?'planned':'done',note:'',
-        doneAt:planned?null:Date.now(),ruleId:'',rev:0,seq:'',gen:false,touched:false,keep:false,
-        archiveDays:null,icsSeq:0});
-      $('#dTitle').value='';$('#dTime').value='';toast('Added');
+      addEvent($('#dType').value,title,selDay,$('#dTime').value,'');
+      $('#dTitle').value='';$('#dTime').value='';
     });
 
     Array.prototype.forEach.call(document.querySelectorAll('#tlRange button'),function(b){
@@ -1546,7 +1556,24 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
       if(!nextDates(r,r.start,addDays(r.start,365*12),1).length){toast('That repeat produces no dates');return;}
       if(rEdit&&timingKey(r)!==timingKey(rEdit))r.rev=(+rEdit.rev||1)+1;
       put(r);reconcileAll();renderAll();
-      $('#ruleDlg').close();toast(rEdit?'Repeat saved':'Repeat added');
+      $('#ruleDlg').close();
+      if(!rEdit||(r.cal&&!calOk(r)))toast(rEdit?'Saved. If the old dates are in your calendar, delete them there.':'Repeat added','Put on my calendar',function(){openCal(ITEMS[r.id]||r);});
+      else toast('Repeat saved');
+    });
+
+    $('#cdX').addEventListener('click',function(){$('#calDlg').close();});
+    $('#calDlg').addEventListener('click',function(ev){if(ev.target===this)this.close();});
+    Array.prototype.forEach.call(document.querySelectorAll('#cdScope button'),function(b){
+      b.addEventListener('click',function(){cdAll=b.getAttribute('data-s')==='all';fitLead();paintCal();});});
+    Array.prototype.forEach.call(document.querySelectorAll('#cdLead button'),function(b){
+      b.addEventListener('click',function(){cdLead=+b.getAttribute('data-l');cdTouched=false;paintCal();});});
+    $('#cdTime').addEventListener('input',function(){cdTouched=!!this.value;if(this.value)paintCal();});
+    /* after the browser has followed the link, or closing the dialog would take the link away first */
+    $('#cdGo').addEventListener('click',function(){var m=remindNow();setTimeout(function(){calSent(m,'Now press Save in Google Calendar');},0);});
+    $('#cdFile').addEventListener('click',function(){
+      var m=remindNow();if(!m.ok)return;
+      download('reminder-'+m.date+'.ics',remindIcs((cdAll?cdSrc:cdOcc).id,m,calDetails()),'text/calendar;charset=utf-8');
+      calSent(m,'Open the file to add it to your calendar');
     });
 
     $('#gear').addEventListener('click',openSettings);
@@ -1640,6 +1667,9 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
     BOOTED=true;
     showTab(TAB);
     reconcileAll();renderAll();
+    /* what was ticked on Home, in this browser */
+    if(window.DriveStore)EC.follow(STORE,'home.eventlog',function(){ITEMS=STORE.doc.items;reconcileAll();renderAll();});
+    readHash();window.addEventListener('hashchange',readHash);
     maybeNotify();
     if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(function(r){SWREG=r;},function(){});
     var lastDay=today();

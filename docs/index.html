@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Personal Apps</title>
-<meta name="description" content="Today's to-dos and every app and tool you use, on phone and laptop.">
+<meta name="description" content="Today's to-dos, what is due, and every app and tool you use, on phone and laptop.">
 <meta name="theme-color" content="#E9ECF1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14171C" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,6 +13,7 @@
 <script>/* the light/dark choice for this page on this device, applied before first paint */try{var pageTheme=JSON.parse(localStorage.getItem('launcher.theme'));if(pageTheme==='light'||pageTheme==='dark')document.documentElement.setAttribute('data-theme',pageTheme);}catch(e){}</script>
 <script src="config.js"></script>
 <script src="drive-sync.js"></script>
+<script src="event-core.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -72,7 +73,14 @@ button.del{flex:none;width:32px;height:32px;display:grid;place-items:center;padd
 button.del:hover{background:var(--surface-2);color:var(--danger)}
 button.del svg{width:16px;height:16px}
 #todoEmpty{margin:10px 0 4px}
-#todoDoneWrap h3{font:600 12.5px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin:14px 0 2px}
+#todoDoneWrap h3,.due-h h3{font:600 12.5px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin:14px 0 2px}
+/* what Event Log says is due */
+.due-h{display:flex;align-items:baseline;gap:4px 12px;margin-top:4px}
+.due-h h3 a{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
+#dueCount{margin-left:auto;font-size:13.5px;font-weight:600;color:var(--danger)}
+#dueList a.t{text-decoration:none}
+#dueList a.t:hover{text-decoration:underline}
+#dueWrap p{margin:6px 0 2px}
 .today-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #pastePanel{margin-top:10px;display:grid;gap:8px}
 #pasteBox{font:inherit;font-size:15px;color:var(--text);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;resize:vertical}
@@ -122,7 +130,7 @@ html[data-installed] #installCard{display:none}
 <script src="app-nav.js"></script>
 <main>
   <div class="hdr"><h1>Personal Apps</h1><button class="themebtn" id="themeBtn" type="button" aria-label="Switch theme"></button></div>
-  <p class="lead">Today's to-dos and every app and tool you use. Sign in once per device and the to-dos sync through your Google Drive.</p>
+  <p class="lead">Today's to-dos, what is due, and every app and tool you use. Sign in once per device and the to-dos sync through your Google Drive.</p>
   <div id="auth"></div>
 
   <section id="today" class="card today" aria-labelledby="todayTitle">
@@ -134,6 +142,13 @@ html[data-installed] #installCard{display:none}
     </form>
     <ul id="todoOpen" class="todos" aria-label="To do"></ul>
     <p id="todoEmpty">Nothing to do. Add one above, or paste a list.</p>
+    <div id="dueWrap" hidden>
+      <div class="due-h"><h3><a href="event-log.html" target="_blank" rel="noopener">From Event Log</a></h3><span id="dueCount"></span></div>
+      <ul id="dueList" class="todos" aria-label="Due, from Event Log"></ul>
+      <p id="dueNext" hidden></p>
+      <p id="dueHint" hidden>Dates you plan in Event Log, such as bills, renewals and appointments, show here when they are due. <a href="event-log.html#add" target="_blank" rel="noopener">Add one</a></p>
+      <p id="dueTrouble" role="status" hidden></p>
+    </div>
     <div id="todoDoneWrap" hidden><h3>Done today</h3><ul id="todoDone" class="todos" aria-label="Done today"></ul></div>
     <div id="undoBar" hidden role="status"><span id="undoMsg"></span><button id="undoBtn" class="btn small" type="button">Undo</button></div>
     <div class="today-tools"><button id="pasteToggle" class="btn small" type="button" aria-expanded="false" aria-controls="pastePanel">Paste a list</button></div>
@@ -156,7 +171,7 @@ html[data-installed] #installCard{display:none}
       <a class="app" href="spine-bell.html" target="_blank" rel="noopener"><div class="ic">🔔</div><b>Spine Bell</b><span>Stand-up timer, plain countdown timer, and a pain, sleep and movement diary.</span><code>spine-bell.json</code></a>
       <a class="app" href="dumbbell-dojo.html" target="_blank" rel="noopener"><div class="ic">🏋️</div><b>Dumbbell Dojo</b><span>A ready-made full-body workout for every day, plus weekly gym and home plans that respect your back and knees. A button per set, percent done, progress charts and back care; ticks Tally Board.</span><code>dumbbell-dojo.json</code></a>
       <a class="app" href="keycap-atlas.html" target="_blank" rel="noopener"><div class="ic">⌨️</div><b>Keycap Atlas</b><span>Shortcuts and commands, by app and OS, with a drill mode.</span><code>keycap-atlas.json</code></a>
-      <a class="app" href="event-log.html" target="_blank" rel="noopener"><div class="ic">🗓️</div><b>Event Log</b><span>Plan events by type, one-off or repeating, tick them done or missed, and look up what happened and when.</span><code>event-log.json</code></a>
+      <a class="app" href="event-log.html" target="_blank" rel="noopener"><div class="ic">🗓️</div><b>Event Log</b><span>Plan dates by type, one-off or repeating, put them on your calendar, tick them off, and look up what happened and when.</span><code>event-log.json</code></a>
       <a class="app" href="sign-desk.html" target="_blank" rel="noopener"><div class="ic">✍️</div><b>Sign Desk</b><span>Sign a PDF or a photo anywhere: your signature, initials, the date and ticks, the same on every device.</span><code>sign-desk.json</code></a>
       <a class="app" href="order-again.html" target="_blank" rel="noopener"><div class="ic">🍽️</div><b>Order Again</b><span>Every restaurant you've tried and the dish worth ordering again there, what to skip, photos, and the places near you.</span><code>order-again.json</code></a>
       <a class="app" href="time-took.html" target="_blank" rel="noopener"><div class="ic">⏳</div><b>Time Took</b><span>How long things take, with the details that explain it: rings before the milk boils over, and times a commute leg by leg.</span><code>time-took.json</code></a>
@@ -217,7 +232,7 @@ html[data-installed] #installCard{display:none}
 
   <section class="card">
     <h2>How the data moves</h2>
-    <p>Each app keeps its data as one JSON file in <b>My Drive → Personal Apps</b>; the to-do list above is <code>home.json</code>. The browser keeps a copy so pages open instantly, and once a device has opened the site, the apps open on it even with no signal; what you change then goes up when you are back online and signed in. Changes are saved to Drive a second or two after you make them, and your other devices pick them up within about a minute, or the moment you come back to the page.</p>
+    <p>Each app keeps its data as one JSON file in <b>My Drive → Personal Apps</b>; the to-do list above is <code>home.json</code>, and what is due comes from Event Log's <code>event-log.json</code>. The browser keeps a copy so pages open instantly, and once a device has opened the site, the apps open on it even with no signal; what you change then goes up when you are back online and signed in. Changes are saved to Drive a second or two after you make them, and your other devices pick them up within about a minute, or the moment you come back to the page.</p>
     <p>Until you sign in on a device, its to-dos stay in that browser only. On a work laptop you can use every link without signing in.</p>
     <p>The vault file holds only ciphertext. Your master password never leaves the device.</p>
   </section>
@@ -254,18 +269,23 @@ html[data-installed] #installCard{display:none}
   function svgX(){var NS='http://www.w3.org/2000/svg',s=document.createElementNS(NS,'svg'),p=document.createElementNS(NS,'path');
     [['viewBox','0 0 24 24'],['fill','none'],['stroke','currentColor'],['stroke-width','2.4'],['stroke-linecap','round'],['aria-hidden','true']].forEach(function(a){s.setAttribute(a[0],a[1]);});
     p.setAttribute('d','M6 6l12 12M18 6L6 18');s.appendChild(p);return s;}
-  function row(entry,today){
-    var it=entry.it,li=document.createElement('li'),tick=document.createElement('input'),body=document.createElement('div'),t=document.createElement('span'),del=document.createElement('button');
-    var overdue=!it.done&&it.due&&it.due<today;
-    li.className='todo';li.dataset.id=entry.id;li.dataset.state=it.done?'done':(overdue?'overdue':'open');
-    tick.type='checkbox';tick.className='tick';tick.checked=!!it.done;tick.setAttribute('aria-label',(it.done?'Not done: ':'Done: ')+it.text);
-    tick.addEventListener('change',function(){setDone(entry.id,tick.checked);});
-    body.className='body';t.className='t';t.textContent=it.text;body.appendChild(t);
-    var lab=it.done?null:dueLabel(it.due,today);
+  /* a line of either list: a tick, the text (or a link) and when it is due */
+  function line(id,state,text,ticked,onTick,t,lab){
+    var li=document.createElement('li'),tick=document.createElement('input'),body=document.createElement('div');
+    li.className='todo';li.dataset.id=id;li.dataset.state=state;
+    tick.type='checkbox';tick.className='tick';tick.checked=ticked;tick.setAttribute('aria-label',(ticked?'Not done: ':'Done: ')+text);
+    tick.addEventListener('change',function(){onTick(tick.checked);});
+    body.className='body';t.className='t';t.textContent=text;body.appendChild(t);
     if(lab){var d=document.createElement('span');d.className='due'+(lab.cls?' '+lab.cls:'');d.textContent=lab.text;body.appendChild(d);}
+    li.appendChild(tick);li.appendChild(body);
+    return li;
+  }
+  function row(entry,today){
+    var it=entry.it,del=document.createElement('button'),overdue=!it.done&&it.due&&it.due<today;
+    var li=line(entry.id,it.done?'done':(overdue?'overdue':'open'),it.text,!!it.done,function(on){setDone(entry.id,on);},document.createElement('span'),it.done?null:dueLabel(it.due,today));
     del.type='button';del.className='del';del.title='Delete';del.setAttribute('aria-label','Delete: '+it.text);del.appendChild(svgX());
     del.addEventListener('click',function(){remove(entry.id);});
-    li.appendChild(tick);li.appendChild(body);li.appendChild(del);
+    li.appendChild(del);
     return li;
   }
   function render(){
@@ -285,6 +305,50 @@ html[data-installed] #installCard{display:none}
     s.dataset.overdue=late?'true':'false';
     $('todoDate').textContent=pretty(today,false);
     if(focusId){var back=document.querySelector('li.todo[data-id="'+focusId+'"] input.tick');if(back)back.focus();}
+    renderDue();
+  }
+
+  /* ---- From Event Log: what is overdue, due today or due in the next seven days. The rules are Event Log's own
+     (event-core.js). Home keeps its own copy of event-log.json (home.eventlog) and never writes over Event Log's:
+     the two pick up each other's changes, so this also works signed out. */
+  var EV=null,LOG=null,ticked=false;
+  if(window.EventCore){
+    LOG=EventCore.make({items:function(){return EV.doc.items;},today:todayKey});
+    EV=DriveStore.open({file:'event-log.json',cacheKey:'home.eventlog',empty:function(){return {v:1,app:'event-log',items:{}};},
+      onChange:function(){renderDue();},onStatus:function(){renderDue();}});
+  }
+  function renderDue(){
+    if(!EV||!EV.doc)return;
+    var a=DriveStore.authState(),known=!a.configured||!a.signedIn||EV.synced,today=todayKey(),ul=$('dueList');
+    /* a repeat whose dates have run out, because Event Log was not opened for half a year: make the next ones here */
+    if(known&&LOG.behind(8)){var w=LOG.reconcile().writes;if(w.length)return EV.mutate(function(doc){w.forEach(function(x){doc.items[x.id]=x;});});}
+    var due=LOG.due(7),late=due.list.filter(function(x){return x.late;}).length,had=ul.contains(document.activeElement)&&document.activeElement.closest('li.todo');
+    var at=had?had.dataset.id:'';
+    while(ul.firstChild)ul.removeChild(ul.firstChild);
+    due.list.forEach(function(x){
+      var e=x.e,lab=dueLabel(e.date,today),link=document.createElement('a');
+      var when=x.late&&e.date===addDays(today,-1)?'overdue · yesterday':lab.text;
+      if(x.more)when+=', and '+x.more+' earlier';
+      if(e.time)when+=' · '+e.time;
+      if(LOG.ruleOf(e))when+=' · repeats';
+      link.href='event-log.html#ev='+encodeURIComponent(e.id);link.target='_blank';link.rel='noopener';
+      ul.appendChild(line(e.id,x.late?'overdue':'open',e.title||'(untitled)',false,function(){doneEvent(e.id);},link,{text:when,cls:lab.cls}));
+    });
+    if(at){var b=ul.querySelector('li[data-id="'+at+'"] input.tick');if(b)b.focus();}
+    var none=!due.list.length&&!due.next,next=$('dueNext'),bad=a.signedIn&&(EV.status.state==='error'||EV.status.state==='offline')&&EV.dirty;
+    $('dueWrap').hidden=none&&!known;                      // signed in, and Drive has not answered yet
+    $('dueHint').hidden=!none;
+    next.hidden=!due.next;
+    if(due.next)next.textContent=(due.list.length?'After that: ':'Nothing in the next 7 days. Next: ')+(due.next.title||'(untitled)')+', '+pretty(due.next.date,due.next.date.slice(0,4)!==today.slice(0,4));
+    $('dueCount').textContent=late?late+' overdue':'';
+    var say=bad?'Not saved to Drive yet: '+EV.status.text:(ticked&&EV.dirty&&a.configured&&!a.signedIn)?'Saved on this device. Sign in above to save it to Drive.':'';
+    $('dueTrouble').hidden=!say;$('dueTrouble').textContent=say;
+  }
+  function doneEvent(id){
+    var it=EV.doc.items[id];if(!it||it.deleted)return renderDue();
+    ticked=true;
+    EV.mutate(function(doc){var c=EventCore.withState(it,'done');c.updatedAt=Date.now();doc.items[id]=c;});
+    offerUndo(EV,id,it,'Done: “'+(it.title||'(untitled)')+'”'+(it.cal&&it.cal.on>=todayKey()?'. If you saved its reminder in your calendar, delete it there.':''));
   }
 
   function add(text,due){
@@ -301,13 +365,16 @@ html[data-installed] #installCard{display:none}
     var it=STORE.doc.items[id];if(!it||it.deleted)return;
     var kept=JSON.parse(JSON.stringify(it));
     STORE.mutate(function(doc){doc.items[id]={deleted:true,updatedAt:Date.now()};});
-    undo={id:id,item:kept};$('undoMsg').textContent='Deleted “'+kept.text+'”';$('undoBar').hidden=false;
+    offerUndo(STORE,id,kept,'Deleted “'+kept.text+'”');
+  }
+  function offerUndo(store,id,item,msg){
+    undo={store:store,id:id,item:JSON.parse(JSON.stringify(item))};$('undoMsg').textContent=msg;$('undoBar').hidden=false;
     clearTimeout(undoTimer);undoTimer=setTimeout(hideUndo,8000);
   }
   function hideUndo(){undo=null;$('undoBar').hidden=true;clearTimeout(undoTimer);}
   $('undoBtn').addEventListener('click',function(){
     if(!undo)return hideUndo();var u=undo;
-    STORE.mutate(function(doc){var it=u.item;it.updatedAt=Date.now();doc.items[u.id]=it;});
+    u.store.mutate(function(doc){var it=u.item;it.updatedAt=Date.now();doc.items[u.id]=it;});
     hideUndo();
   });
 
@@ -330,6 +397,7 @@ html[data-installed] #installCard{display:none}
   setInterval(function(){if(todayKey()!==shownDay)render();},60000);
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&todayKey()!==shownDay)render();});
   render();
+  if(EV)EventCore.follow(EV,'eventlog.doc',renderDue);
 
   if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
 })();
