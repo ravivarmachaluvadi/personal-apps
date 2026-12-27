@@ -1,9 +1,9 @@
 # Personal Apps
 
-Thirteen single-file web apps that keep everything in **your own Google Drive**, not in any app's database. Twelve
+Fourteen single-file web apps that keep everything in **your own Google Drive**, not in any app's database. Thirteen
 of them store their data as one JSON file each (Drop Tray also keeps the pictures and files you send through it,
-Sign Desk the signed copies you choose to keep, and Order Again the dish photos, as ordinary files beside its JSON
-file); the thirteenth,
+Sign Desk the signed copies you choose to keep, Order Again the dish photos and Health Record the lab reports you
+attach, as ordinary files beside its JSON file); the fourteenth,
 **Shoebox**, is a calmer way to look after the photos and PDFs already in your Drive. Open them from a laptop or a phone, sign in with Google once per device, and every device sees the
 same data. The **Continue with Google** button sits in the header of every page; until you tap it on a device,
 that device keeps its data only in its own browser (the header then says *changes waiting*).
@@ -23,12 +23,13 @@ that device keeps its data only in its own browser (the header then says *change
 | Sign Desk | `docs/sign-desk.html` | `sign-desk.json` — your named signatures and initials, and the clear-after setting; signed copies you keep in `Sign Desk/` ([details](#sign-desk-sign-a-pdf-or-a-photo-anywhere)) |
 | Order Again | `docs/order-again.html` | `order-again.json` — restaurants, the dishes tried at each and how they were; dish photos in `Order Again/` ([details](#order-again-the-dish-worth-ordering-again)) |
 | Time Took | `docs/time-took.html` | `time-took.json` — activities and every timing of them: details, trip legs, running timers ([details](#time-took-how-long-things-take)) |
+| Health Record | `docs/health-record.html` | `health-record.json` — tests, and each report's date, lab, results and ranges; attached reports in `Health Record/`; also puts the next test dates in `event-log.json` ([details](#health-record-test-results-over-time)) |
 
-`docs/index.html` is the **Home** page: today's to-dos (`home.json`), then a launcher for all thirteen apps, the
+`docs/index.html` is the **Home** page: today's to-dos (`home.json`), then a launcher for all fourteen apps, the
 Learning Hub, career links, the tools that run only on this laptop, and the games. In a browser tab every link
 opens in a new tab, so Home stays open (the build checks every link). It can be installed on a phone as an app;
-see [Home](#home-todays-to-dos-and-every-link). Every page, Home included, has a strip across the top with Home and
-all thirteen apps; see [Moving between apps](#moving-between-apps-the-strip-home-and-back). `docs/drive-sync.js` is the shared storage layer; `docs/config.js`
+see [Home](#home-todays-to-dos-and-every-link). Every page, Home included, has a strip across the top with Home,
+the apps used most and the rest under **More**; see [Moving between apps](#moving-between-apps-the-strip-home-and-back). `docs/drive-sync.js` is the shared storage layer; `docs/config.js`
 holds the one setting you must fill in (the Google OAuth client ID).
 
 ## How the storage works
@@ -77,7 +78,7 @@ On a phone: open the site, sign in, and use *Install app* (see [Home](#home-toda
 | Section | What it holds |
 |---|---|
 | Today | The to-do list: add (with an optional due date), tick, untick, delete with *Undo*, and *Paste a list* (one to-do per line; `-`, `*`, `1.` and `[ ]` bullets are dropped). Below it, *From Event Log*: what is overdue, due today or due in the next seven days |
-| Apps | The thirteen app cards; on a phone (560 px or narrower) two columns, icon and name only |
+| Apps | The fourteen app cards; on a phone (560 px or narrower) two columns, icon and name only |
 | Learning | The Learning Hub on GitHub Pages and its seven tools |
 | Career | Portfolio, the Java practice website (Code Viewer's website copy on the Learning Hub) and the `java-interview-practice` repo |
 | On this laptop | Code Viewer (`127.0.0.1:8025`), Java Concurrency Learning Tool (`127.0.0.1:8028`), Home Hub (`localhost:8765`); each starts from its Desktop icon and works only while running |
@@ -144,18 +145,24 @@ checked by `tools/check-event-log.py`.
 
 ## Moving between apps: the strip, Home and Back
 
-Every page (Home and the thirteen apps) starts with a strip: **Home**, then the thirteen apps in Home's order, then
-**Games** (Home's Games section). Home and the strip list the apps most used first, going by when each last saved
-something to Drive (checked 7 Nov 2026): Asana Rounds, Drop Tray, Strongroom, Hack Shelf, then Shoebox (it keeps
-no file of its own, so it cannot be dated), Tally Board, Spine Bell, Dumbbell Dojo, Keycap Atlas, Event Log, Sign Desk (new on 8 Nov 2026), Order Again (new on 5 Dec 2026) and Time Took (new on 20 Dec 2026). On a
-phone the first few are on screen without scrolling the strip. It is `docs/app-nav.js`, one shared file, loaded right after `<body>` (the build
+Every page (Home and the fourteen apps) starts with a strip: **Home**, the eight apps used most, then **More**, a
+button that opens the other six and **Games** (Home's Games section). Home's cards and the strip share one order, the
+apps most used first, going by when each last saved something to Drive (checked 27 Dec 2026):
+
+| Place | Apps |
+|---|---|
+| In the strip | Dumbbell Dojo, Asana Rounds, Spine Bell, Time Took, Event Log, Order Again, Strongroom, Drop Tray |
+| Under More | Health Record (new on 27 Dec 2026), Hack Shelf, Sign Desk, Shoebox (it keeps no file of its own, so it cannot be dated), Tally Board, Keycap Atlas, Games |
+
+An app from under More joins the strip while you are on it. The list under More shows full names in two columns; it
+closes with Esc, a tap anywhere else, or when the keyboard moves on. It is `docs/app-nav.js`, one shared file, loaded right after `<body>` (the build
 adds the tag to every app page; Home has it by hand), so it is in place before the page's own content and nothing
 jumps. It stays stuck to the top while you scroll.
 
 | Where | What happens |
 |---|---|
-| Laptop, wide window | Icon and short name for every item; the current page is shaded with an accent underline |
-| Phone, narrow window | Icons only (the current page keeps its name); Home stays pinned on the left and the rest scrolls sideways, fading at the right edge; the current page is scrolled into view |
+| Laptop, wide window | Icon and short name for every item in the strip; the current page is shaded with an accent underline |
+| Phone, narrow window | Icons only (the current page keeps its name); Home stays pinned on the left and More on the right, and what is between them scrolls sideways; the current page is scrolled into view |
 | An app, browser tab | Strip links open in the same tab; Ctrl+click or middle-click opens a new one. Tapping the current page scrolls back to the top |
 | Home, browser tab | Strip links open new tabs, like Home's cards, so Home stays open |
 | Installed app (phone or laptop) | Home's own links and the strip open in the same window, so the phone's Back works. A **‹ Back** arrow appears at the left of the strip when there is a page to go back to (`navigation.canGoBack`); a browser tab has its own Back, so it never shows there |
@@ -170,7 +177,8 @@ the next time that app opens, as when a tab is closed.
 sentence while leaving would cost something, or nothing. When it returns one, the strip and the Back arrow first
 show **Leave this page?** with that sentence and three buttons: **Stay** (already chosen, so Enter, Esc or a tap
 outside keep you there), **Open in a new tab** (browser tab only; in the installed app a new tab would drop you
-out of it) and **Leave anyway**. Ctrl+click never asks, because it keeps the page open. Two pages use it:
+out of it) and **Leave anyway**. Ctrl+click never asks, because it keeps the page open. Two pages use it for a timer (Time Took and Health Record use
+it for a form with something typed and not saved, or a file still on its way to Drive):
 
 | Page | Asks while | What it says leaving costs |
 |---|---|---|
@@ -180,7 +188,7 @@ out of it) and **Leave anyway**. Ctrl+click never asks, because it keeps the pag
 The phone's own Back gesture does not ask; only the strip and the Back arrow do.
 
 **Keys on the laptop.** **Alt+0** is Home and **Alt+1** to **Alt+9** the first nine apps, in the strip's order
-(Asana Rounds is Alt+1); each strip item's tooltip names its key. A key does what a plain click on that strip item
+(Dumbbell Dojo is Alt+1, and Alt+9 is the first one under More); each item's tooltip names its key. A key does what a plain click on that strip item
 does, so a running timer still asks first and a waiting change is still saved; on Home in a browser tab it opens a
 new tab, like Home's links. The keys do nothing while you type in a box, while a dialog is open (Keycap Atlas's
 drill, Flow Lens's pop-ups), with Ctrl, Shift or Cmd held (Ctrl+Alt is AltGr on some keyboards), or when the page
@@ -190,7 +198,8 @@ matter.
 **Worth knowing.** Leaving Strongroom locks the vault. An upload still running in Drop Tray or Shoebox is cut off
 if you switch away. The games keep their full screen and have no strip.
 
-**One list.** The thirteen apps (file, name, icon) live in `app-nav.js`'s `PAGES`; the build refuses to ship it if it
+**One list.** The fourteen apps (file, name, icon) live in `app-nav.js`'s `PAGES`, and `SHOWN` says how many are in the
+strip; the build refuses to ship it if it
 differs from Home's cards in file, order, name or icon, so adding an app means adding it in both places.
 
 **Tab icons.** Each app's browser tab shows the same emoji as its card on Home (🧘 Asana Rounds, 🔔 Spine Bell
@@ -208,11 +217,13 @@ after the page has parsed, because the older pages set that padding below the st
 height as `--appnav-h` on `<html>`, and the pages' own sticky panels (Keycap Atlas, Strongroom and Shoebox rails,
 Hack Shelf's topic list and toolbar) sit at `calc(var(--appnav-h,0px) + …)` so they stop below it.
 
-**Testing.** `python tools/check-nav.py` (about 15 seconds, headless Chrome) opens all thirteen pages at 390 and
+**Testing.** `python tools/check-nav.py` (about 40 seconds, headless Chrome; `--only=links`, `layout`, `more`, `tabs`,
+`installed`, `guard` or `keys` runs one part, so parts can run side by side) opens all fourteen pages at 390 and
 1280 px in light and dark: one strip, first in `<body>`, edge to edge, the same boxes and fonts as on Home (any
 page CSS that leaks in shows up), Home's order and icons, the current page marked, no sideways page scroll,
-36 px tap targets, 4.5:1 contrast, names at 1280 px, the current app in view at 390 px, and nothing of the page
-sticking underneath it. Then same-tab and Ctrl+click, Home's new tabs, and the installed app: same window, Back
+36 px tap targets, 4.5:1 contrast, names at 1280 px, the current app in view at 390 px, More always on screen, and nothing of the page
+sticking underneath it. More opens inside the window, holds exactly the apps that are not in the strip, and closes in each
+of the ways above. Then same-tab and Ctrl+click, Home's new tabs, and the installed app: same window, Back
 appearing and working. Chrome cannot fake `display-mode: standalone` (CDP ignores it), so the checker sets
 `window.APPNAV_TEST_INSTALLED` before the page loads; nothing is stored, so it cannot stick in a real browser.
 Those installed-app checks run with Chrome's back/forward cache switched on (Playwright turns it off by default):
@@ -237,7 +248,7 @@ open with no signal too (a gym basement, a bus), on any device that has opened t
 
 | What | How |
 |---|---|
-| Saved in advance | When the worker installs: Home, the thirteen apps, Steady Pace, Flow Lens, `app-nav.js`, `drive-sync.js`, `config.js`, `event-core.js`, `sign.js`, the manifest, the icons and the Keycap Atlas starter set (`PRECACHE`; the build checks every name exists and every app is in it) |
+| Saved in advance | When the worker installs: Home, the fourteen apps, Steady Pace, Flow Lens, `app-nav.js`, `drive-sync.js`, `config.js`, `event-core.js`, `sign.js`, the manifest, the icons and the Keycap Atlas starter set (`PRECACHE`; the build checks every name exists and every app is in it) |
 | Saved on first use | Anything else on the site (Flow Lens's 5 MB Mermaid, the games), the first time it is opened online |
 | Online | Network first: you always get the newest version, and the saved copy is refreshed with it |
 | No answer | The saved copy, if the network fails or says nothing for 4 seconds; that slow answer still refreshes the copy when it comes. For 30 seconds after, a page's scripts and files take the saved copy at once, so they do not each wait 4 seconds again; opening a page always tries the network first |
@@ -386,7 +397,7 @@ Every page starts on **Auto** and follows the device. Where to switch:
 
 | Page | Switch |
 |---|---|
-| Launcher, Keycap Atlas, Dumbbell Dojo, Tally Board, Spine Bell, Asana Rounds, Shoebox, Drop Tray, Sign Desk, Order Again, Time Took | Sun/moon button in the header |
+| Launcher, Keycap Atlas, Dumbbell Dojo, Tally Board, Spine Bell, Asana Rounds, Shoebox, Drop Tray, Sign Desk, Order Again, Time Took, Health Record | Sun/moon button in the header |
 | Strongroom | Sun/moon button in the header and on the lock screen, plus Settings → Appearance |
 | Event Log, Hack Shelf | Settings → Appearance (Auto / Light / Dark), saved with the page's data |
 
@@ -1273,6 +1284,73 @@ are counted as oscillators started and the screen-awake lock is a stub. It cover
 `--only=timer`, `ring`, `usual`, `polish`, `asleep`, `legs`, `past`, `insights`, `devices`, `layout` or `site` runs one part. Not covered: a real
 iPhone (the ring with the silent switch, the screen staying on, a timer surviving a locked phone on a bus).
 
+## Health Record: test results over time
+
+A lab report says how you were on one day. Health Record keeps the numbers from every report together, so you can see
+what changed, what is outside its range, and when to test again. It compares each value with the range printed on that
+same report, which you copy in with it. It has no ranges of its own and says nothing about what a result means: that is
+a question for a doctor.
+
+| Screen | What it does |
+|---|---|
+| Latest (opens first) | **Next tests** with their dates; then every test with its latest value, *In range*, *Below its range* or *Above its range* in words, the value before it and a small line of the last eight. A chip shows only those outside their range; from nine tests on, a search box |
+| One test | The value, a chart over time with the latest range shaded, a table of every result with its own range and lab, *Test again*, rename, delete |
+| Reports | Each report with its date, lab and tests; a tap opens it for changes |
+| For a doctor | One table of the latest values, up to three earlier ones and the ranges: print it, save it as a PDF, or copy it as text; optionally only what is outside its range |
+
+**Adding a report.** One date, one lab, as many tests as it has. **Same tests as last time** lists them with their units
+and ranges, so only the values are left to type; lines without a value are not saved. A half-typed report is kept on the
+device, because a phone may drop the page while you look at the PDF.
+
+**Paste results.** Copy the text of a report and paste it. A line is taken when it has a name, a value, and a unit or a
+range; when a PDF gives every cell on its own line, they are put together again. Each line it reads becomes a row with
+the original text under it, to check before saving. The text is read in the page, is sent nowhere and is not kept. A
+test it already knows keeps its name, also under a name it had before.
+
+| What counts | Rule |
+|---|---|
+| Outside the range | Below the low end or above the high end; the ends themselves are inside. Either end may be empty (*up to 200*, *40 or more*) |
+| `<0.5` and `>90` | Kept as typed, and judged only when the answer is certain (`<0.5` against 0.4 to 4 is not) |
+| Words (*Negative*, `120/80`) | Kept and shown, never judged or drawn |
+| Another unit | Never on the same chart: the chart uses the unit of the latest result, the table has all of them |
+
+**The next test, in Event Log.** *Test again* takes an interval (counted from the last result) or a date, for a whole
+report or one test. Tests due on the same day become one planned event in `event-log.json`, under your type named Health
+(made if there is none), so Home shows it when it is near. Saving a newer result ticks it off and plans the next one; a
+date that was made and overtaken on the same day is just removed, so typing in old reports leaves no trail. An event you
+renamed, moved, skipped, ticked or deleted in Event Log stays as you made it. One switch in Settings turns all of it off.
+
+The page writes that file as Home does: through `docs/event-core.js`, with its own copy (`health.eventlog`), and only
+when both files have been read from Drive or you are signed out. Home, Event Log and Health Record look into each
+other's copies, so it also works signed out in one browser.
+
+**Data.** `Personal Apps/health-record.json`, one item per thing so two devices can add at once:
+
+| kind | id | What it holds |
+|---|---|---|
+| `test` | `t…` | `name`, `aka` (names it had before), `every` (months, 0 for not planned), `on` (a date you chose) and `onLast` (the last result when you chose it) |
+| `report` | `p…` | `date`, `lab`, `note`, `files` (`[{id, name}]` in `Personal Apps/Health Record/`), `results` (`[{t, v, u, lo, hi}]`: test, value as typed, unit, range), `createdAt` |
+| `settings` | `settings` | `log`: false keeps the dates out of Event Log |
+
+It is an ordinary file, not encrypted like Strongroom's: whoever can open your Drive or your browser can read it. The
+page removes no file from Drive; taking an attached report off leaves it in its folder. On the device only:
+`health.theme`, `health.draft`, `health.doc` and `health.eventlog` (the copies), and `health.local` for the browser-only
+copy. **Export a backup** writes `health-record-YYYY-MM-DD.json`; importing keeps whichever copy of an entry is newer.
+
+**Testing.** `python -I tools/check-health-record.py` (about 45 seconds, headless Chrome, the fake Google Drive from
+`check-drop-tray.py`; every name and number in it is made up). `--only=read`, `report`, `edit`, `again`, `devices`,
+`doctor`, `layout` or `site` runs one part, so parts can run side by side.
+
+| Part | Checked |
+|---|---|
+| `read` | Twenty ways a lab writes a line and what must come out; page numbers, ages, dates and phone numbers left alone; one cell per line; the sample's date; values and ranges, ends included |
+| `report`, `edit` | Every refusal in the form; Enter not saving; Same tests; chart, table, units; Back never leaving the page; rename, join two names, delete, each with Undo; the draft |
+| `again` | Dates at the end of a month; one event per date; ticked off, moved, switched off; what you did in Event Log respected; Home and Event Log showing it at once, signed out |
+| `devices` | Typed signed out on the phone, seen on the laptop; no date added twice; a report file whole and in its folder; a failed upload said; nothing deleted in Drive |
+| `doctor`, `layout`, `site` | The table, the copied text, print from the dark theme; backups; 390 and 1280 px in both themes: nothing sticking out, no broken headings, 4.5:1 contrast |
+
+Not covered: real lab PDFs (the lines tested are written after common formats), a real iPhone, and the real Drive.
+
 ## Sign-in details worth knowing
 
 - The Google token lasts one hour. After that the pages show *Continue with Google* again; one tap, no consent
@@ -1295,7 +1373,7 @@ the old `Documents/FromClaude/FromClaude/Personal` folder and are linked from th
 
 ## Repository layout
 
-- `docs/` — the site. `tools/build-site.py` regenerates the thirteen pages from the sources below (and adds the
+- `docs/` — the site. `tools/build-site.py` regenerates the fourteen pages from the sources below (and adds the
   strip's script to each); run it after editing any source. It leaves `docs/data/keycap-atlas.json` alone unless the gitignored `seed/export/` folder
   is present. `docs/sw.js` is the service worker: the offline copies and the notifications (not built, edit in
   place; see [Opening with no signal](#opening-with-no-signal)).
@@ -1336,11 +1414,14 @@ the old `Documents/FromClaude/FromClaude/Personal` folder and are linked from th
 - `site/time-took.html` — page source for Time Took, built like Order Again (every markup-string API, a duplicate
   function and a `DELETE` request are refused); it keeps no files beside its JSON.
 - `tools/check-time-took.py` — Time Took's checker (see *Testing* in the Time Took section).
+- `site/health-record.html` — page source for Health Record, built like Order Again. It also loads
+  `../docs/event-core.js`, which the build points at `event-core.js`, and opens Event Log's file with its own cache key.
+- `tools/check-health-record.py` — Health Record's checker (see *Testing* in the Health Record section).
 - `docs/index.html` — Home, hand-written in place. The build checks that every link opens in a new tab, that the
   manifest and its icons exist, that `sw.js` is registered and the `home.json` store is wired, and refuses every
   markup-string API and a duplicate function.
 - `docs/app-nav.js` — the strip at the top of every page (not built, edit in place). The build adds its script tag
-  right after `<body>` on the thirteen app pages and checks that every page loads it exactly once, that its app list
+  right after `<body>` on the fourteen app pages and checks that every page loads it exactly once, that its app list
   matches Home's cards and that it uses no markup-string API.
 - `tools/check-nav.py` — the strip's checker (see *Testing* in Moving between apps).
 - `tools/check-offline.py` — the offline checker (see [Opening with no signal](#opening-with-no-signal)).

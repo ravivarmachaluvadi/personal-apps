@@ -20,12 +20,14 @@
       (Drive-native like Drop Tray: photos beside the JSON, no DELETE request)
   site/time-took.html                 ->  docs/time-took.html
       (Drive-native like Order Again, no files beside the JSON)
+  site/health-record.html             ->  docs/health-record.html
+      (Drive-native like Order Again; it also loads event-core.js, for the next test dates)
   seed/export/keycap/shortcuts/*.json ->  docs/data/keycap-atlas.json (starter set)
 
-Every page also gets the strip across the top (docs/app-nav.js: Home, the thirteen apps, Games), loaded right after
+Every page also gets the strip across the top (docs/app-nav.js: Home, the apps, Games), loaded right after
 <body> so it is in place before the page's own content.
 
-Each of the thirteen apps also gets its tab icon: the emoji on its card on Home, drawn by the device's own emoji
+Each of the fourteen apps also gets its tab icon: the emoji on its card on Home, drawn by the device's own emoji
 font inside a tiny SVG written into the page (a data: URL), so there is no file to fetch and it shows offline too.
 
 Every replacement asserts that its anchor text exists, so a drifted source fails loudly.
@@ -44,7 +46,7 @@ def rd(p):
 def wr(p, s):
     f = p[len('docs/'):] if p.startswith('docs/') else ''
     if f in TAB_EMOJI:
-        # One of the thirteen apps: its tab shows its Home emoji. It goes at the end of the first <head>, not after the
+        # One of the fourteen apps: its tab shows its Home emoji. It goes at the end of the first <head>, not after the
         # <title>: Tally Board closes its <head> on line 1 and keeps its <title> in the body, and Chrome only takes a
         # tab icon from <head>.
         assert '</head>' in s and 'rel="icon"' not in s, p + ': expected a <head> and no tab icon of its own'
@@ -58,7 +60,7 @@ def rep(s, old, new, count=1):
     return s.replace(old, new, count)
 
 
-# Home's thirteen app cards (file, emoji, name): the strip in app-nav.js must match them, and so do the tab icons.
+# Home's fourteen app cards (file, emoji, name): the strip in app-nav.js must match them, and so do the tab icons.
 CARD_RE = r'<a class="app" href="([^"]+)"[^>]*><div class="ic">([^<]+)</div><b>([^<]+)</b>'
 TAB_EMOJI = {f: i for f, i, _ in re.findall(CARD_RE, rd('docs/index.html'))}
 
@@ -536,6 +538,24 @@ _dupes = sorted({n for n in _decls if _decls.count(n) > 1})
 assert not _dupes, 'duplicate function declarations in time took (the later one silently wins): ' + ', '.join(_dupes)
 wr('docs/time-took.html', tt)
 
+# ---------------------------------------------------------------- Health Record
+# Test results over time. Drive-native and built like Order Again (report files beside the JSON). It also writes the next
+# test dates into Event Log's file, through Event Log's own code and with its own copy, as Home does.
+hr = rd('site/health-record.html')
+hr = with_nav(hr, '<body>\n<main id="app">')
+hr = rep(hr, '<title>Health Record</title>',
+         '<title>Health Record</title>\n<script src="config.js"></script>\n<script src="drive-sync.js"></script>')
+hr = rep(hr, '<script src="../docs/event-core.js"></script>', '<script src="event-core.js"></script>')
+assert "file:'health-record.json',cacheKey:'health.doc'" in hr, 'anchor not found: health-record Drive store'
+assert "file:'event-log.json',cacheKey:'health.eventlog'" in hr, "health record must open Event Log's file with its own cache key"
+assert not re.search(r"""['"]DELETE['"]""", hr) and 'files.trash' not in hr, 'health record removes no file from Drive'
+for _api in ('innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write'):
+    assert _api not in hr, 'health record must build DOM with h(), never ' + _api
+_decls = re.findall(r'^  function ([A-Za-z_$][\w$]*)\s*\(', hr, re.M)
+_dupes = sorted({n for n in _decls if _decls.count(n) > 1})
+assert not _dupes, 'duplicate function declarations in health record (the later one silently wins): ' + ', '.join(_dupes)
+wr('docs/health-record.html', hr)
+
 # ---------------------------------------------------------------- Steady Pace
 # A page to read, not an app: no Drive, no sign-in, so no config.js or drive-sync.js, and it is linked from Home's
 # Career list rather than from the cards and the strip. The repo is public and the address carries a real name, so
@@ -574,7 +594,7 @@ wr('docs/flow-lens.html', fl)
 # launcher stays open (in the installed app, app-nav.js opens them in the same window instead, so Back works)
 _idx = rd('docs/index.html')
 _links = re.findall(r'<a\b[^>]*\bhref="[^"#]*\.html"[^>]*>', _idx)
-assert len(_links) >= 18, 'launcher: expected the thirteen apps and five games, found %d page links' % len(_links)
+assert len(_links) >= 19, 'launcher: expected the fourteen apps and five games, found %d page links' % len(_links)
 _all_links = [a for a in re.findall(r'<a\b[^>]*\bhref="[^"]*"[^>]*>', _idx) if not re.search(r'href="#', a)]
 _same_tab = [a for a in _all_links if 'target="_blank"' not in a or 'rel="noopener"' not in a]
 assert not _same_tab, 'launcher links must open in a new tab (target="_blank" rel="noopener"): ' + ', '.join(re.search(r'href="([^"]*)"', a).group(1) for a in _same_tab)
@@ -587,8 +607,8 @@ assert "navigator.serviceWorker.register('sw.js')" in _idx, 'launcher must regis
 assert "DriveStore.open({file:'home.json'" in _idx, "anchor not found: launcher's home.json Drive store"
 # Home shows what is due in Event Log: the same file and rules, but its own copy in the browser, never Event Log's
 assert "DriveStore.open({file:'event-log.json',cacheKey:'home.eventlog'" in _idx, "launcher: Event Log's file must be opened with Home's own cache key"
-assert "EventCore.follow(EV,'eventlog.doc'" in _idx and "EC.follow(STORE,'home.eventlog'" in rd('docs/event-log.html'), 'Home and Event Log must follow each other\'s copy'
-for _f in ('docs/index.html', 'docs/event-log.html'):
+assert "['eventlog.doc','health.eventlog'].forEach" in _idx and "['home.eventlog','health.eventlog'].forEach" in rd('docs/event-log.html') and "['eventlog.doc','home.eventlog'].forEach" in rd('docs/health-record.html'), 'Home, Event Log and Health Record must follow each other\'s copy'
+for _f in ('docs/index.html', 'docs/event-log.html', 'docs/health-record.html'):
     assert rd(_f).count('<script src="event-core.js"></script>') == 1, _f + ' must load event-core.js once'
 for _api in ('innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write'):
     assert _api not in _idx, 'launcher must build DOM with createElement/textContent, never ' + _api
@@ -597,11 +617,11 @@ _dupes = sorted({n for n in _decls if _decls.count(n) > 1})
 assert not _dupes, 'duplicate function declarations in the launcher (the later one silently wins): ' + ', '.join(_dupes)
 
 # ---------------------------------------------------------------- the strip (docs/app-nav.js)
-# One list of pages lives in app-nav.js; it must be Home's thirteen cards, in the same order, with the same names and icons.
+# One list of pages lives in app-nav.js; it must be Home's fourteen cards, in the same order, with the same names and icons.
 _nav = rd('docs/app-nav.js')
 _nav_pages = re.findall(r"\{ file: '([^']+)', name: '([^']+)', short: '[^']+', icon: '([^']+)' \}", _nav)
 _cards = re.findall(CARD_RE, _idx)
-assert len(_cards) == 13 and len(TAB_EMOJI) == 13, 'expected thirteen app cards on Home (found %d)' % len(_cards)
+assert len(_cards) == 14 and len(TAB_EMOJI) == 14, 'expected fourteen app cards on Home (found %d)' % len(_cards)
 for _f, _i, _n in _cards:
     _pg = rd('docs/' + _f)
     _icons = re.findall(r'<link rel="(?:shortcut )?icon"[^>]*>', _pg)
@@ -641,6 +661,6 @@ docs.sort(key=lambda d: d.get('order', 0))
 if docs:
     with open(os.path.join(DOCS, 'data', 'keycap-atlas.json'), 'w', encoding='utf-8') as f:
         json.dump({'format': 'keycap-atlas', 'v': 1, 'shortcuts': docs}, f, ensure_ascii=False)
-    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk, order-again, time-took, data/keycap-atlas.json (%d shortcuts)' % len(docs))
+    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk, order-again, time-took, health-record, data/keycap-atlas.json (%d shortcuts)' % len(docs))
 else:
-    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk, order-again, time-took (seed/export absent, data/keycap-atlas.json kept as is)')
+    print('built docs/: keycap-atlas, strongroom, dumbbell-dojo, tally-board, spine-bell, event-log, hack-shelf, asana-rounds, shoebox, drop-tray, sign-desk, order-again, time-took, health-record (seed/export absent, data/keycap-atlas.json kept as is)')

@@ -1667,8 +1667,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
     BOOTED=true;
     showTab(TAB);
     reconcileAll();renderAll();
-    /* what was ticked on Home, in this browser */
-    if(window.DriveStore)EC.follow(STORE,'home.eventlog',function(){ITEMS=STORE.doc.items;reconcileAll();renderAll();});
+    /* what was ticked on Home, and the next test dates from Health Record, in this browser */
+    if(window.DriveStore)['home.eventlog','health.eventlog'].forEach(function(k){EC.follow(STORE,k,function(){ITEMS=STORE.doc.items;reconcileAll();renderAll();});});
     readHash();window.addEventListener('hashchange',readHash);
     maybeNotify();
     if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(function(r){SWREG=r;},function(){});

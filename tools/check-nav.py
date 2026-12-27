@@ -1,7 +1,8 @@
-"""Strip checker: the row of Home, the thirteen apps and Games across the top of every page (docs/app-nav.js).
+"""Strip checker: the row of Home, the apps used most and More (the other apps, Games) across the top of every page (docs/app-nav.js).
 
   python tools/check-nav.py            # docs/ as built
   python tools/check-nav.py --headed   # watch it
+  python tools/check-nav.py --only=more,keys   # only those parts: links, layout, more, tabs, installed, guard, keys
   NAV_SHOTS=<folder> python tools/check-nav.py   # also save a screenshot of every page at 390 and 1280 px
 
 Headless Chrome on a local server. Every page is opened signed out and every request that leaves the local
@@ -21,6 +22,7 @@ sys.stdout.reconfigure(encoding='utf-8', errors='replace')  # the Windows consol
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, 'docs')
 HEADED = '--headed' in sys.argv
+ONLY = next((a.split('=', 1)[1].split(',') for a in sys.argv if a.startswith('--only=')), [])
 SHOTS = os.environ.get('NAV_SHOTS', '')
 FAILS, PASSES = [], [0]
 SECTION = ['']
@@ -30,13 +32,13 @@ _idx = open(os.path.join(DOCS, 'index.html'), encoding='utf-8').read()
 APPS = re.findall(r'<a class="app" href="([^"]+\.html)"', _idx)
 ICONS = re.findall(r'<a class="app" href="[^"]+\.html"[^>]*><div class="ic">([^<]+)</div>', _idx)
 PAGES = ['index.html'] + APPS
-# most used first, by when each app last saved something to Drive (checked 7 Nov 2026); Shoebox keeps no file of
-# its own, so it sits after the four with changes in the last week
-ORDER = ['asana-rounds.html', 'drop-tray.html', 'strongroom.html', 'hack-shelf.html', 'shoebox.html',
-         'tally-board.html', 'spine-bell.html', 'dumbbell-dojo.html', 'keycap-atlas.html', 'event-log.html',
-         'sign-desk.html',   # Sign Desk, new on 8 Nov 2026, last until it has been used
-         'order-again.html',   # Order Again, new on 5 Dec 2026, after it for the same reason
-         'time-took.html']     # Time Took, new on 20 Dec 2026, last for the same reason
+# most used first, by when each app last saved something to Drive (checked 27 Dec 2026). The first eight are in the
+# strip; the rest, and Games, are under More. Shoebox keeps no file of its own, so it keeps its place among those
+ORDER = ['dumbbell-dojo.html', 'asana-rounds.html', 'spine-bell.html', 'time-took.html', 'event-log.html',
+         'order-again.html', 'strongroom.html', 'drop-tray.html',
+         'health-record.html',   # new on 27 Dec 2026: first under More until it is clear how often it is used
+         'hack-shelf.html', 'sign-desk.html', 'shoebox.html', 'tally-board.html', 'keycap-atlas.html']
+SHOWN = 8
 INSTALLED = 'window.APPNAV_TEST_INSTALLED=true;'
 
 # the fake Google Drive (and Google's sign-in stub) from the Drop Tray checker
@@ -125,8 +127,23 @@ class Session:
 
 
 def hrefs_expected(page):
+    """(in the strip, under More): an app from under More joins the strip while you are on it."""
     games = '#games' if page == 'index.html' else './#games'
-    return ['./'] + APPS + [games]
+    rest = APPS[SHOWN:]
+    return ['./'] + APPS[:SHOWN] + [f for f in rest if f == page], [f for f in rest if f != page] + [games]
+
+
+def open_more(p):
+    if p.locator('nav.appnav .appnav-menu').is_hidden():
+        p.locator('nav.appnav .appnav-rest').click()
+
+
+def strip_click(p, href, **kw):
+    """Tap an app in the strip, opening More first when it is under there."""
+    a = p.locator('nav.appnav a.appnav-item[href="%s"]' % href)
+    if not a.is_visible():
+        open_more(p)
+    a.click(**kw)
 
 
 def ev(p, js, arg=None):
@@ -134,9 +151,10 @@ def ev(p, js, arg=None):
 
 
 STRIP = r"""()=>{var n=document.querySelectorAll('nav.appnav');if(n.length!==1)return {count:n.length};var nav=n[0];
-  var items=[...nav.querySelectorAll('a.appnav-item')];
+  var items=[...nav.querySelectorAll('a.appnav-item')],menu=nav.querySelector('.appnav-menu'),inMenu=a=>!!menu&&menu.contains(a);
   return {count:1, first:document.body.firstElementChild===nav, top:nav.getBoundingClientRect().top,
-    hrefs:items.map(a=>a.getAttribute('href')), current:items.filter(a=>a.getAttribute('aria-current')==='page').map(a=>a.getAttribute('href')),
+    hrefs:items.filter(a=>!inMenu(a)).map(a=>a.getAttribute('href')), more:items.filter(inMenu).map(a=>a.getAttribute('href')),
+    menu:menu?!!menu.getClientRects().length:null, current:items.filter(a=>a.getAttribute('aria-current')==='page').map(a=>a.getAttribute('href')),
     labels:items.map(a=>a.getAttribute('aria-label')||''), targets:items.map(a=>[a.getAttribute('target')||'',a.getAttribute('rel')||'']),
     back:(function(b){return b?{shown:!b.hidden&&getComputedStyle(b).display!=='none'}:null})(nav.querySelector('.appnav-back'))};}"""
 
@@ -193,22 +211,23 @@ def layout_flow(browser, base):
                         else:
                             diff = {k: (v, home_look.get(k)) for k, v in look['parts'].items() if v != home_look.get(k)}
                             check(not diff, 'the strip looks exactly as on Home (the page\'s own CSS leaks in: %s)' % diff)
-                        check(st['hrefs'] == hrefs_expected(page), 'Home, the thirteen apps in Home\'s order, then Games\n      got: %s' % st['hrefs'])
+                        check((st['hrefs'], st['more']) == hrefs_expected(page), 'Home and the eight most used apps, the rest and Games under More\n      got: %s / %s' % (st['hrefs'], st['more']))
+                        check(st['menu'] is False, 'More is closed until you tap it')
                         want = './' if page == 'index.html' else page
                         check(st['current'] == [want], 'only this page is marked current (%s)' % st['current'])
                         check(all(st['labels']), 'every item has a name for screen readers and the icon-only view')
-                        icons = ev(p, "()=>[...document.querySelectorAll('nav.appnav .appnav-list a.appnav-item .appnav-ic')].map(i=>i.textContent)")
-                        check(icons == ICONS + ['🎮'], 'the strip shows the same icons as Home cards, decoded right on this page (%s)' % icons)
+                        icons = ev(p, "()=>Object.fromEntries([...document.querySelectorAll('nav.appnav a.appnav-item .appnav-ic')].map(i=>[i.closest('a').getAttribute('href').replace('./',''),i.textContent]))")
+                        check(icons == dict(zip(APPS + ['#games'], ICONS + ['🎮'])), 'the strip shows the same icons as Home cards, decoded right on this page (%s)' % icons)
                         check(st['back'] is not None and not st['back']['shown'], 'no Back arrow in a browser tab')
                         sw = ev(p, '()=>document.documentElement.scrollWidth')
                         check(sw <= w, 'no sideways scrolling of the page at %d px (%d)' % (w, sw))
-                        tap = ev(p, "()=>Math.min(...[...document.querySelectorAll('nav.appnav a.appnav-item')].map(a=>{var r=a.getBoundingClientRect();return Math.min(r.width,r.height)}))")
+                        tap = ev(p, "()=>Math.min(...[...document.querySelectorAll('nav.appnav a.appnav-item, nav.appnav .appnav-rest')].filter(a=>a.getClientRects().length).map(a=>{var r=a.getBoundingClientRect();return Math.min(r.width,r.height)}))")
                         check(tap >= 36, 'every item is at least 36 px to tap (%s)' % tap)
                         con = ev(p, CONTRAST)
                         check(con[0] >= 4.5, 'strip text contrast at least 4.5:1 in %s (%s on %s)' % (scheme, con[0], con[1]))
                         if w == 1280:
                             fit = ev(p, """()=>{var l=document.querySelector('nav.appnav .appnav-list');
-                                return {over:l.scrollWidth-l.clientWidth, names:[...document.querySelectorAll('nav.appnav a.appnav-item .appnav-t')].filter(t=>getComputedStyle(t).display==='none').length}}""")
+                                return {over:l.scrollWidth-l.clientWidth, names:[...document.querySelectorAll('nav.appnav .appnav-in .appnav-t')].filter(t=>getComputedStyle(t).display==='none').length}}""")
                             check(fit['names'] == 0, 'at 1280 px every item shows its name (%d hidden)' % fit['names'])
                             check(fit['over'] <= 1, 'at 1280 px the strip does not scroll (%d px over)' % fit['over'])
                         else:
@@ -216,9 +235,11 @@ def layout_flow(browser, base):
                                 var t=a.querySelector('.appnav-t');return {l:r.left,r:r.right,name:!!t&&getComputedStyle(t).display!=='none'}}""")
                             check(cur['l'] >= 0 and cur['r'] <= w + 0.5, 'on a phone the current app is scrolled into view (%s..%s)' % (round(cur['l']), round(cur['r'])))
                             check(cur['name'], 'on a phone the current app still shows its name')
+                            mr = ev(p, "()=>{var r=document.querySelector('nav.appnav .appnav-rest').getBoundingClientRect(),l=document.querySelector('nav.appnav .appnav-list').getBoundingClientRect();return {l:r.left,r:r.right,list:l.right};}")
+                            check(mr['r'] <= w + 0.5 and mr['l'] >= mr['list'] - 0.5, 'on a phone More is always on screen, beside the strip and not over it (%s)' % mr)
                             if page == 'index.html':
-                                seen = ev(p, """()=>[...document.querySelectorAll('nav.appnav .appnav-list a.appnav-item')].slice(0,3).map(a=>{var r=a.getBoundingClientRect();return [a.getAttribute('href'),r.left>=0&&r.right<=innerWidth]})""")
-                                check(all(v for _, v in seen), 'on a phone, Home shows the three most used apps without scrolling the strip (%s)' % seen)
+                                seen = ev(p, """()=>[...document.querySelectorAll('nav.appnav .appnav-list a.appnav-item')].slice(0,6).map(a=>{var r=a.getBoundingClientRect();return [a.getAttribute('href'),r.left>=0&&r.right<=innerWidth]})""")
+                                check(all(v for _, v in seen), 'on a phone, Home shows the six most used apps without scrolling the strip (%s)' % seen)
                         if SHOTS:
                             p.screenshot(path=os.path.join(SHOTS, 'nav-%s-%s-%d.png' % (page.replace('.html', ''), scheme, w)))
                         sk = ev(p, STICKY, 600)
@@ -238,7 +259,7 @@ def layout_flow(browser, base):
 
 def links_flow(browser, base):
     def links():
-        for h in sorted(set(hrefs_expected('x') + APPS)):
+        for h in sorted(set(sum(hrefs_expected('x'), []))):
             try:
                 code = urllib.request.urlopen(base + h.split('#')[0], timeout=5).status
             except Exception as e:
@@ -290,7 +311,7 @@ def browser_tab_flow(browser, base):
     try:
         def app_to_app():
             s.open('asana-rounds.html')
-            p.locator('nav.appnav a.appnav-item[href="drop-tray.html"]').click()
+            strip_click(p, 'drop-tray.html')
             p.wait_for_url('**/drop-tray.html')
             check(len(s.ctx.pages) == 1, 'in an app, a strip link opens in the same tab (%d tabs)' % len(s.ctx.pages))
             st = ev(p, STRIP)
@@ -301,7 +322,7 @@ def browser_tab_flow(browser, base):
         def ctrl_click():
             s.open('hack-shelf.html')
             with s.ctx.expect_page() as newp:
-                p.locator('nav.appnav a.appnav-item[href="shoebox.html"]').click(modifiers=['Control'])
+                strip_click(p, 'shoebox.html', modifiers=['Control'])
             np_ = newp.value
             s.watch(np_)
             np_.wait_for_load_state()
@@ -319,10 +340,10 @@ def browser_tab_flow(browser, base):
         def home_new_tab():
             s.open('index.html')
             st = ev(p, STRIP)
-            others = [t for h, t in zip(st['hrefs'], st['targets']) if h not in ('./', '#games')]
+            others = [t for h, t in zip(st['hrefs'] + st['more'], st['targets']) if h not in ('./', '#games')]
             check(all(t[0] == '_blank' and 'noopener' in t[1] for t in others), 'on Home in a browser tab, strip links open new tabs like the cards (%s)' % others)
             with s.ctx.expect_page() as newp:
-                p.locator('nav.appnav a.appnav-item[href="keycap-atlas.html"]').click()
+                strip_click(p, 'keycap-atlas.html')
             np_ = newp.value
             s.watch(np_)
             np_.wait_for_load_state()
@@ -334,14 +355,14 @@ def browser_tab_flow(browser, base):
 
         def home_from_app():
             s.open('spine-bell.html')
-            p.locator('nav.appnav a.appnav-item[href="./"]').click()
+            strip_click(p, './')
             p.wait_for_url(s.base)
             check(len(s.ctx.pages) == 1, 'in an app, Home opens in the same tab')
 
         def shoebox_home():
             s.open('shoebox.html')
             t0 = time.time()
-            p.locator('nav.appnav a.appnav-item[href="./"]').click()
+            strip_click(p, './')
             p.wait_for_url(s.base)
             check(time.time() - t0 < 2, 'Shoebox (no Drive store of its own) goes Home at once (%.1f s)' % (time.time() - t0))
 
@@ -362,6 +383,15 @@ def back_to(p, path):
     """Wait for Back to land on path. A page restored from the back/forward cache fires no load event,
     so this polls the address instead of using wait_for_url."""
     p.wait_for_function('(p)=>location.pathname.endsWith(p)', arg=path)
+
+
+def restored(p):
+    """The page says so in its pageshow event, which can come a moment after the address has changed."""
+    try:
+        p.wait_for_function('()=>!!window.__restored', timeout=2000)
+        return True
+    except Exception:
+        return False
 
 
 def installed_flow(browser, base):
@@ -392,7 +422,7 @@ def installed_flow(browser, base):
                 p.locator('nav.appnav .appnav-back').click()
                 back_to(p, '/')
                 check(p.url.rstrip('/') == s.base.rstrip('/'), 'Back returns to Home (%s)' % p.url)
-                check(ev(p, '()=>!!window.__restored'), 'Home came back from the back/forward cache (so the next check means something)')
+                check(restored(p), 'Home came back from the back/forward cache (so the next check means something)')
                 p.locator('#apps a.app[href="hack-shelf.html"]').click()
                 try:
                     p.wait_for_url('**/hack-shelf.html', timeout=5000)
@@ -403,16 +433,16 @@ def installed_flow(browser, base):
 
             def app_to_app():
                 s.open('drop-tray.html')
-                p.locator('nav.appnav a.appnav-item[href="hack-shelf.html"]').click()
+                strip_click(p, 'hack-shelf.html')
                 p.wait_for_url('**/hack-shelf.html')
                 p.locator('nav.appnav').wait_for(state='attached')
                 check(ev(p, STRIP)['back']['shown'], 'after switching apps, Back is offered')
                 p.locator('nav.appnav .appnav-back').click()
                 back_to(p, '/drop-tray.html')
                 check(True, 'Back returns to the previous app')
-                check(ev(p, '()=>!!window.__restored'), 'Drop Tray came back from the back/forward cache (so the next check means something)')
+                check(restored(p), 'Drop Tray came back from the back/forward cache (so the next check means something)')
                 # the page may come back from the back/forward cache, as it was when it was left: the strip must still work
-                p.locator('nav.appnav a.appnav-item[href="event-log.html"]').click()
+                strip_click(p, 'event-log.html')
                 try:
                     p.wait_for_url('**/event-log.html', timeout=5000)
                     ok = True
@@ -473,7 +503,7 @@ def guard_flow(browser, base):
                     p.locator('#tPresets .chip[data-sec="60"]').click()   # a minute: still counting when we come back
                     p.locator('#tGo').click()
                     p.wait_for_function("document.querySelector('#timer').dataset.state==='run'")
-                    p.locator('nav.appnav a.appnav-item[href="drop-tray.html"]').click()
+                    strip_click(p, 'drop-tray.html')
                     p.locator('dialog.appnav-dlg').wait_for(state='visible', timeout=3000)
                     d = ev(p, DIALOG)
                     check(p.url.endswith('/asana-rounds.html'), 'with the hold timer running, the strip asks instead of leaving (%s)' % p.url)
@@ -486,10 +516,10 @@ def guard_flow(browser, base):
                     check(d['contrast'] >= 4.5, 'its text contrast is at least 4.5:1 in %s (%s)' % (scheme, d['contrast']))
                     p.keyboard.press('Escape')
                     check(not ev(p, DIALOG)['open'] and asana_state(p) == 'run', 'Esc closes it and the timer keeps running')
-                    p.locator('nav.appnav a.appnav-item[href="drop-tray.html"]').click()
+                    strip_click(p, 'drop-tray.html')
                     p.locator('dialog.appnav-dlg button', has_text='Stay').click()
                     check(not ev(p, DIALOG)['open'] and asana_state(p) == 'run' and p.url.endswith('/asana-rounds.html'), 'Stay closes it, stays here, and the timer keeps running')
-                    p.locator('nav.appnav a.appnav-item[href="drop-tray.html"]').click()
+                    strip_click(p, 'drop-tray.html')
                     with s.ctx.expect_page() as newp:
                         p.locator('dialog.appnav-dlg button', has_text='Open in a new tab').click()
                     np_ = newp.value
@@ -499,10 +529,10 @@ def guard_flow(browser, base):
                     check(not ev(p, DIALOG)['open'] and asana_state(p) == 'run' and p.url.endswith('/asana-rounds.html'), '... and this tab keeps its timer running')
                     np_.close()
                     with s.ctx.expect_page() as newp:
-                        p.locator('nav.appnav a.appnav-item[href="hack-shelf.html"]').click(modifiers=['Control'])
+                        strip_click(p, 'hack-shelf.html', modifiers=['Control'])
                     newp.value.close()
                     check(not ev(p, DIALOG)['open'], 'Ctrl+click opens a new tab without asking (this tab stays)')
-                    p.locator('nav.appnav a.appnav-item[href="drop-tray.html"]').click()
+                    strip_click(p, 'drop-tray.html')
                     p.locator('dialog.appnav-dlg button', has_text='Leave anyway').click()
                     p.wait_for_url('**/drop-tray.html')
                     check(True, 'Leave anyway goes')
@@ -510,13 +540,13 @@ def guard_flow(browser, base):
                     check(asana_state(p) == 'run', 'back in Asana Rounds the hold is still running, as the question said (%s)' % asana_state(p))
                     p.locator('#tGo').click()
                     p.wait_for_function("document.querySelector('#timer').dataset.state==='paused'")
-                    p.locator('nav.appnav a.appnav-item[href="drop-tray.html"]').click()
+                    strip_click(p, 'drop-tray.html')
                     p.wait_for_url('**/drop-tray.html')
                     check(True, 'a paused hold does not ask: it is kept as it is')
                     s.open('asana-rounds.html')
                     check(asana_state(p) == 'paused', 'and it is still paused on return (%s)' % asana_state(p))
                     p.locator('#tReset').click()
-                    p.locator('nav.appnav a.appnav-item[href="drop-tray.html"]').click()
+                    strip_click(p, 'drop-tray.html')
                     p.wait_for_url('**/drop-tray.html')
                     check(True, 'with no timer running, the strip goes without asking')
 
@@ -524,7 +554,7 @@ def guard_flow(browser, base):
                     s.open('spine-bell.html')
                     p.locator('#primaryBtn').click()
                     p.wait_for_function("/^\\d+:\\d\\d · /.test(document.title)")
-                    p.locator('nav.appnav a.appnav-item[href="./"]').click()
+                    strip_click(p, './')
                     p.locator('dialog.appnav-dlg').wait_for(state='visible', timeout=3000)
                     d = ev(p, DIALOG)
                     check('cannot ring' in d['text'] and 'keeps counting' in d['text'], 'Spine Bell says the bell cannot ring away from it but the time keeps counting (%r)' % d['text'])
@@ -544,6 +574,96 @@ def guard_flow(browser, base):
                 check(not s.blocked, 'no request to an unexpected host: %s' % s.blocked[:3])
             finally:
                 s.close()
+
+
+# ------------------------------------------------------------------ More: the apps that are not in the strip
+MENU = r"""()=>{var b=document.querySelector('nav.appnav .appnav-rest'),m=document.querySelector('nav.appnav .appnav-menu'),r=m.getBoundingClientRect(),n=document.querySelector('nav.appnav').getBoundingClientRect();
+  var a=[...m.querySelectorAll('a.appnav-item')],q=a.map(x=>x.getBoundingClientRect()),at=document.activeElement;
+  return {open:!!m.getClientRects().length,exp:b.getAttribute('aria-expanded'),ctl:b.getAttribute('aria-controls')===m.id&&!!m.id,name:b.textContent.trim(),
+    inside:r.left>=0&&r.right<=document.documentElement.clientWidth+0.5&&r.bottom<=innerHeight+0.5,below:Math.abs(r.top-n.bottom)<=8,
+    names:a.map(x=>{var t=x.querySelector('.appnav-t');return t&&t.getClientRects().length?t.textContent:''}),tap:Math.min(...q.map(x=>Math.min(x.width,x.height))),
+    onTop:q.every(x=>{var e=document.elementFromPoint(x.left+x.width/2,x.top+x.height/2);return !!e&&m.contains(e)}),
+    focus:at===b?'More':m.contains(at)?at.getAttribute('href'):'',sideways:document.documentElement.scrollWidth-innerWidth,scrolls:m.scrollHeight-m.clientHeight};}"""
+
+
+def more_flow(browser, base):
+    for scheme, w, h in (('light', 390, 844), ('dark', 390, 844), ('light', 1280, 800), ('dark', 1280, 800), ('light', 740, 360)):
+        s = Session(browser, base, viewport=(w, h), scheme=scheme)
+        p = s.page
+        rest = APPS[SHOWN:]
+        names = dict(zip(APPS, NAMES))
+        try:
+            def on_every_page():
+                for page in PAGES:
+                    s.open(page)
+                    p.locator('nav.appnav .appnav-rest').click()
+                    m = ev(p, MENU)
+                    want = [names[f] for f in rest if f != page] + ['Games']
+                    check(m['open'] and m['exp'] == 'true' and m['ctl'], '%s: More opens and says so to screen readers (%s)' % (page, m))
+                    check(m['names'] == want, '%s: with full names, in Home\'s order (%s)' % (page, m['names']))
+                    check(m['inside'] and m['below'] and m['sideways'] <= 0, '%s: it opens under the strip and fits the screen (%s)' % (page, m))
+                    check(m['onTop'], '%s: nothing of the page lies over it' % page)
+                    check(m['tap'] >= 40, '%s: each line is at least 40 px to tap (%s)' % (page, m['tap']))
+                    con = ev(p, CONTRAST)
+                    check(con[0] >= 4.5, '%s: contrast at least 4.5:1 in %s (%s on %s)' % (page, scheme, con[0], con[1]))
+                    if SHOTS and page in ('index.html', 'event-log.html', 'keycap-atlas.html'):
+                        p.screenshot(path=os.path.join(SHOTS, 'more-%s-%s-%d.png' % (page.replace('.html', ''), scheme, w)))
+
+            def closing():
+                s.open('event-log.html')
+                b = p.locator('nav.appnav .appnav-rest')
+                b.focus()
+                p.keyboard.press('Enter')
+                check(ev(p, MENU)['open'], 'Enter opens it from the keyboard')
+                p.keyboard.press('Tab')
+                check(ev(p, MENU)['focus'] == rest[0], 'Tab then goes to its first line (%r)' % ev(p, MENU)['focus'])
+                p.keyboard.press('Escape')
+                m = ev(p, MENU)
+                check(not m['open'] and m['exp'] == 'false' and m['focus'] == 'More', 'Esc closes it and leaves you on More (%s)' % m)
+                b.click(); b.click()
+                check(not ev(p, MENU)['open'], 'a second tap on More closes it')
+                b.click()
+                p.mouse.click(5, h - 5)
+                check(not ev(p, MENU)['open'], 'a tap anywhere else closes it')
+                b.click()
+                p.locator('nav.appnav .appnav-list a.appnav-item').first.focus()
+                check(not ev(p, MENU)['open'], 'moving on with the keyboard closes it')
+
+            def going():
+                s.open('event-log.html')
+                strip_click(p, rest[1])
+                p.wait_for_url('**/' + rest[1])
+                st = ev(p, STRIP)
+                check(st['current'] == [rest[1]] and rest[1] in st['hrefs'] and st['menu'] is False, 'an app opened from More joins the strip while you are on it, and More is closed (%s)' % st['hrefs'])
+                strip_click(p, './#games')
+                p.wait_for_url('**/#games')
+                check(ev(p, "()=>{var r=document.getElementById('games').getBoundingClientRect();return r.top<innerHeight&&r.bottom>0}"), 'Games goes to the games on Home')
+                strip_click(p, '#games')
+                check(not ev(p, MENU)['open'], 'on Home, Games closes More as it goes there')
+
+            for name, fn in (('on every page', on_every_page), ('opening and closing', closing), ('going there', going)):
+                run_section('More %s %dx%d: %s' % (scheme, w, h, name), fn)
+            SECTION[0] = 'More %s %dx%d' % (scheme, w, h)
+            for e in s.errors:
+                check(False, 'browser error: ' + e)
+        finally:
+            s.close()
+
+    def asks_first():
+        s = Session(browser, base)
+        p = s.page
+        try:
+            s.open('asana-rounds.html')
+            p.locator('#tGo').click()
+            p.wait_for_function("document.querySelector('#timer').dataset.state==='run'")
+            strip_click(p, APPS[SHOWN])
+            p.locator('dialog.appnav-dlg').wait_for(state='visible', timeout=3000)
+            check(p.url.endswith('/asana-rounds.html') and not ev(p, MENU)['open'], 'an app under More asks before leaving a running timer too')
+            p.locator('dialog.appnav-dlg button', has_text='Stay').click()
+            check(asana_state(p) == 'run', 'Stay keeps the timer')
+        finally:
+            s.close()
+    run_section('More: a running timer', asks_first)
 
 
 # ------------------------------------------------------------------ Alt+0 Home, Alt+1..9 the first nine apps
@@ -603,17 +723,20 @@ def keys_flow(browser, base):
             still('/event-log.html', 'with a dialog open (Keycap Atlas\'s drill is one), the keys do nothing')
 
         def current():
-            s.open('asana-rounds.html')
+            s.open(ORDER[0])
             p.keyboard.press('Alt+1')
-            still('/asana-rounds.html', 'Alt+1 on the first app stays on it')
+            still('/' + ORDER[0], 'Alt+1 on the first app stays on it')
+            p.keyboard.press('Alt+9')
+            p.wait_for_url('**/' + ORDER[8])
+            check(True, 'Alt+9 opens the ninth app, though it is under More')
 
         def asks():
             s.open('asana-rounds.html')
             p.locator('#tGo').click()
             p.wait_for_function("document.querySelector('#timer').dataset.state==='run'")
-            p.keyboard.press('Alt+2')
+            p.keyboard.press('Alt+1')
             p.locator('dialog.appnav-dlg').wait_for(state='visible', timeout=3000)
-            check(p.url.endswith('/asana-rounds.html'), 'with a hold running, Alt+2 asks first, like the strip (%s)' % p.url)
+            check(p.url.endswith('/asana-rounds.html'), 'with a hold running, Alt+1 asks first, like the strip (%s)' % p.url)
             p.keyboard.press('Escape')
             check(asana_state(p) == 'run', 'Esc keeps you here with the timer running')
             p.locator('#tReset').click()
@@ -643,7 +766,7 @@ def save_flow(browser, base):
             p.wait_for_function('window.__nav.synced', timeout=10000)
             ev(p, "()=>window.__nav.mutate(function(d){d.items.a={text:'ticked a moment before leaving',updatedAt:Date.now()};})")
             t0 = time.time()
-            p.locator('nav.appnav a.appnav-item[href="./"]').click()   # well inside the 1.5 s the page would wait before saving
+            strip_click(p, './')   # well inside the 1.5 s the page would wait before saving
             p.wait_for_url(s.base, timeout=8000)
             took = time.time() - t0
             got = [f for f in fake.live('nav-check.json')]
@@ -656,7 +779,7 @@ def save_flow(browser, base):
             ev(p, "()=>localStorage.removeItem('drivesync.token')")
             s.open('tally-board.html')
             t0 = time.time()
-            p.locator('nav.appnav a.appnav-item[href="./"]').click()
+            strip_click(p, './')
             p.wait_for_url(s.base)
             check(time.time() - t0 < 2, 'signed out there is nothing to save, so Home opens at once (%.1f s)' % (time.time() - t0))
 
@@ -672,27 +795,31 @@ def save_flow(browser, base):
 def main():
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)
-    check(len(APPS) == 13, 'Home lists thirteen app cards (%d)' % len(APPS))
+    check(len(APPS) == 14, 'Home lists fourteen app cards (%d)' % len(APPS))
     SECTION[0] = 'order'
     check(APPS == ORDER, 'Home and the strip list the apps most used first\n      want: %s\n      got:  %s' % (ORDER, APPS))
     httpd, base = serve(DOCS)
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel='chrome', headless=not HEADED)
-            links_flow(browser, base)
-            tab_icons_flow(browser, base)
-            print('== every page')
-            layout_flow(browser, base)
-            print('== moving between pages')
-            browser_tab_flow(browser, base)
-            bf = pw.chromium.launch(channel='chrome', headless=not HEADED, ignore_default_args=['--disable-back-forward-cache'])
-            installed_flow(bf, base)
-            bf.close()
-            print('== ask before leaving a running timer')
-            guard_flow(browser, base)
-            print('== keys')
-            keys_flow(browser, base)
-            save_flow(browser, base)
+            def part(name, *flows):
+                if ONLY and name not in ONLY:
+                    return
+                print('== ' + name)
+                for fn in flows:
+                    fn(browser, base)
+
+            def installed(_, at):
+                bf = pw.chromium.launch(channel='chrome', headless=not HEADED, ignore_default_args=['--disable-back-forward-cache'])
+                installed_flow(bf, at)
+                bf.close()
+            part('links', links_flow, tab_icons_flow)
+            part('layout', layout_flow)
+            part('more', more_flow)
+            part('tabs', browser_tab_flow)
+            part('installed', installed)
+            part('guard', guard_flow)
+            part('keys', keys_flow, save_flow)
             browser.close()
     finally:
         httpd.shutdown()

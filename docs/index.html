@@ -162,19 +162,20 @@ html[data-installed] #installCard{display:none}
   <section id="apps" aria-labelledby="appsTitle">
     <h2 class="sec" id="appsTitle">Apps</h2>
     <div class="apps">
+      <a class="app" href="dumbbell-dojo.html" target="_blank" rel="noopener"><div class="ic">🏋️</div><b>Dumbbell Dojo</b><span>A ready-made full-body workout for every day, plus weekly gym and home plans that respect your back and knees. A button per set, percent done, progress charts and back care; ticks Tally Board.</span><code>dumbbell-dojo.json</code></a>
       <a class="app" href="asana-rounds.html" target="_blank" rel="noopener"><div class="ic">🧘</div><b>Asana Rounds</b><span>Your asana routine, morning and evening: which round you are on, which asana now and which next. Starts fresh every day.</span><code>asana-rounds.json</code></a>
-      <a class="app" href="drop-tray.html" target="_blank" rel="noopener"><div class="ic">📋</div><b>Drop Tray</b><span>A clipboard all your devices share: paste text, code, a screenshot or a file on one, copy or download it on another.</span><code>drop-tray.json</code></a>
+      <a class="app" href="spine-bell.html" target="_blank" rel="noopener"><div class="ic">🔔</div><b>Spine Bell</b><span>Stand-up timer, plain countdown timer, and a pain, sleep and movement diary.</span><code>spine-bell.json</code></a>
+      <a class="app" href="time-took.html" target="_blank" rel="noopener"><div class="ic">⏳</div><b>Time Took</b><span>How long things take, with the details that explain it: rings before the milk boils over, and times a commute leg by leg.</span><code>time-took.json</code></a>
+      <a class="app" href="event-log.html" target="_blank" rel="noopener"><div class="ic">🗓️</div><b>Event Log</b><span>Plan dates by type, one-off or repeating, put them on your calendar, tick them off, and look up what happened and when.</span><code>event-log.json</code></a>
+      <a class="app" href="order-again.html" target="_blank" rel="noopener"><div class="ic">🍽️</div><b>Order Again</b><span>Every restaurant you've tried and the dish worth ordering again there, what to skip, photos, and the places near you.</span><code>order-again.json</code></a>
       <a class="app" href="strongroom.html" target="_blank" rel="noopener"><div class="ic">🔐</div><b>Strongroom</b><span>Password vault. Encrypted in the browser with your master password.</span><code>strongroom-vault.json</code></a>
+      <a class="app" href="drop-tray.html" target="_blank" rel="noopener"><div class="ic">📋</div><b>Drop Tray</b><span>A clipboard all your devices share: paste text, code, a screenshot or a file on one, copy or download it on another.</span><code>drop-tray.json</code></a>
+      <a class="app" href="health-record.html" target="_blank" rel="noopener"><div class="ic">🩺</div><b>Health Record</b><span>Test results over time against the range on each report: paste a lab report, see what changed, and get the next test date on Home.</span><code>health-record.json</code></a>
       <a class="app" href="hack-shelf.html" target="_blank" rel="noopener"><div class="ic">🧰</div><b>Hack Shelf</b><span>Commands, snippets and things you learned: one tap to copy, topics and tags, and a nudge to revisit old ones.</span><code>hack-shelf.json</code></a>
+      <a class="app" href="sign-desk.html" target="_blank" rel="noopener"><div class="ic">✍️</div><b>Sign Desk</b><span>Sign a PDF or a photo anywhere: your signature, initials, the date and ticks, the same on every device.</span><code>sign-desk.json</code></a>
       <a class="app" href="shoebox.html" target="_blank" rel="noopener"><div class="ic">📦</div><b>Shoebox</b><span>Your photos and PDFs in Drive, calmly: big thumbnails, quick previews, upload, move, star, and a delete you can undo.</span><code>your whole Drive</code></a>
       <a class="app" href="tally-board.html" target="_blank" rel="noopener"><div class="ic">📌</div><b>Tally Board</b><span>Activities and what you actually did each day, plus plans, milestones and sticky notes.</span><code>tally-board.json</code></a>
-      <a class="app" href="spine-bell.html" target="_blank" rel="noopener"><div class="ic">🔔</div><b>Spine Bell</b><span>Stand-up timer, plain countdown timer, and a pain, sleep and movement diary.</span><code>spine-bell.json</code></a>
-      <a class="app" href="dumbbell-dojo.html" target="_blank" rel="noopener"><div class="ic">🏋️</div><b>Dumbbell Dojo</b><span>A ready-made full-body workout for every day, plus weekly gym and home plans that respect your back and knees. A button per set, percent done, progress charts and back care; ticks Tally Board.</span><code>dumbbell-dojo.json</code></a>
       <a class="app" href="keycap-atlas.html" target="_blank" rel="noopener"><div class="ic">⌨️</div><b>Keycap Atlas</b><span>Shortcuts and commands, by app and OS, with a drill mode.</span><code>keycap-atlas.json</code></a>
-      <a class="app" href="event-log.html" target="_blank" rel="noopener"><div class="ic">🗓️</div><b>Event Log</b><span>Plan dates by type, one-off or repeating, put them on your calendar, tick them off, and look up what happened and when.</span><code>event-log.json</code></a>
-      <a class="app" href="sign-desk.html" target="_blank" rel="noopener"><div class="ic">✍️</div><b>Sign Desk</b><span>Sign a PDF or a photo anywhere: your signature, initials, the date and ticks, the same on every device.</span><code>sign-desk.json</code></a>
-      <a class="app" href="order-again.html" target="_blank" rel="noopener"><div class="ic">🍽️</div><b>Order Again</b><span>Every restaurant you've tried and the dish worth ordering again there, what to skip, photos, and the places near you.</span><code>order-again.json</code></a>
-      <a class="app" href="time-took.html" target="_blank" rel="noopener"><div class="ic">⏳</div><b>Time Took</b><span>How long things take, with the details that explain it: rings before the milk boils over, and times a commute leg by leg.</span><code>time-took.json</code></a>
     </div>
   </section>
 
@@ -397,7 +398,7 @@ html[data-installed] #installCard{display:none}
   setInterval(function(){if(todayKey()!==shownDay)render();},60000);
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&todayKey()!==shownDay)render();});
   render();
-  if(EV)EventCore.follow(EV,'eventlog.doc',renderDue);
+  if(EV)['eventlog.doc','health.eventlog'].forEach(function(k){EventCore.follow(EV,k,renderDue);});
 
   if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
 })();

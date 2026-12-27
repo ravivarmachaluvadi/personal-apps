@@ -1,4 +1,5 @@
-/* app-nav.js — the strip across the top of every Personal Apps page: Home, the thirteen apps, then Games.
+/* app-nav.js — the strip across the top of every Personal Apps page: Home, the apps you use most, then More with
+ * the rest and Games.
  *
  * tools/build-site.py puts <script src="app-nav.js"></script> right after each app page's <body>, and Home has
  * it by hand, so the strip is in place before the page's own content is parsed and nothing jumps on load.
@@ -36,24 +37,27 @@
   if (window.__appnav) return;
   window.__appnav = true;
 
-  /* most used first, by when each app last saved something to Drive (checked 7 Nov 2026) */
+  /* most used first, by when each app last saved something to Drive (checked 27 Dec 2026). The first SHOWN are in the
+     strip and the rest are under More; an app from there joins the strip while you are on it */
   var PAGES = [
+    { file: 'dumbbell-dojo.html', name: 'Dumbbell Dojo', short: 'Dojo', icon: '🏋️' },
     { file: 'asana-rounds.html', name: 'Asana Rounds', short: 'Asana', icon: '🧘' },
-    { file: 'drop-tray.html', name: 'Drop Tray', short: 'Drop Tray', icon: '📋' },
+    { file: 'spine-bell.html', name: 'Spine Bell', short: 'Spine Bell', icon: '🔔' },
+    { file: 'time-took.html', name: 'Time Took', short: 'Time Took', icon: '⏳' },
+    { file: 'event-log.html', name: 'Event Log', short: 'Event Log', icon: '🗓️' },
+    { file: 'order-again.html', name: 'Order Again', short: 'Order Again', icon: '🍽️' },
     { file: 'strongroom.html', name: 'Strongroom', short: 'Strongroom', icon: '🔐' },
+    { file: 'drop-tray.html', name: 'Drop Tray', short: 'Drop Tray', icon: '📋' },
+    { file: 'health-record.html', name: 'Health Record', short: 'Health', icon: '🩺' },
     { file: 'hack-shelf.html', name: 'Hack Shelf', short: 'Hack Shelf', icon: '🧰' },
+    { file: 'sign-desk.html', name: 'Sign Desk', short: 'Sign Desk', icon: '✍️' },
     { file: 'shoebox.html', name: 'Shoebox', short: 'Shoebox', icon: '📦' },
     { file: 'tally-board.html', name: 'Tally Board', short: 'Tally', icon: '📌' },
-    { file: 'spine-bell.html', name: 'Spine Bell', short: 'Spine Bell', icon: '🔔' },
-    { file: 'dumbbell-dojo.html', name: 'Dumbbell Dojo', short: 'Dojo', icon: '🏋️' },
-    { file: 'keycap-atlas.html', name: 'Keycap Atlas', short: 'Keycap', icon: '⌨️' },
-    { file: 'event-log.html', name: 'Event Log', short: 'Event Log', icon: '🗓️' },
-    { file: 'sign-desk.html', name: 'Sign Desk', short: 'Sign', icon: '✍️' },
-    { file: 'order-again.html', name: 'Order Again', short: 'Order', icon: '🍽️' },
-    { file: 'time-took.html', name: 'Time Took', short: 'Took', icon: '⏳' }
+    { file: 'keycap-atlas.html', name: 'Keycap Atlas', short: 'Keycap', icon: '⌨️' }
   ];
+  var SHOWN = 8;
   var NS = 'http://www.w3.org/2000/svg';
-  var ICON = { home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z', back: 'M15 5l-7 7 7 7' };
+  var ICON = { home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z', back: 'M15 5l-7 7 7 7', more: 'M5 9l7 7 7-7' };
 
   var path = location.pathname, FILE = path.slice(path.lastIndexOf('/') + 1) || 'index.html';
   var ON_HOME = FILE === 'index.html';
@@ -70,10 +74,8 @@
     if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
   }
 
-  /* items are padded 4 px a side with no gap between them and 4 px between icon and name (9 px padding until Sign
-     Desk made eleven apps, then 7 px with a 2 px gap until Order Again made twelve, then 5 px and a 6 px icon gap until
-     Time Took made thirteen): at 1280 px every name then fits, with about 27 px to spare in Chrome on Windows
-     (measured 20 Dec 2026); when they do not fit, the strip shows icons only (appnav-compact) */
+  /* at 1280 px every name in the strip fits, also with a ninth app that has joined it (tools/check-nav.py); when they do
+     not fit, the strip shows icons only (appnav-compact). More sits outside the part that scrolls, so it is always there */
   var CSS = '.appnav{display:block;position:sticky;top:0;z-index:15;margin:0;padding:0;background:var(--surface,#fff);color:var(--text,#1c2129);' +
       'border-bottom:1px solid var(--line,#d4d9e1);font:600 13.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0;' +
       '-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;text-align:left}' +
@@ -82,17 +84,26 @@
     '.appnav-list{display:flex;align-items:center;gap:0;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;position:relative}' +
     '.appnav-list::-webkit-scrollbar{display:none}' +
     '.appnav-list.appnav-more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}' +
-    '.appnav a.appnav-item,.appnav button.appnav-back{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;box-sizing:border-box;' +
-      'min-width:38px;height:38px;margin:0;padding:0 4px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;' +
+    '.appnav a.appnav-item,.appnav button.appnav-back,.appnav button.appnav-rest{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;box-sizing:border-box;' +
+      'min-width:38px;height:38px;margin:0;padding:0 8px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;' +
       'text-decoration:none;white-space:nowrap;cursor:pointer;box-shadow:none}' +
-    '.appnav a.appnav-item:hover,.appnav button.appnav-back:hover{background:var(--surface-2,#f2f4f7);text-decoration:none}' +
+    '.appnav a.appnav-item:hover,.appnav button.appnav-back:hover,.appnav button.appnav-rest:hover,.appnav button.appnav-rest[aria-expanded="true"]{background:var(--surface-2,#f2f4f7);text-decoration:none}' +
     '.appnav a.appnav-item[aria-current="page"]{background:var(--surface-2,#f2f4f7);box-shadow:inset 0 -3px 0 var(--accent,#e0562b)}' +
     '.appnav .appnav-ic{font-size:18px;line-height:1;font-weight:400}' +
     '.appnav svg{width:19px;height:19px;flex:none;display:block}' +
     '.appnav .appnav-t{display:inline}' +
-    '.appnav.appnav-compact .appnav-t{display:none}' +
-    '.appnav.appnav-compact a.appnav-item[aria-current="page"] .appnav-t{display:inline}' +
-    '.appnav a.appnav-item:focus-visible,.appnav button.appnav-back:focus-visible{outline:3px solid var(--accent,#e0562b);outline-offset:-3px}' +
+    '.appnav button.appnav-rest{padding:0 10px;font-size:13.5px;text-transform:none;letter-spacing:0;width:auto}' +
+    '.appnav button.appnav-rest svg{width:14px;height:14px}' +
+    '.appnav button.appnav-rest[aria-expanded="true"] svg{transform:rotate(180deg)}' +
+    '.appnav.appnav-compact .appnav-in a.appnav-item{padding:0 4px}' +
+    '.appnav.appnav-compact .appnav-in a.appnav-item .appnav-t{display:none}' +
+    '.appnav .appnav-menu{position:absolute;top:100%;right:max(8px,calc((100% - 1280px)/2 + 8px));box-sizing:border-box;width:min(400px,calc(100% - 16px));max-height:calc(100vh - 56px);overflow:auto;' +
+      'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:4px 0 0;padding:8px;border:1px solid var(--line,#d4d9e1);border-radius:14px;background:var(--surface,#fff);color:var(--text,#1c2129);' +
+      'box-shadow:0 18px 50px rgba(0,0,0,.28)}' +
+    '.appnav .appnav-menu a.appnav-item{height:46px;justify-content:flex-start;gap:10px;padding:0 10px;font-size:14.5px;min-width:0}' +
+    '.appnav.appnav-compact .appnav-in a.appnav-item[aria-current="page"] .appnav-t{display:inline}' +
+    '.appnav.appnav-compact .appnav-in a.appnav-item[aria-current="page"]{padding:0 8px}' +
+    '.appnav a.appnav-item:focus-visible,.appnav button.appnav-back:focus-visible,.appnav button.appnav-rest:focus-visible{outline:3px solid var(--accent,#e0562b);outline-offset:-3px}' +
     '.appnav [hidden]{display:none!important}' +
     '@media print{.appnav{display:none!important}}' +
     /* the question before leaving a running timer; every property set, so a page's own dialog/button/p rules cannot reach it */
@@ -209,18 +220,34 @@
     var keyed = {};
     var home = item('./', 'Home', 'Home', svg(ICON.home), ON_HOME, '0');
     keyed['0'] = home; fixed.appendChild(home);
+    var rest = document.createElement('button'), menu = document.createElement('div');
+    rest.type = 'button'; rest.className = 'appnav-rest'; rest.title = 'More apps, and the games';
+    rest.setAttribute('aria-expanded', 'false'); rest.setAttribute('aria-controls', 'appnavMenu');
+    rest.appendChild(document.createTextNode('More')); rest.appendChild(svg(ICON.more));
+    menu.className = 'appnav-menu'; menu.id = 'appnavMenu'; menu.hidden = true;
     PAGES.forEach(function (pg, i) {
-      var k = i < 9 ? String(i + 1) : '', a = item(pg.file, pg.name, pg.short, pg.icon, pg.file === FILE, k);
+      var here = pg.file === FILE, strip = i < SHOWN || here;
+      var k = i < 9 ? String(i + 1) : '', a = item(pg.file, pg.name, strip ? pg.short : pg.name, pg.icon, here, k);
       if (k) keyed[k] = a;
-      list.appendChild(a);
+      (strip ? list : menu).appendChild(a);
     });
-    list.appendChild(item(ON_HOME ? '#games' : './#games', 'Games', 'Games', '🎮', false));
+    menu.appendChild(item(ON_HOME ? '#games' : './#games', 'Games', 'Games', '🎮', false));
 
-    inner.appendChild(fixed); inner.appendChild(list); nav.appendChild(inner);
+    inner.appendChild(fixed); inner.appendChild(list); inner.appendChild(rest); nav.appendChild(inner); nav.appendChild(menu);
+    function showMenu(on) { menu.hidden = !on; rest.setAttribute('aria-expanded', on ? 'true' : 'false'); }
     [].slice.call(nav.getElementsByTagName('a')).forEach(function (a) {
       if (ON_HOME && !INSTALLED && a.getAttribute('href').charAt(0) !== '#') { a.target = '_blank'; a.rel = 'noopener'; }
-      a.addEventListener('click', function (ev) { follow(a, ev); });
+      a.addEventListener('click', function (ev) { if (plain(ev)) showMenu(false); follow(a, ev); });
     });
+    rest.addEventListener('click', function () { showMenu(menu.hidden); });
+    /* closed by Esc, by a tap elsewhere, and when the keyboard moves on; Esc leaves you on the button */
+    nav.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape' || menu.hidden) return;
+      ev.preventDefault(); ev.stopPropagation(); showMenu(false); rest.focus();
+    });
+    document.addEventListener('pointerdown', function (ev) { if (!menu.hidden && !menu.contains(ev.target) && !rest.contains(ev.target)) showMenu(false); }, true);
+    nav.addEventListener('focusin', function (ev) { if (!menu.hidden && !menu.contains(ev.target) && ev.target !== rest) showMenu(false); });
+    nav.addEventListener('focusout', function (ev) { if (!menu.hidden && ev.relatedTarget && !nav.contains(ev.relatedTarget)) showMenu(false); });
     document.body.insertBefore(nav, document.body.firstChild);
 
     /* names when they all fit, icons otherwise (the current page keeps its name); the strip scrolls, the page never */

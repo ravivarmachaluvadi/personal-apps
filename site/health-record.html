@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Health Record</title>
+<script>/* the light/dark choice for this page on this device, applied before first paint */try{var pageTheme=JSON.parse(localStorage.getItem('health.theme'));if(pageTheme==='light'||pageTheme==='dark')document.documentElement.setAttribute('data-theme',pageTheme);}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#F3F5F9; --surface:#FFFFFF; --surface-2:#E9EEF6; --line:#CBD4E2;
+  --text:#131B28; --muted:#465268; --faint:#566279;
+  --accent:#1D5BB8; --accent-ink:#FFFFFF; --warn:#A34700; --warn-soft:#FCEBDD; --danger:#B42318; --band:#DCE8F8;
+  --shadow:0 10px 26px rgba(18,32,60,.07);
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0E131B; --surface:#161D28; --surface-2:#1F2836; --line:#303C4F;
+  --text:#E6ECF5; --muted:#AAB7CB; --faint:#97A5BB;
+  --accent:#82B4FF; --accent-ink:#081A33; --warn:#F5AA5C; --warn-soft:#38281A; --danger:#F4826F; --band:#22324B;
+  --shadow:0 10px 26px rgba(0,0,0,.35);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0E131B; --surface:#161D28; --surface-2:#1F2836; --line:#303C4F;
+  --text:#E6ECF5; --muted:#AAB7CB; --faint:#97A5BB;
+  --accent:#82B4FF; --accent-ink:#081A33; --warn:#F5AA5C; --warn-soft:#38281A; --danger:#F4826F; --band:#22324B;
+  --shadow:0 10px 26px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body *{overflow-anchor:none}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+#app{max-width:860px;margin:0 auto;padding:18px 16px 120px}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+h1{font-weight:700;font-size:clamp(24px,5vw,32px);letter-spacing:-.02em;margin:0;line-height:1.2}
+h2{font-size:22px;line-height:1.25;margin:0;letter-spacing:-.01em;overflow-wrap:anywhere}
+h3.sech{font-size:13px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:22px 2px 8px}
+.headright{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.lead{color:var(--muted);margin:4px 0 0;font-size:15px}
+.btn{font:500 14px var(--sans);border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:10px;padding:7px 12px;cursor:pointer;min-height:40px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.quiet{background:transparent;border-color:transparent;color:var(--accent)}
+.btn.quiet:hover{border-color:var(--line)}
+.btn.danger{color:var(--danger)}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn:focus-visible,.tab:focus-visible,.chip:focus-visible,summary:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,svg:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.icon{width:40px;height:40px;padding:0}
+.icon svg{width:17px;height:17px;display:block}
+.banner{margin:12px 0 0;padding:9px 12px;border-radius:10px;background:var(--surface-2);border:1px dashed var(--line);color:var(--muted);font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;box-shadow:var(--shadow)}
+input[type=text],input[type=search],input[type=date],textarea,select{font:16px var(--sans);background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;min-width:0;min-height:42px}
+textarea{resize:vertical;min-height:64px;line-height:1.45}
+input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
+.hint{color:var(--muted);font-size:13.5px;margin:8px 2px 0}
+.tog{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14.5px;color:var(--text);min-height:40px}
+.tog input{width:18px;height:18px;margin:0;accent-color:var(--accent);flex:none}
+.tabs{display:flex;gap:6px;margin:16px 0 0;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{font:600 15px var(--sans);background:transparent;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:8px 12px 7px;cursor:pointer;min-height:44px;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.chip{font:500 13.5px var(--sans);border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:99px;padding:4px 12px;min-height:38px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.empty{color:var(--muted);text-align:center;padding:26px 12px;border:1.5px dashed var(--line);border-radius:16px;margin:14px 0 0;font-size:15px}
+#find{margin-top:12px}
+.list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.list a.row{display:grid;grid-template-columns:minmax(0,1fr) 84px 150px;gap:4px 14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 14px;color:var(--text);text-decoration:none;box-shadow:var(--shadow)}
+.list a.row:hover{border-color:var(--accent)}
+.rn{font-weight:600;font-size:16px;overflow-wrap:anywhere}
+.rs{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.rv{text-align:right}
+.rv b{font:600 19px/1.25 var(--mono);display:block;overflow-wrap:anywhere}
+.rv small{color:var(--muted);font-size:12.5px}
+.st{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.st.low,.st.high{color:var(--warn);background:var(--warn-soft);border-radius:99px;padding:1px 9px}
+.spark{display:block;width:84px;height:28px}
+.due{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.due li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.due b{overflow-wrap:anywhere}
+.due span{color:var(--muted);font-size:14px}
+.due .late{color:var(--danger);font-weight:600}
+/* one test */
+.big{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-top:6px}
+.big b{font:600 34px/1.15 var(--mono);overflow-wrap:anywhere}
+.big .u{color:var(--muted);font-size:15px}
+.chart{position:relative;margin-top:10px}
+.chart svg{display:block;width:100%;height:220px;touch-action:pan-y}
+.chart text{font:12px var(--sans);fill:var(--muted)}
+.chart text.val{font:600 13px var(--mono);fill:var(--text)}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .band{fill:var(--band)}
+.chart .ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.chart .dot.out{fill:var(--warn)}
+.chart .cross{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;box-shadow:0 10px 26px rgba(0,0,0,.2);width:max-content;max-width:210px;z-index:2}
+.tip b{display:block;font:600 15px var(--mono)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+#docTable,#tTable{table-layout:fixed}
+#tTable th:nth-child(2){width:40%}#tTable th:nth-child(3){width:24%}
+#docTable th:nth-child(2){width:41%}#docTable th:nth-child(3){width:25%}
+.day{white-space:nowrap;color:var(--muted);font-size:13px}
+th,td{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+th{font-size:12.5px;color:var(--muted);font-weight:600}
+td .n{font-family:var(--mono);font-weight:600}
+tr:last-child td{border-bottom:0}
+td a,td a.day{color:var(--accent)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fl{display:block;font-size:14px;font-weight:500;color:var(--muted);margin:12px 0 4px}
+/* the form */
+.res{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr) 40px;gap:6px;align-items:end;padding:10px 0;border-bottom:1px dashed var(--line)}
+.res label{font-size:12.5px;color:var(--muted);display:block}
+.res label input{margin-top:2px}
+.res .src{grid-column:1/-1;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.res .rm{min-height:42px;padding:0;font-size:20px;color:var(--muted)}
+.files{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.files li{display:flex;gap:8px;align-items:center;font-size:14.5px;min-width:0}
+.files a,.files span{overflow-wrap:anywhere;min-width:0}
+.files a{color:var(--accent)}
+.files .btn{margin-left:auto}
+#fMsg{color:var(--danger);font-weight:500;font-size:14.5px;margin:12px 2px 0}
+#fMsg:empty{display:none}
+.push{margin-left:auto}
+.ask{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font-size:14.5px}
+.ask span{flex:1 1 220px;overflow-wrap:anywhere}
+details.card>summary{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:center;gap:8px;min-height:32px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::before{content:'\25B8';color:var(--muted);font-size:14px;transition:transform .15s}
+details.card[open]>summary::before{transform:rotate(90deg)}
+.guide p{color:var(--muted);font-size:14.5px;margin:8px 0}
+.guide b{color:var(--text)}
+.foot{color:var(--muted);font-size:13px;margin:18px 2px 0}
+.foot code{font:12.5px var(--mono);background:var(--surface-2);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100% - 32px);width:max-content;display:flex;align-items:center;gap:12px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 14px;box-shadow:0 14px 34px rgba(0,0,0,.22);z-index:60;font-size:14.5px}
+#toast span{overflow-wrap:anywhere}
+@media (max-width:620px){
+  #app{padding:14px 12px 120px}
+  .list a.row{grid-template-columns:minmax(0,1fr) auto}
+  .spark{display:none}
+  .res{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr);grid-template-areas:"name name name rm" "val unit lo hi" "src src src src"}
+  .res .cn{grid-area:name}.res .cv{grid-area:val}.res .cu{grid-area:unit}.res .cl{grid-area:lo}.res .ch{grid-area:hi}.res .rm{grid-area:rm;justify-self:end;width:42px}.res .src{grid-area:src}
+}
+@media print{
+  :root:root{--bg:#fff;--surface:#fff;--text:#000;--muted:#333;--line:#999;--warn:#000;--warn-soft:#fff;color-scheme:light}
+  body{background:#fff}
+  #app{max-width:none;padding:0}
+  header.top,.lead,.tabs,.banner,#toast,.foot,details,.noprint{display:none!important}
+  .card{border:0;box-shadow:none;padding:0;margin:0}
+  tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main id="app">
+  <header class="top">
+    <h1>Health Record</h1>
+    <div class="headright">
+      <div id="sync"></div>
+      <button class="btn icon" id="themeBtn" type="button" aria-label="Switch theme"></button>
+    </div>
+  </header>
+  <p class="lead">Test results in one place: what changed, what is outside its range, and when to test again.</p>
+  <div class="banner" id="authNote" hidden></div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" id="tabLatest" role="tab" type="button" data-go="" aria-selected="true">Latest</button>
+    <button class="tab" id="tabReports" role="tab" type="button" data-go="#reports" aria-selected="false">Reports</button>
+    <button class="tab" id="tabDoctor" role="tab" type="button" data-go="#doctor" aria-selected="false">For a doctor</button>
+  </div>
+
+  <section id="latestView">
+    <div class="acts"><button class="btn primary" id="addBtn" type="button">+ Add a report</button><button class="btn" id="pasteBtn" type="button">Paste results</button></div>
+    <div class="card" id="dueCard" hidden><h3 class="sech" style="margin-top:0">Next tests</h3><ul class="due" id="dueList"></ul><p class="hint" id="dueNote"></p></div>
+    <input type="search" id="find" placeholder="Find a test" aria-label="Find a test" hidden>
+    <div class="chips" id="latestFilter" aria-label="Show" hidden></div>
+    <p class="empty" id="latestEmpty" hidden>No results yet. Tap <b>+ Add a report</b> and type them in, or copy the text of a lab report and tap <b>Paste results</b>.</p>
+    <p class="empty" id="latestNone" hidden>Nothing matches.</p>
+    <ul class="list" id="latestList" aria-label="Tests and their latest result"></ul>
+  </section>
+
+  <section id="reportsView" hidden>
+    <p class="empty" id="reportsEmpty" hidden>No reports yet.</p>
+    <ul class="list" id="reportsList" aria-label="Reports, newest first"></ul>
+  </section>
+
+  <section id="doctorView" hidden>
+    <div class="acts noprint"><button class="btn primary" id="printBtn" type="button">Print or save as PDF</button><button class="btn" id="copyBtn" type="button">Copy as text</button>
+      <label class="tog"><input type="checkbox" id="onlyOut"><span>Only what is outside its range</span></label></div>
+    <div class="card"><h2 id="docTitle">Test results</h2><p class="hint" id="docSub"></p>
+      <p class="empty" id="docEmpty" hidden>Nothing to show yet.</p>
+      <table id="docTable"><thead><tr><th>Test</th><th>Latest</th><th>Before</th></tr></thead><tbody id="docBody"></tbody></table></div>
+  </section>
+
+  <section id="testView" hidden>
+    <div class="acts"><button class="btn quiet" id="tBack" type="button">&#8249; All tests</button></div>
+    <div class="card">
+      <h2 id="tName"></h2>
+      <div class="big"><b id="tVal"></b><span class="u" id="tUnit"></span><span class="st" id="tState"></span></div>
+      <p class="hint" id="tWhen"></p>
+      <div class="chart" id="tChart"></div>
+      <p class="hint" id="tNote"></p>
+    </div>
+    <div class="card"><table id="tTable"><thead><tr><th>Date</th><th>Result</th><th>Range</th></tr></thead><tbody id="tRows"></tbody></table></div>
+    <div class="card">
+      <label class="fl" for="tEvery" style="margin-top:0">Test again</label>
+      <div class="two"><select id="tEvery"></select><input type="date" id="tOn" aria-label="On this date" hidden></div>
+      <p class="hint" id="tDue"></p>
+      <label class="fl" for="tRename">Name</label>
+      <input type="text" id="tRename" maxlength="60" autocomplete="off">
+      <div class="acts"><button class="btn" id="tSave" type="button">Save</button><button class="btn danger push" id="tDelete" type="button">Delete test</button></div>
+      <div id="tAsk"></div>
+    </div>
+  </section>
+
+  <section id="formView" hidden>
+    <h2 id="fTitle" style="margin-top:16px"></h2>
+    <p class="hint" id="fHint" hidden></p>
+    <form id="repForm" autocomplete="off" novalidate>
+      <div class="two">
+        <div><label class="fl" for="fDate">Date of the test</label><input type="date" id="fDate"></div>
+        <div><label class="fl" for="fLab">Lab (optional)</label><input type="text" id="fLab" maxlength="60" list="labNames"></div>
+      </div>
+      <div class="card" id="pasteCard" hidden>
+        <label class="fl" for="pasteBox" style="margin-top:0">Text copied from the report</label>
+        <textarea id="pasteBox" rows="6" placeholder="Haemoglobin 14.2 g/dL 13.0 - 17.0"></textarea>
+        <div class="acts"><button class="btn primary" id="pasteGo" type="button">Read it</button><button class="btn quiet" id="pasteNo" type="button">Close</button></div>
+        <p class="hint">Read on this device only, and the text itself is not kept. You check every line before saving.</p>
+      </div>
+      <div id="fRows"></div>
+      <div class="acts"><button class="btn" id="fMore" type="button">+ Another test</button><button class="btn" id="fSame" type="button">Same tests as last time</button><button class="btn" id="fPaste" type="button">Paste results</button></div>
+      <p class="hint">Copy the range printed on that report: labs differ, so each result is compared with its own. Leave one side empty for &ldquo;up to&rdquo; or &ldquo;at least&rdquo;.</p>
+      <label class="fl" for="fAgain">Test these again</label>
+      <select id="fAgain"></select>
+      <label class="fl" for="fNote">Note (optional)</label>
+      <textarea id="fNote" maxlength="600" rows="2" placeholder="Fasting, a change of medicine, what the doctor said"></textarea>
+      <label class="fl" for="fFile">The report itself, as a PDF or photo (optional)</label>
+      <ul class="files" id="fFiles"></ul>
+      <input type="file" id="fFile" multiple accept="application/pdf,image/*" hidden>
+      <div class="acts" style="margin-top:6px"><button class="btn" id="fAttach" type="button">Attach a file</button></div>
+      <p class="hint" id="fFileHint"></p>
+      <p id="fMsg" role="alert"></p>
+      <div class="acts"><button class="btn primary" id="fSave" type="submit">Save</button><button class="btn" id="fCancel" type="button">Cancel</button><button class="btn danger push" id="fDelete" type="button">Delete report</button></div>
+      <div id="fAsk"></div>
+    </form>
+    <datalist id="testNames"></datalist><datalist id="unitNames"></datalist><datalist id="labNames"></datalist>
+  </section>
+
+  <details class="card" id="settings">
+    <summary>Settings</summary>
+    <label class="tog"><input type="checkbox" id="setLog"><span>Put the next test dates in Event Log, so Home shows them</span></label>
+    <div class="acts"><button class="btn" id="exportBtn" type="button">Export a backup</button><button class="btn" id="importBtn" type="button">Import a backup</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden></div>
+    <p class="hint">A backup is one JSON file of your tests and reports, without the attached files. Importing keeps whichever copy of each entry is newer.</p>
+  </details>
+  <details class="card guide" id="guide">
+    <summary>How it works</summary>
+    <p><b>Add a report.</b> One date, one lab, as many tests as it has. <b>Same tests as last time</b> lists them again with their units and ranges, so you only type the values.</p>
+    <p><b>Paste results.</b> Select the text in the lab's PDF, copy it, and paste it here. Each line it understands becomes a row with the original line under it. Check them: a PDF can give its text in an odd order.</p>
+    <p><b>Outside its range</b> only means the value is above or below the range printed on that report. What that means is a question for a doctor.</p>
+    <p><b>Test again.</b> Choose how often, for a whole report or one test. The next date goes to Event Log under Health, shows on Home when it is near, and is ticked off when you add the new result.</p>
+    <p><b>Two names for one test?</b> Give one the other's name on its page and they become one. The old name is remembered for the next paste.</p>
+    <p><b>Who can read it?</b> Whoever can open your Google Drive or this browser: it is an ordinary file, not locked with a password of its own like Strongroom.</p>
+  </details>
+  <p class="foot" id="foot"></p>
+</main>
+<div id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button class="btn quiet" id="toastAct" type="button" hidden></button></div>
+
+<script src="../docs/event-core.js"></script>
+<script>
+(function(){
+  'use strict';
+
+  /* ---------- small helpers ---------- */
+  function $(s){return document.querySelector(s);}
+  function isObj(x){return !!x&&typeof x==='object'&&!Array.isArray(x);}
+  function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+  function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}}
+  function newId(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+  function clean(s,max){return String(s==null?'':s).replace(/\s+/g,' ').trim().slice(0,max||80);}
+  /* what two names are compared by: case, accents, punctuation and spacing do not count */
+  function norm(s){return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\u0080-\uffff]+/g,' ').trim();}
+  /* and two units: both micro signs and a plain u are the same letter */
+  function normUnit(u){return String(u==null?'':u).toLowerCase().replace(/[\u00b5\u03bc]/g,'u').replace(/\s+/g,'');}
+  function copy(o){return JSON.parse(JSON.stringify(o));}
+  function plural(n,w){return n+' '+w+(n===1?'':'s');}
+
+  /* ---------- dates: every date is a local 'YYYY-MM-DD' string ---------- */
+  var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function pad(n){return n<10?'0'+n:''+n;}
+  function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+  function today(){return ymd(new Date());}
+  function dayOf(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');if(!m)return null;var d=new Date(+m[1],+m[2]-1,+m[3]);return ymd(d)===s?d:null;}
+  function diff(a,b){return Math.round((dayOf(b)-dayOf(a))/86400000);}
+  function addMonths(s,n){var d=dayOf(s),y=d.getFullYear(),m=d.getMonth()+n,last=new Date(y,m+1,0).getDate();return ymd(new Date(y,m,Math.min(d.getDate(),last)));}
+  function fmtDay(s){var d=dayOf(s);return d?d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear():'';}
+  function inWords(s){
+    var n=diff(today(),s),a=Math.abs(n),t=a<60?plural(a,'day'):a<730?plural(Math.round(a/30.44),'month'):plural(Math.round(a/365.25),'year');
+    return n===0?'today':n===1?'tomorrow':n===-1?'yesterday':n>0?'in '+t:t+' ago';
+  }
+
+  /* ---------- values and ranges ----------
+     A value is kept exactly as it was typed. It is a number, or a number with < or > in front of it ("<0.01"), or
+     words ("Negative"), which are shown but never compared. */
+  function num(s){
+    var m=/^([<>\u2264\u2265]?)=?\s*(-?\d[\d,]*(?:\.\d+)?|\.\d+)$/.exec(String(s==null?'':s).trim());if(!m)return null;
+    var t=m[2];
+    if(t.indexOf(',')>=0){if(!/^\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?$/.test(t))return null;t=t.replace(/,/g,'');}   /* 2,50,000 and 250,000, but not 3,2 */
+    var n=parseFloat(t);return isFinite(n)?{op:/[<\u2264]/.test(m[1])?'<':m[1]?'>':'',n:n}:null;
+  }
+  function edge(s){var v=num(s);return v&&!v.op?v.n:null;}
+  function isNum(x){return typeof x==='number'&&isFinite(x);}
+  /* low | high | in | none, against the range on that same report; the limits themselves are inside it */
+  function stateOf(r){
+    var v=num(r.v),lo=isNum(r.lo)?r.lo:null,hi=isNum(r.hi)?r.hi:null;
+    if(!v||(lo===null&&hi===null))return 'none';
+    if(v.op==='<')return lo!==null&&v.n<=lo?'low':lo===null&&v.n<=hi?'in':'none';
+    if(v.op==='>')return hi!==null&&v.n>=hi?'high':hi===null&&v.n>=lo?'in':'none';
+    return lo!==null&&v.n<lo?'low':hi!==null&&v.n>hi?'high':'in';
+  }
+  var STATE={low:'\u25bc Below its range',high:'\u25b2 Above its range','in':'\u2713 In range',none:'No range to compare'};
+  function fmtRange(r){var lo=isNum(r.lo),hi=isNum(r.hi);return lo&&hi?r.lo+' \u2013 '+r.hi:hi?'up to '+r.hi:lo?r.lo+' or more':'';}
+  function withUnit(r){return r.v+(r.u?(r.u==='%'?'':' ')+r.u:'');}
+
+  /* ---------- store ----------
+     One document {v, app, items}. Items:
+       t...  {kind:'test', name, aka:[other names it has had], every:months or 0, on:'date' or '', onLast:'date of the last result when on was chosen'}
+       p...  {kind:'report', date, lab, note, files:[{id,name}], results:[{t:test id, v:'as typed', u:unit, lo, hi}], createdAt}
+       settings  {kind:'settings', log:false when the next dates should stay out of Event Log}
+     A report is one item, so an edit on one device never mixes with half of an edit on another. */
+  var HAS_DRIVE=!!window.DriveStore,BOOTED=false,THEME_KEY='health.theme',DRAFT_KEY='health.draft',FOLDER='Health Record';
+  function emptyDoc(){return {v:1,app:'health-record',items:{}};}
+  function localFallback(K){
+    var d=null;try{d=JSON.parse(localStorage.getItem(K));}catch(e){}
+    if(!isObj(d)||!isObj(d.items))d=emptyDoc();
+    return {doc:d,synced:true,dirty:false,mutate:function(fn){fn(d);lsSet(K,JSON.stringify(d));},sync:function(){}};
+  }
+  var STORE=(HAS_DRIVE
+    ? DriveStore.open({file:'health-record.json',cacheKey:'health.doc',empty:emptyDoc,
+        onChange:function(doc,src){if(src==='remote'&&BOOTED)renderAll();},
+        onStatus:function(){if(BOOTED){renderAuth();linkDates();}}})
+    : localFallback('health.local'));
+  function items(){return STORE.doc.items;}
+  function put(list){var n=Date.now();STORE.mutate(function(d){list.forEach(function(it){it.updatedAt=n;d.items[it.id]=it;});});}
+  function live(kind){var m=items();return Object.keys(m).map(function(k){return m[k];}).filter(function(x){return isObj(x)&&!x.deleted&&x.kind===kind&&typeof x.id==='string';});}
+  function tests(){return live('test').filter(function(t){return typeof t.name==='string'&&!!t.name;}).sort(function(a,b){return a.name.localeCompare(b.name,undefined,{sensitivity:'base'});});}
+  function reports(){return live('report').filter(function(p){return !!dayOf(p.date);}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(b.createdAt||0)-(a.createdAt||0);});}
+  function one(id,kind){var x=id?items()[id]:null;return isObj(x)&&!x.deleted&&x.kind===kind?x:null;}
+  function results(p){return Array.isArray(p.results)?p.results.filter(function(r){return isObj(r)&&typeof r.t==='string'&&typeof r.v==='string'&&!!r.v;}):[];}
+  function filesOf(p){return p&&Array.isArray(p.files)?p.files.filter(function(f){return isObj(f)&&typeof f.id==='string'&&!!f.id;}):[];}
+  function settings(){return one('settings','settings')||{};}
+  /* a test's results, newest first: [{p: the report, r: the result}] */
+  function history(id){var out=[];reports().forEach(function(p){results(p).forEach(function(r){if(r.t===id)out.push({p:p,r:r});});});return out;}
+  function akaOf(t){return Array.isArray(t.aka)?t.aka.filter(function(x){return typeof x==='string';}):[];}
+  function findTest(name){
+    var n=norm(name),all=tests();if(!n)return null;
+    return all.filter(function(t){return norm(t.name)===n;})[0]||all.filter(function(t){return akaOf(t).some(function(a){return norm(a)===n;});})[0]||null;
+  }
+
+  /* ---------- when to test again ---------- */
+  var EVERY=[[0,'Not planned'],[1,'Every month'],[2,'Every 2 months'],[3,'Every 3 months'],[6,'Every 6 months'],[12,'Every year'],[24,'Every 2 years']];
+  /* counted from the last result; a date you chose holds until there is a newer result, no more than 45 days before it */
+  function dueOf(t,h){
+    h=h||history(t.id);var last=h.length?h[0].p.date:'';
+    if(dayOf(t.on)&&!(last>(t.onLast||'')&&last>=addDays(t.on,-45)))return t.on;
+    return t.every>0&&last?addMonths(last,t.every):'';
+  }
+  function addDays(s,n){var d=dayOf(s);d.setDate(d.getDate()+n);return ymd(d);}
+  function dueGroups(){
+    var by={};tests().forEach(function(t){var d=dueOf(t);if(d)(by[d]=by[d]||[]).push(t);});
+    return Object.keys(by).sort().map(function(d){return {date:d,tests:by[d]};});
+  }
+
+  /* ---------- the next dates, in Event Log ----------
+     One planned event per date, under the type Health (yours if there is one), saved in Event Log's own file through
+     its shared code. Event Log and Home look into this page's copy and this page into theirs, so it works signed out
+     too. An event you ticked, skipped, renamed or deleted there is left as you made it. */
+  var EV=null,CORE=null,EID='e-hr-';
+  if(HAS_DRIVE&&window.EventCore){
+    CORE=EventCore.make({items:function(){return EV.doc.items;},today:today});
+    EV=DriveStore.open({file:'event-log.json',cacheKey:'health.eventlog',empty:function(){return {v:1,app:'event-log',items:{}};},
+      onChange:function(doc,src){if(src==='remote'&&BOOTED){linkDates();renderDue();}},onStatus:function(){if(BOOTED)linkDates();}});
+  }
+  function listNames(ts){var n=ts.map(function(t){return t.name;});return n.length>3?n.slice(0,2).join(', ')+' and '+(n.length-2)+' more':n.length>1?n.slice(0,-1).join(', ')+' and '+n[n.length-1]:n[0];}
+  var linking=false;
+  function linkDates(){
+    if(!EV||linking)return;
+    var a=DriveStore.authState();if(a.configured&&a.signedIn&&!(STORE.synced&&EV.synced))return;   /* never from a copy that may be old */
+    var log=EV.doc.items,on=settings().log!==false,want={},w=[],now=Date.now(),cal=false;
+    if(on)dueGroups().forEach(function(g){want[EID+g.date]=g;});
+    Object.keys(log).forEach(function(id){
+      var e=log[id];if(!isObj(e)||e.deleted||id.indexOf(EID)!==0||e.state!=='planned'||want[id])return;
+      var had=isObj(e.hr)?e.hr:{},got=on&&Object.keys(had).some(function(t){var h=history(t);return h.length&&h[0].p.date>had[t];});
+      if(e.cal&&e.cal.on>=today())cal=true;
+      w.push(got&&e.hrMade!==today()?EventCore.withState(e,'done'):{id:id,kind:'event',deleted:true,by:'hr'});
+    });
+    var typeId='';
+    Object.keys(want).forEach(function(id){
+      var g=want[id],e=log[id],hr={},title='Test again: '+listNames(g.tests);
+      g.tests.forEach(function(t){var h=history(t.id);hr[t.id]=h.length?h[0].p.date:'';});
+      if(isObj(e)&&!(e.deleted&&e.by==='hr')){
+        if(e.deleted||e.state!=='planned'||(e.hrTitle===title&&JSON.stringify(e.hr)===JSON.stringify(hr)))return;
+        var c=copy(e);if(c.title===c.hrTitle)c.title=title;c.hrTitle=title;c.hr=hr;w.push(c);return;
+      }
+      if(!typeId){
+        var ty=CORE.types().filter(function(t){return norm(t.name)==='health';})[0];
+        if(!ty){ty={id:'t-health',kind:'type',name:'Health',code:'HE',color:7,archiveDays:null,plannable:true,order:CORE.types().length};w.push(ty);}
+        typeId=ty.id;
+      }
+      w.push({id:id,kind:'event',typeId:typeId,title:title,date:g.date,time:'',state:'planned',note:'From Health Record',doneAt:null,ruleId:'',rev:0,seq:'',gen:false,
+        touched:false,keep:false,archiveDays:null,icsSeq:0,hr:hr,hrTitle:title,hrMade:today()});
+    });
+    if(!w.length)return;
+    linking=true;
+    try{EV.mutate(function(d){w.forEach(function(x){x.updatedAt=now;d.items[x.id]=x;});});}finally{linking=false;}
+    if(cal)toast('If you saved the old test date in your calendar, delete it there.');
+  }
+
+  /* ---------- reading pasted text ----------
+     A line is taken when it has a name, a value, and a unit or a range. PDFs often put every cell on a line of its
+     own, so numbers, units and ranges join the name above them. */
+  var NUM='\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+';
+  var R_TWO=new RegExp('(^|[\\s(\\[:])('+NUM+')\\s*(?:-|\\u2013|\\u2014|\\bto\\b)\\s*('+NUM+')(?=$|[\\s)\\],;]|[a-z%\\u00b5\\u03bc])','ig');
+  var R_ONE=new RegExp('(^|[\\s(\\[:])(?:(<=?|\\u2264|less than|up ?to|below|under)|(>=?|\\u2265|more than|greater than|above|over))\\s*('+NUM+')(?=$|[\\s)\\],;]|[a-z%\\u00b5\\u03bc])','ig');
+  var TOKEN=new RegExp('^\\*?([<>\\u2264\\u2265]?=?(?:'+NUM+'))(?:[*]|[HL])?$');
+  var UNITS=/^(fl|pg|g|mg|iu|u|sec|secs|seconds|ratio|index|mm|kg|cm|bpm|mmhg|years?|cells|million|lakhs?|thousand)$/i;
+  var NOT_A_TEST=/\b(page|age|phone|mobile|tel|fax|pin ?code|reg(istration)?|date|collected|collection|reported|received|printed|ref(erred)?\.? ?(by|dr)|patient|bill|barcode|invoice|order|sample (id|no|type)|address|years? *\/)\b|\d{1,2}:\d{2}/i;
+  var DATEISH=/(^|[^\d.])\d{1,2}([\/.-])(\d{1,2}|[a-z]{3,9})\2\d{2,4}(?![\d.])/i;                /* 12/11/2026 or 12-Nov-26, but not the range 13.0-17.0 */
+  function noise(s){return NOT_A_TEST.test(s)||DATEISH.test(s);}
+  var FLAG=/^\(?(h|l|hh|ll|high|low|normal|abnormal|\*+)\)?$/i;
+  function looksUnit(s){return !/^\d+(\.\d+)?$/.test(s)&&s.length<=20&&(UNITS.test(s)||/^[a-z\u00b5\u03bc%][^\s]*[\/%^]|^%$|^x?10\^/i.test(s));}
+  function each(re,s){var out=[],m;re.lastIndex=0;while((m=re.exec(s))){out.push({i:m.index+m[1].length,end:m.index+m[0].length,m:m});if(m.index===re.lastIndex)re.lastIndex++;}return out;}
+  function hasValue(s){return s.split(' ').slice(1).some(function(t){return TOKEN.test(t);});}
+  function parseLine(raw){
+    var s=String(raw).replace(/[\u00a0\t|]+/g,' ').replace(/\s+/g,' ').trim();
+    if(!s||noise(s))return null;
+    var t=s.replace(/([<>\u2264\u2265]=?)\s+(?=[\d.])/g,'$1'),lo=null,hi=null;
+    var hit=each(R_TWO,t).filter(function(x){return hasValue(t.slice(0,x.i));})[0];
+    if(hit){lo=edge(hit.m[2]);hi=edge(hit.m[3]);if(lo===null||hi===null||lo>hi)return null;}
+    else{hit=each(R_ONE,t).filter(function(x){return hasValue(t.slice(0,x.i));})[0];if(hit){if(hit.m[2])hi=edge(hit.m[4]);else lo=edge(hit.m[4]);}}
+    var before=(hit?t.slice(0,hit.i):t).replace(/[\s(\[:]+$/,''),after=hit?t.slice(hit.end).replace(/^[\s)\],;]+/,''):'';
+    var tok=before.split(' '),i=1;
+    while(i<tok.length&&!TOKEN.test(tok[i]))i++;
+    while(i+1<tok.length&&TOKEN.test(tok[i+1]))i++;              /* "CA 125 12.3": the value is the last of a run of numbers */
+    if(i>=tok.length)return null;
+    var name=tok.slice(0,i).join(' ').replace(/[\s:.*\-\u2013]+$/,'');
+    if(!/[a-z\u0080-\uffff].*[a-z\u0080-\uffff]/i.test(name))return null;
+    var u=tok.slice(i+1).filter(function(x){return !FLAG.test(x);}),unit=u.join(' ');
+    if(u.length>3||unit.length>20)unit=looksUnit(u[0])?u[0]:'';
+    if(!unit&&after){var f=after.split(' ').filter(function(x){return !FLAG.test(x);})[0]||'';if(looksUnit(f))unit=f;}
+    if(!hit&&!looksUnit(unit.split(' ')[0]||''))return null;
+    return {name:clean(name,60),v:TOKEN.exec(tok[i])[1],u:unit.replace(/^[(\[]|[)\]]$/g,''),lo:lo,hi:hi,src:clean(s,160)};
+  }
+  function parseText(text){
+    var lines=[],cur=null;
+    String(text||'').split(/\r?\n/).forEach(function(l){
+      l=l.replace(/[\u00a0\t|]+/g,' ').replace(/\s+/g,' ').trim();if(!l)return;
+      var numeric=/^[*<>\u2264\u2265(\[]*\s*(\d[\d,.]*|\.\d+)\s*[*HL]?(\s|$|[-\u2013])/.test(l)&&!/^\d+\s*-\s*[a-z]/i.test(l),unit=looksUnit(l)||FLAG.test(l);
+      var done=cur!==null&&(function(p){return !!p&&!!p.u&&(p.lo!==null||p.hi!==null);})(parseLine(cur));
+      if((numeric||unit)&&cur!==null&&!done&&!noise(l)){cur+=' '+l;lines[lines.length-1]=cur;}
+      else{cur=l;lines.push(cur);}
+    });
+    return lines.map(parseLine).filter(Boolean);
+  }
+  /* the day the sample was taken, if the text says so (day first, as Indian labs write it); never a day still to come */
+  function parseDate(text){
+    var best='',rank=9;
+    String(text||'').replace(/(collect\w*|drawn|sample|report\w*|date)[^\n]{0,30}?(\d{1,2})[\/. -](\d{1,2}|[a-z]{3,9})[\/. ,-]+(\d{4})/ig,function(_,w,d,m,y){
+      var mo=/^\d/.test(m)?+m:MON.map(function(x){return x.toLowerCase();}).indexOf(m.slice(0,3).toLowerCase())+1;
+      var k=y+'-'+pad(mo)+'-'+pad(+d),r=/^(collect|drawn)/i.test(w)?0:/^sample/i.test(w)?1:2;
+      if(mo&&dayOf(k)&&k<=today()&&r<rank){best=k;rank=r;}
+      return _;
+    });
+    return best;
+  }
+
+  /* ---------- DOM ---------- */
+  function h(tag,attrs,kids){
+    var e=document.createElement(tag);
+    if(attrs)Object.keys(attrs).forEach(function(k){
+      var v=attrs[k];if(v==null)return;
+      if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else e.setAttribute(k,v);
+    });
+    (kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==='string'?document.createTextNode(c):c);});
+    return e;
+  }
+  function s(tag,attrs,text){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.keys(attrs||{}).forEach(function(k){e.setAttribute(k,attrs[k]);});if(text!=null)e.textContent=text;return e;}
+  function clear(el){while(el.firstChild)el.removeChild(el.firstChild);}
+  function fill(el,kids){clear(el);kids.forEach(function(k){el.appendChild(k);});}
+  function options(sel,list,cur){fill(sel,list.map(function(o){return h('option',{value:String(o[0]),text:o[1]});}));sel.value=String(cur);}
+  var toastT=null,TOAST_FN=null;
+  function toast(msg,label,fn){
+    $('#toastText').textContent=msg;var b=$('#toastAct');b.hidden=!label;b.textContent=label||'';TOAST_FN=fn||null;
+    $('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){$('#toast').hidden=true;TOAST_FN=null;},label?8000:Math.max(3500,msg.length*60));
+  }
+  function ask(where,text,yes){
+    fill($(where),[h('div',{class:'ask'},[h('span',{text:text}),h('button',{class:'btn danger',type:'button','data-yes':'1',text:'Yes'}),h('button',{class:'btn',type:'button',text:'No'})])]);
+    $(where).querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){clear($(where));if(b.getAttribute('data-yes'))yes();});});
+    $(where).querySelector('button:last-child').focus();
+  }
+
+  /* ---------- where am I ---------- */
+  var VIEW='',CUR='',HIST=window.history,DEPTH=isObj(HIST.state)&&+HIST.state.hr||0;
+  function route(){
+    var x=location.hash.replace(/^#/,''),m=/^(t|p)=(.+)$/.exec(x);
+    if(m){var id='';try{id=decodeURIComponent(m[2]);}catch(e){}
+      if(m[1]==='t'&&one(id,'test'))return {view:'test',id:id};if(m[1]==='p'&&one(id,'report'))return {view:'form',id:id};return {view:'latest',id:''};}
+    return {view:x==='reports'||x==='doctor'?x:x==='add'||x==='paste'?'form':'latest',id:x==='paste'?'paste':''};
+  }
+  /* how many steps into this page we are is kept in the history entry itself, so Back and Cancel never leave the page */
+  function go(hash){location.hash=hash;}
+  function onHash(){if(!isObj(HIST.state)||HIST.state.hr==null)HIST.replaceState({hr:DEPTH+1},'');DEPTH=HIST.state.hr;onRoute();}
+  function replaceRoute(hash){HIST.replaceState({hr:DEPTH},'',hash||location.pathname+location.search);onRoute();}
+  function back(hash){if(DEPTH>0)HIST.back();else replaceRoute(hash);}
+  function onRoute(){
+    var r=route();VIEW=r.view;CUR=r.id;
+    ['latest','reports','doctor','test','form'].forEach(function(v){$('#'+v+'View').hidden=v!==VIEW;});
+    [['latest','#tabLatest'],['reports','#tabReports'],['doctor','#tabDoctor']].forEach(function(x){$(x[1]).setAttribute('aria-selected',String(x[0]===VIEW||(x[0]==='latest'&&VIEW==='test')));});
+    if(VIEW==='form')openForm();else FORM=null;
+    renderAll();window.scrollTo(0,0);
+  }
+  function renderAll(){
+    renderAuth();$('#setLog').checked=settings().log!==false;
+    if(VIEW==='latest')renderLatest();else if(VIEW==='reports')renderReports();else if(VIEW==='doctor')renderDoctor();
+    else if(VIEW==='test'){if(one(CUR,'test'))renderTest();else replaceRoute('');}
+    linkDates();
+  }
+
+  /* ---------- Latest ---------- */
+  var ONLY=false;
+  function stateEl(k,short){return h('span',{class:'st '+k,text:short&&k==='none'?'':STATE[k]});}
+  function row(href,left,mid,right){return h('li',{},[h('a',{class:'row',href:href},[left,mid||h('span'),right])]);}
+  function renderDue(){
+    var g=dueGroups(),card=$('#dueCard');card.hidden=!g.length;
+    fill($('#dueList'),g.slice(0,4).map(function(x){
+      var late=x.date<today();
+      return h('li',{},[h('b',{text:listNames(x.tests)}),h('span',{class:late?'late':'',text:fmtDay(x.date)+' \u00b7 '+(late?'was due '+inWords(x.date):inWords(x.date))})]);
+    }));
+    $('#dueNote').textContent=(g.length>4?'And '+plural(g.length-4,'later date')+'. ':'')+(EV&&settings().log!==false?'Also in Event Log, so Home reminds you.':'');
+  }
+  function renderLatest(){
+    renderDue();
+    var all=tests().map(function(t){return {t:t,h:history(t.id)};}).filter(function(x){return x.h.length;});
+    var out=all.filter(function(x){return isOut(x.h[0].r);}).length,q=norm($('#find').value);
+    if(!out)ONLY=false;
+    $('#latestEmpty').hidden=all.length>0;$('#find').hidden=all.length<9&&!q;$('#latestFilter').hidden=!out;
+    fill($('#latestFilter'),[[false,'All '+all.length],[true,'Outside range '+out]].map(function(c){
+      var b=h('button',{class:'chip',type:'button','aria-pressed':String(ONLY===c[0]),text:c[1]});b.addEventListener('click',function(){ONLY=c[0];renderLatest();});return b;}));
+    var show=all.filter(function(x){return (!ONLY||isOut(x.h[0].r))&&(!q||norm(x.t.name).indexOf(q)>=0||akaOf(x.t).some(function(a){return norm(a).indexOf(q)>=0;}));});
+    $('#latestNone').hidden=!all.length||show.length>0;
+    fill($('#latestList'),show.map(function(x){
+      var a=x.h[0],b=x.h[1],k=stateOf(a.r);
+      return row('#t='+encodeURIComponent(x.t.id),
+        h('div',{},[h('div',{class:'rn',text:x.t.name}),h('div',{class:'rs',text:fmtDay(a.p.date)+(b?' \u00b7 before: '+b.r.v+(normUnit(b.r.u)!==normUnit(a.r.u)&&b.r.u?' '+b.r.u:'')+' on '+fmtDay(b.p.date):'')})]),
+        spark(x.h),
+        h('div',{class:'rv'},[h('b',{text:a.r.v}),h('small',{text:a.r.u||''}),h('div',{},[stateEl(k,true)])]));
+    }));
+  }
+  function isOut(r){var k=stateOf(r);return k==='low'||k==='high';}
+
+  /* ---------- charts ----------
+     Only results in the unit of the latest one are drawn: the same number in another unit is another amount. */
+  function points(hist){
+    var u=hist.length?normUnit(hist[0].r.u):'';
+    return hist.filter(function(x){return normUnit(x.r.u)===u&&num(x.r.v);}).map(function(x){return {d:x.p.date,t:+dayOf(x.p.date),n:num(x.r.v).n,r:x.r};}).reverse();
+  }
+  function spark(hist){
+    var p=points(hist).slice(-8),e=s('svg',{'class':'spark',viewBox:'0 0 84 28','aria-hidden':'true'});if(p.length<2)return e;
+    var lo=Math.min.apply(null,p.map(function(x){return x.n;})),hi=Math.max.apply(null,p.map(function(x){return x.n;})),t0=p[0].t,t1=p[p.length-1].t;
+    var xy=p.map(function(x){return [4+(t1>t0?(x.t-t0)/(t1-t0):0)*74,hi>lo?24-(x.n-lo)/(hi-lo)*20:14];});
+    e.appendChild(s('path',{d:'M'+xy.map(function(a){return a[0].toFixed(1)+' '+a[1].toFixed(1);}).join('L'),fill:'none',stroke:'var(--muted)','stroke-width':'2','stroke-linejoin':'round','stroke-linecap':'round'}));
+    var z=xy[xy.length-1];e.appendChild(s('circle',{cx:z[0],cy:z[1],r:3.5,fill:isOut(p[p.length-1].r)?'var(--warn)':'var(--accent)'}));
+    return e;
+  }
+  function ticks(lo,hi){
+    var raw=(hi-lo)/4||1,p=Math.pow(10,Math.floor(Math.log(raw)/Math.LN10)),st=[1,2,2.5,5,10].map(function(m){return m*p;}).filter(function(x){return x>=raw;})[0],out=[];
+    for(var v=Math.floor(lo/st)*st,i=0;i<12;v+=st,i++){out.push(+v.toPrecision(10));if(v>=hi-st*1e-6)break;}
+    return out;
+  }
+  function chart(box,hist,name){
+    clear(box);var p=points(hist);if(p.length<2)return false;
+    var W=Math.max(260,box.clientWidth||600),H=220,L=46,R=18,T=22,B=26,last=p[p.length-1],r=last.r;
+    var ys=p.map(function(x){return x.n;}).concat(isNum(r.lo)?[r.lo]:[],isNum(r.hi)?[r.hi]:[]),tk=ticks(Math.min.apply(null,ys),Math.max.apply(null,ys)),y0=tk[0],y1=tk[tk.length-1];
+    if(y1===y0)y1=y0+1;
+    function Y(v){return H-B-(v-y0)/(y1-y0)*(H-T-B);}
+    function X(t){return L+(last.t>p[0].t?(t-p[0].t)/(last.t-p[0].t):.5)*(W-L-R);}
+    var g=s('svg',{viewBox:'0 0 '+W+' '+H,role:'img',tabindex:'0','aria-label':name+': '+plural(p.length,'result')+' from '+fmtDay(p[0].d)+' ('+p[0].r.v+') to '+fmtDay(last.d)+' ('+r.v+'). The table below has every value.'});
+    if(isNum(r.lo)||isNum(r.hi)){var a=isNum(r.hi)?Y(r.hi):T,b=isNum(r.lo)?Y(r.lo):H-B;g.appendChild(s('rect',{'class':'band',x:L,y:a,width:W-L-R,height:Math.max(2,b-a)}));}
+    tk.forEach(function(v){g.appendChild(s('line',{'class':'grid',x1:L,x2:W-R,y1:Y(v),y2:Y(v)}));g.appendChild(s('text',{x:L-8,y:Y(v)+4,'text-anchor':'end'},String(v)));});
+    var sameYear=p[0].d.slice(0,7)===last.d.slice(0,7),lab=function(k){var d=dayOf(k);return sameYear?d.getDate()+' '+MON[d.getMonth()]:MON[d.getMonth()]+' '+d.getFullYear();};
+    var used=[X(p[0].t),X(last.t)];
+    g.appendChild(s('text',{x:used[0],y:H-7,'text-anchor':'start'},lab(p[0].d)));
+    if(last.t>p[0].t)g.appendChild(s('text',{x:used[1],y:H-7,'text-anchor':'end'},lab(last.d)));
+    p.slice(1,-1).forEach(function(x){var at=X(x.t);if(at-used[0]>110&&used[1]-at>110&&!used.slice(2).some(function(u){return Math.abs(u-at)<90;})){used.push(at);g.appendChild(s('text',{x:at,y:H-7,'text-anchor':'middle'},lab(x.d)));}});
+    g.appendChild(s('path',{'class':'ln',d:'M'+p.map(function(x){return X(x.t).toFixed(1)+' '+Y(x.n).toFixed(1);}).join('L')}));
+    var cross=s('line',{'class':'cross',y1:T-6,y2:H-B,visibility:'hidden'});g.appendChild(cross);
+    p.forEach(function(x){
+      var cx=X(x.t),cy=Y(x.n);
+      g.appendChild(isOut(x.r)?s('path',{'class':'dot out',d:'M'+cx+' '+(cy-7)+'L'+(cx+7)+' '+cy+'L'+cx+' '+(cy+7)+'L'+(cx-7)+' '+cy+'Z'}):s('circle',{'class':'dot',cx:cx,cy:cy,r:5}));
+    });
+    var ly=Y(last.n);g.appendChild(s('text',{'class':'val',x:W-R+6,y:ly-12<12?ly+22:ly-12,'text-anchor':'end'},r.v));
+    var tip=h('div',{class:'tip',hidden:''}),at=-1;
+    function show(i){
+      at=i;if(i<0){tip.hidden=true;cross.setAttribute('visibility','hidden');return;}
+      var x=p[i],cx=X(x.t),k=W?box.clientWidth/W:1;
+      cross.setAttribute('x1',cx);cross.setAttribute('x2',cx);cross.setAttribute('visibility','visible');
+      fill(tip,[h('b',{text:withUnit(x.r)}),document.createTextNode(fmtDay(x.d)),h('div',{text:STATE[stateOf(x.r)]+(fmtRange(x.r)?' ('+fmtRange(x.r)+')':'')})]);
+      tip.hidden=false;tip.style.left=Math.max(0,Math.min(box.clientWidth-tip.offsetWidth,cx*k+(cx*k>box.clientWidth/2?-tip.offsetWidth-12:12)))+'px';
+    }
+    g.addEventListener('pointermove',function(e){var b=g.getBoundingClientRect(),mx=(e.clientX-b.left)/b.width*W,best=0;p.forEach(function(x,i){if(Math.abs(X(x.t)-mx)<Math.abs(X(p[best].t)-mx))best=i;});show(best);});
+    g.addEventListener('pointerleave',function(){show(-1);});g.addEventListener('blur',function(){show(-1);});
+    g.addEventListener('keydown',function(e){if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(Math.max(0,Math.min(p.length-1,at<0?p.length-1:at+(e.key==='ArrowLeft'?-1:1))));}else if(e.key==='Escape')show(-1);});
+    box.appendChild(g);box.appendChild(tip);return true;
+  }
+
+  /* ---------- one test ---------- */
+  var T_AT='';
+  function renderTest(){
+    var t=one(CUR,'test'),hist=history(t.id),a=hist[0];
+    $('#tName').textContent=t.name;$('#tVal').textContent=a?a.r.v:'No result';$('#tUnit').textContent=a?a.r.u||'':'';
+    var k=a?stateOf(a.r):'none';$('#tState').className='st '+k;$('#tState').textContent=a?STATE[k]:'';
+    $('#tWhen').textContent=a?fmtDay(a.p.date)+' ('+inWords(a.p.date)+')'+(fmtRange(a.r)?' \u00b7 range '+fmtRange(a.r)+(a.r.u?' '+a.r.u:''):''):'';
+    var drawn=chart($('#tChart'),hist,t.name),n=points(hist).length,notes=[];
+    if(drawn){
+      if(fmtRange(a.r))notes.push('Shaded: the range on the latest report.');
+      if(hist.some(function(x){return fmtRange(x.r)&&fmtRange(a.r)&&fmtRange(x.r)!==fmtRange(a.r)&&normUnit(x.r.u)===normUnit(a.r.u);}))notes.push('Earlier reports had another range, and each result is marked against its own.');
+      if(points(hist).some(function(x){return isOut(x.r);}))notes.push('\u25c6 is outside its range.');
+    }else if(a&&num(a.r.v))notes.push('A chart appears with the second result.');
+    var other=hist.filter(function(x){return num(x.r.v)&&normUnit(x.r.u)!==normUnit(a.r.u);}).length;
+    if(other)notes.push(plural(other,'result')+' in another unit '+(other===1?'is':'are')+' in the table only.');
+    $('#tNote').textContent=notes.join(' ');
+    fill($('#tRows'),hist.map(function(x){
+      return h('tr',{},[h('td',{},[h('a',{class:'day',href:'#p='+encodeURIComponent(x.p.id),text:fmtDay(x.p.date)}),x.p.lab?h('div',{class:'rs',text:x.p.lab}):null]),h('td',{},[h('span',{class:'n',text:withUnit(x.r)}),h('div',{},[stateEl(stateOf(x.r),true)])]),h('td',{text:fmtRange(x.r)})]);
+    }));
+    if(T_AT!==t.id){                                       /* what you are typing survives a change that arrives from Drive */
+      T_AT=t.id;options($('#tEvery'),EVERY.concat([['on','On a date I choose']]),dayOf(t.on)&&dueOf(t,hist)===t.on?'on':t.every||0);
+      $('#tOn').value=t.on||'';$('#tRename').value=t.name;clear($('#tAsk'));
+    }
+    paintDue();
+  }
+  function paintDue(){
+    var t=one(CUR,'test');if(!t)return;var v=$('#tEvery').value,on=v==='on';$('#tOn').hidden=!on;
+    var d=on?$('#tOn').value:+v&&history(t.id).length?addMonths(history(t.id)[0].p.date,+v):'';
+    $('#tDue').textContent=dayOf(d)?'Next: '+fmtDay(d)+(d<today()?', which has already passed':' ('+inWords(d)+')')+'. Counted once you save.':'';
+  }
+  function saveTest(){
+    var t=one(CUR,'test');if(!t)return;
+    var c=copy(t),v=$('#tEvery').value,name=clean($('#tRename').value,60),other=findTest(name);
+    if(!name){$('#tRename').focus();return;}
+    if(v==='on'){if(!dayOf($('#tOn').value)){$('#tOn').focus();toast('Choose the date');return;}if(c.on!==$('#tOn').value){var hs=history(t.id);c.on=$('#tOn').value;c.onLast=hs.length?hs[0].p.date:'';}}
+    else{c.every=+v;c.on='';c.onLast='';}
+    if(other&&other.id!==t.id)return askMerge(c,other);
+    if(norm(name)!==norm(t.name))c.aka=akaOf(t).filter(function(a){return norm(a)!==norm(name);}).concat([t.name]);
+    c.name=name;put([c]);T_AT='';renderAll();toast('Saved');
+  }
+  function askMerge(t,into){
+    var clash=reports().filter(function(p){var ids=results(p).map(function(r){return r.t;});return ids.indexOf(t.id)>=0&&ids.indexOf(into.id)>=0;})[0];
+    if(clash){toast('There is already a test called '+into.name+', and the report of '+fmtDay(clash.date)+' has both, so they stay apart.');return;}
+    ask('#tAsk','There is already a test called '+into.name+'. Put the results of '+t.name+' under it?',function(){
+      var moved=reports().filter(function(p){return results(p).some(function(r){return r.t===t.id;});}),was=moved.concat([into,one(t.id,'test')]).map(copy),keep=copy(into);
+      keep.aka=akaOf(into).concat([t.name],akaOf(t)).filter(function(a,i,l){return norm(a)!==norm(into.name)&&l.map(norm).indexOf(norm(a))===i;});
+      put(moved.map(function(p){var c=copy(p);c.results.forEach(function(r){if(r.t===t.id)r.t=into.id;});return c;}).concat([keep,{id:t.id,kind:'test',deleted:true}]));
+      T_AT='';replaceRoute('#t='+encodeURIComponent(into.id));toast('Now one test: '+into.name,'Undo',function(){undo(was);});
+    });
+  }
+  function undo(was){put(was.map(copy));T_AT='';renderAll();}
+  function deleteTest(){
+    var t=one(CUR,'test');if(!t)return;var hit=reports().filter(function(p){return results(p).some(function(r){return r.t===t.id;});});
+    ask('#tAsk','Delete '+t.name+(hit.length?' and its '+plural(history(t.id).length,'result')+'? The other tests in those reports stay.':'?'),function(){
+      var was=hit.concat([t]).map(copy);
+      put(hit.map(function(p){var c=copy(p);c.results=results(p).filter(function(r){return r.t!==t.id;});return c.results.length||filesOf(c).length||c.note?c:{id:p.id,kind:'report',deleted:true};}).concat([{id:t.id,kind:'test',deleted:true}]));
+      T_AT='';back('');toast('Deleted '+t.name,'Undo',function(){undo(was);});
+    });
+  }
+
+  /* ---------- Reports ---------- */
+  function renderReports(){
+    var all=reports();$('#reportsEmpty').hidden=all.length>0;
+    fill($('#reportsList'),all.map(function(p){
+      var rs=results(p),o=rs.filter(isOut).length,f=filesOf(p).length;
+      return row('#p='+encodeURIComponent(p.id),h('div',{},[h('div',{class:'rn',text:fmtDay(p.date)}),h('div',{class:'rs',text:[p.lab,rs.map(function(r){var t=one(r.t,'test');return t?t.name:'';}).filter(Boolean).slice(0,6).join(', ')+(rs.length>6?' and '+(rs.length-6)+' more':'')].filter(Boolean).join(' \u00b7 ')})]),
+        null,h('div',{class:'rv'},[h('small',{text:plural(rs.length,'test')+(f?' \u00b7 '+plural(f,'file'):'')}),h('div',{},o?[h('span',{class:'st high',text:o+' outside range'})]:[])]));
+    }));
+  }
+
+  /* ---------- For a doctor ---------- */
+  function docRows(){
+    var only=$('#onlyOut').checked;
+    return tests().map(function(t){return {t:t,h:history(t.id)};}).filter(function(x){return x.h.length&&(!only||isOut(x.h[0].r));}).map(function(x){
+      var a=x.h[0];return {name:x.t.name,a:a,k:stateOf(a.r),before:x.h.slice(1,4),range:fmtRange(a.r)};});
+  }
+  function beforeText(b,a){return (normUnit(b.r.u)===normUnit(a.r.u)?b.r.v:withUnit(b.r))+' ('+fmtDay(b.p.date)+')';}
+  function renderDoctor(){
+    var rows=docRows();$('#docSub').textContent='Made on '+fmtDay(today())+'. Each result is compared with the range on its own report.';
+    $('#docEmpty').hidden=rows.length>0;$('#docTable').hidden=!rows.length;
+    fill($('#docBody'),rows.map(function(x){
+      return h('tr',{},[h('td',{text:x.name}),h('td',{},[h('span',{class:'n',text:withUnit(x.a.r)}),h('div',{},[h('span',{class:'day',text:fmtDay(x.a.p.date)})]),x.range?h('div',{class:'rs',text:'range '+x.range}):null,h('div',{},[stateEl(x.k,true)])]),
+        h('td',{},x.before.map(function(b){return h('div',{},[h('span',{class:'n',text:normUnit(b.r.u)===normUnit(x.a.r.u)?b.r.v:withUnit(b.r)}),' ',h('span',{class:'day',text:fmtDay(b.p.date)})]);}))]);
+    }));
+  }
+  function docText(){
+    return 'Test results, '+fmtDay(today())+'\n'+docRows().map(function(x){
+      return x.name+': '+withUnit(x.a.r)+' on '+fmtDay(x.a.p.date)+(x.range?' (range '+x.range+(isOut(x.a.r)?x.k==='low'?', below':', above':'')+')':'')+(x.before.length?'. Before: '+x.before.map(function(b){return beforeText(b,x.a);}).join(', '):'');
+    }).join('\n');
+  }
+
+  /* ---------- the form: one report ---------- */
+  var FORM=null;
+  var SUGGEST=['Haemoglobin','WBC count','Platelet count','ESR','HbA1c','Glucose, fasting','Glucose, after food','Total cholesterol','LDL cholesterol','HDL cholesterol','Triglycerides','TSH','Free T3','Free T4','Vitamin D (25-OH)','Vitamin B12','Ferritin','Iron','Creatinine','Urea','Uric acid','Sodium','Potassium','Calcium','ALT (SGPT)','AST (SGOT)','Bilirubin, total','Albumin','CRP','Blood pressure, upper','Blood pressure, lower','Weight'];
+  var SUG_UNITS=['%','g/dL','mg/dL','ng/mL','pg/mL','ng/dL','\u00b5g/dL','\u00b5IU/mL','mIU/L','mmol/L','mEq/L','U/L','mg/L','mm/hr','cells/\u00b5L','lakh/\u00b5L','million/\u00b5L','fL','pg','kg','mmHg'];
+  function rowEl(x){
+    function f(cls,label,val,attrs){return h('label',{class:cls},[label,h('input',Object.assign({type:'text',maxlength:'60',value:val==null?'':String(val)},attrs||{}))]);}
+    var name=f('cn','Test',x.name,{list:'testNames'}),e=h('div',{class:'res'},[name,f('cv','Result',x.v,{inputmode:'text',maxlength:'30'}),f('cu','Unit',x.u,{list:'unitNames',maxlength:'20'}),f('cl','From',x.lo,{inputmode:'decimal',maxlength:'12'}),f('ch','To',x.hi,{inputmode:'decimal',maxlength:'12'}),
+      h('button',{class:'btn quiet rm',type:'button','aria-label':'Remove this line',text:'\u00d7'}),x.src?h('div',{class:'src',text:'Read from: '+x.src}):null]);
+    e.querySelector('.rm').addEventListener('click',function(){e.remove();if(!$('#fRows').firstChild)addRows([{}]);touch();});
+    /* a test you have had before brings its unit and range along */
+    name.querySelector('input').addEventListener('change',function(){
+      var t=findTest(this.value),l=t&&history(t.id)[0],g=readRow(e);if(!l||g.u||g.lo||g.hi)return;setRow(e,l.r);touch();
+    });
+    return e;
+  }
+  function cell(e,c){return e.querySelector('.'+c+' input');}
+  function readRow(e){return {name:clean(cell(e,'cn').value,60),v:clean(cell(e,'cv').value,30),u:clean(cell(e,'cu').value,20),lo:clean(cell(e,'cl').value,12),hi:clean(cell(e,'ch').value,12),src:(e.querySelector('.src')||{textContent:''}).textContent.replace(/^Read from: /,'')};}
+  function setRow(e,r){cell(e,'cu').value=r.u||'';cell(e,'cl').value=isNum(r.lo)?r.lo:'';cell(e,'ch').value=isNum(r.hi)?r.hi:'';}
+  function rowEls(){return Array.prototype.slice.call($('#fRows').children);}
+  function blank(r){return !r.name&&!r.v&&!r.u&&!r.lo&&!r.hi;}
+  function addRows(list){rowEls().forEach(function(e){if(blank(readRow(e)))e.remove();});list.forEach(function(x){$('#fRows').appendChild(rowEl(x));});}
+  function formData(){return {date:$('#fDate').value,lab:clean($('#fLab').value,60),again:$('#fAgain').value,note:$('#fNote').value,rows:rowEls().map(readRow).filter(function(r){return !blank(r);})};}
+  function touch(){if(!FORM)return;FORM.dirty=true;$('#fMsg').textContent='';if(!FORM.id)lsSet(DRAFT_KEY,JSON.stringify(formData()));}   /* a phone may drop the page while you look at the PDF */
+  function openForm(){
+    var p=CUR&&CUR!=='paste'?one(CUR,'report'):null,d=null;
+    if(FORM&&FORM.id===(p?p.id:'')&&FORM.open){return;}
+    FORM={id:p?p.id:'',dirty:false,open:true,add:[],drop:{}};
+    if(!p){try{d=JSON.parse(lsGet(DRAFT_KEY));}catch(e){}if(!isObj(d)||!Array.isArray(d.rows))d=null;}
+    $('#fTitle').textContent=p?'Report of '+fmtDay(p.date):'Add a report';
+    $('#fDate').value=p?p.date:d&&dayOf(d.date)?d.date:today();$('#fDate').max=today();$('#fLab').value=p?p.lab||'':d?d.lab||'':'';$('#fNote').value=p?p.note||'':d?d.note||'':'';
+    options($('#fAgain'),[['','No change'],[0,'Not planned']].concat(EVERY.slice(1)),d&&d.again||'');
+    clear($('#fRows'));addRows(p?results(p).map(function(r){var t=one(r.t,'test');return {name:t?t.name:'',v:r.v,u:r.u,lo:r.lo,hi:r.hi};}):d&&d.rows.length?d.rows:[{}]);
+    if(!rowEls().length)addRows([{}]);
+    $('#fHint').hidden=!d;$('#fHint').textContent=d?'This is what you had typed but not saved.':'';if(d)FORM.dirty=true;
+    $('#fDelete').hidden=!p;$('#fSame').hidden=!!p||!reports().length;$('#pasteCard').hidden=CUR!=='paste';$('#pasteBox').value='';$('#fMsg').textContent='';clear($('#fAsk'));
+    fill($('#testNames'),tests().map(function(t){return t.name;}).concat(SUGGEST.filter(function(n){return !findTest(n);})).map(function(n){return h('option',{value:n});}));
+    fill($('#unitNames'),SUG_UNITS.map(function(n){return h('option',{value:n});}));
+    fill($('#labNames'),reports().map(function(x){return x.lab;}).filter(function(x,i,l){return x&&l.indexOf(x)===i;}).map(function(n){return h('option',{value:n});}));
+    drawFiles();if(CUR==='paste')$('#pasteBox').focus();
+  }
+  function readPaste(){
+    var text=$('#pasteBox').value,list=parseText(text),day=parseDate(text);
+    if(!list.length){$('#fMsg').textContent='';toast('No results found in that text. Each line needs a name, a value, and a unit or a range.');return;}
+    list.forEach(function(x){var t=findTest(x.name),l=t&&history(t.id)[0];if(t)x.name=t.name;if(l&&!x.u)x.u=l.r.u;});
+    addRows(list);if(day)$('#fDate').value=day;$('#pasteBox').value='';$('#pasteCard').hidden=true;touch();
+    $('#fHint').hidden=false;$('#fHint').textContent='Read '+plural(list.length,'result')+(day?' and the date '+fmtDay(day):'')+'. Check each line against the report before saving.';
+    window.scrollTo(0,0);
+  }
+  function fail(msg,el){$('#fMsg').textContent=msg;if(el)el.focus();return false;}
+  function saveForm(){
+    var d=formData(),out=[],made=[],seen={},p=FORM.id?one(FORM.id,'report'):null,all=rowEls();
+    if(FORM.id&&!p)return fail('This report was deleted on another device.');
+    if(!dayOf(d.date))return fail('Give the date of the test.',$('#fDate'));
+    if(d.date>today())return fail('That date is still to come.',$('#fDate'));
+    for(var i=0;i<all.length;i++){
+      var r=readRow(all[i]);if(blank(r)||(r.name&&!r.v))continue;            /* listed from last time, but not measured now */
+      if(!r.name)return fail('Give the test a name.',cell(all[i],'cn'));
+      var lo=edge(r.lo),hi=edge(r.hi);
+      if(r.lo&&lo===null)return fail(r.name+': \u201cFrom\u201d must be a number.',cell(all[i],'cl'));
+      if(r.hi&&hi===null)return fail(r.name+': \u201cTo\u201d must be a number.',cell(all[i],'ch'));
+      if(lo!==null&&hi!==null&&lo>hi)return fail(r.name+': the range runs from high to low.',cell(all[i],'cl'));
+      if(/\d,\d{1,2}$/.test(r.v)&&!num(r.v))return fail(r.name+': write '+r.v+' with a point, as '+r.v.replace(/,(\d+)$/,'.$1')+'.',cell(all[i],'cv'));
+      var t=findTest(r.name)||made.filter(function(x){return norm(x.name)===norm(r.name);})[0];
+      if(!t){t={id:newId('t'),kind:'test',name:r.name,aka:[],every:0,on:'',onLast:''};made.push(t);}
+      if(seen[t.id])return fail(t.name+' is there twice.',cell(all[i],'cn'));seen[t.id]=1;
+      out.push({t:t.id,v:r.v,u:r.u,lo:lo,hi:hi});
+    }
+    var keep=filesOf(p).filter(function(f){return !FORM.drop[f.id];});
+    if(!out.length&&!keep.length&&!FORM.add.length)return fail('Type at least one result.',cell(all[0],all[0]&&readRow(all[0]).name?'cv':'cn'));
+    if(d.again!==''){
+      made.forEach(function(t){t.every=+d.again;});
+      Object.keys(seen).forEach(function(id){var t=one(id,'test');if(t&&(t.every!==+d.again||t.on)){var c=copy(t);c.every=+d.again;c.on='';c.onLast='';made.push(c);}});
+    }
+    var c=p?copy(p):{id:newId('p'),kind:'report',files:[],createdAt:Date.now()},add=FORM.add;
+    c.date=d.date;c.lab=d.lab;c.note=d.note.trim().slice(0,600);c.results=out;c.files=keep;
+    put(made.concat([c]));if(!p)lsSet(DRAFT_KEY,null);FORM=null;T_AT='';
+    if(p)back('#reports');else replaceRoute('');
+    var o=out.filter(isOut).length;toast('Saved '+plural(out.length,'result')+(o?', '+o+' outside range':''));
+    if(add.length)sendFiles(c.id,add);
+    return true;
+  }
+
+  /* ---------- the report files, in Personal Apps/Health Record in your Drive ---------- */
+  var SENDING=0;
+  function auth(){return HAS_DRIVE?DriveStore.authState():{signedIn:false,configured:false,reason:''};}
+  function drawFiles(){
+    if(!FORM)return;var p=FORM.id?one(FORM.id,'report'):null,ok=auth().signedIn;
+    function li(node,fn){var b=h('button',{class:'btn quiet',type:'button',text:'Remove'});b.addEventListener('click',function(){fn();FORM.dirty=true;drawFiles();});return h('li',{},[node,b]);}
+    fill($('#fFiles'),filesOf(p).filter(function(f){return !FORM.drop[f.id];}).map(function(f){
+      return li(h('a',{href:'https://drive.google.com/file/d/'+encodeURIComponent(f.id)+'/view',target:'_blank',rel:'noopener',text:f.name||'Report'}),function(){FORM.drop[f.id]=1;});
+    }).concat(FORM.add.map(function(f,i){return li(h('span',{text:f.name+' (sent when you save)'}),function(){FORM.add.splice(i,1);});})));
+    $('#fAttach').disabled=!ok;
+    $('#fFileHint').textContent=ok?'Kept in Personal Apps/Health Record in your Drive. Removing one here leaves the file in Drive.':'Sign in with Google at the top to attach a file. Results can be saved without it.';
+  }
+  function sendFiles(id,list){
+    var bad=0;SENDING++;toast('Sending '+plural(list.length,'file')+' to your Drive\u2026');
+    list.reduce(function(prev,f){
+      return prev.then(function(){return DriveStore.files.folder(FOLDER);}).then(function(fid){
+        var p=one(id,'report');return DriveStore.files.upload(f,{folderId:fid,name:(p?p.date+' ':'')+f.name}).promise;
+      }).then(function(got){
+        var p=one(id,'report');if(!p)return;var c=copy(p);c.files=filesOf(c).concat([{id:got.id,name:f.name}]);put([c]);
+      },function(){bad++;});
+    },Promise.resolve()).then(function(){
+      SENDING--;toast(bad?plural(bad,'file')+' could not be sent. The results are saved; open the report and attach again.':plural(list.length,'file')+' attached');
+      if(VIEW!=='form')renderAll();else drawFiles();
+    });
+  }
+  function deleteReport(){
+    var p=FORM&&one(FORM.id,'report');if(!p)return;
+    ask('#fAsk','Delete the report of '+fmtDay(p.date)+' and its '+plural(results(p).length,'result')+'?'+(filesOf(p).length?' The attached file stays in your Drive.':''),function(){
+      var was=[copy(p)];put([{id:p.id,kind:'report',deleted:true}]);FORM=null;back('#reports');toast('Deleted','Undo',function(){undo(was);});
+    });
+  }
+
+  /* ---------- sign-in note, backups, theme ---------- */
+  function renderAuth(){
+    var a=auth(),n=$('#authNote'),msg='';
+    if(HAS_DRIVE&&!a.configured)msg='Google sign-in is not set up for this copy, so everything stays in this browser.';
+    else if(HAS_DRIVE&&!a.signedIn)msg=a.reason==='expired'?'Your Google sign-in ran out (it lasts an hour). Tap Continue with Google at the top; anything you add meanwhile is kept here and sent then.':'Not signed in on this device yet. What you add stays in this browser and goes to your Drive once you continue with Google.';
+    n.hidden=!msg;n.textContent=msg;if(FORM)drawFiles();
+  }
+  function exportBackup(){
+    var m=items(),out={};Object.keys(m).forEach(function(k){if(m[k]&&!m[k].deleted)out[k]=m[k];});
+    var u=URL.createObjectURL(new Blob([JSON.stringify({format:'health-record',v:1,exportedAt:new Date().toISOString(),items:out},null,1)],{type:'application/json'})),a=h('a',{href:u,download:'health-record-'+today()+'.json'});
+    document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);toast('Backup downloaded');
+  }
+  function importBackup(file){
+    file.text().then(function(t){
+      var j=null,n=0;try{j=JSON.parse(t);}catch(e){}
+      if(!isObj(j)||!isObj(j.items)||(j.format!=='health-record'&&j.app!=='health-record')){toast('That is not a Health Record backup.');return;}
+      STORE.mutate(function(d){Object.keys(j.items).forEach(function(k){
+        var it=j.items[k],cur=d.items[k];
+        if(!isObj(it)||it.id!==k||it.deleted||['test','report','settings'].indexOf(it.kind)<0||(cur&&(+cur.updatedAt||0)>=(+it.updatedAt||0)))return;
+        d.items[k]=it;if(it.kind==='report')n++;
+      });});
+      T_AT='';renderAll();toast(n?'Imported '+plural(n,'report'):'Nothing new to import: this already has all of it');
+    },function(){toast('That file could not be read.');});
+  }
+  var darkQ=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
+  var THEME_ICON={sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41',moon:'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'};
+  function chosenTheme(){try{var t=JSON.parse(lsGet(THEME_KEY));return t==='light'||t==='dark'?t:'auto';}catch(e){return 'auto';}}
+  function deviceTheme(){return darkQ&&darkQ.matches?'dark':'light';}
+  function shownTheme(){var t=chosenTheme();return t==='auto'?deviceTheme():t;}
+  function paintTheme(){
+    var t=chosenTheme(),dark=shownTheme()==='dark',b=$('#themeBtn'),label=dark?'Switch to light':'Switch to dark';
+    if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);
+    var g=s('svg',{viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'});
+    g.appendChild(s('path',{d:dark?THEME_ICON.sun:THEME_ICON.moon}));fill(b,[g]);b.setAttribute('aria-label',label);b.title=label;
+  }
+
+  /* ---------- events ---------- */
+  ['#tabLatest','#tabReports','#tabDoctor'].forEach(function(q){$(q).addEventListener('click',function(){if(leaveForm())replaceRoute(this.getAttribute('data-go'));});});
+  function leaveForm(){                                    /* a new report is kept as a draft; an edit of a saved one is not */
+    if(!FORM||!FORM.dirty||!FORM.id)return true;
+    ask('#fAsk','Leave without saving your changes to this report?',function(){FORM=null;replaceRoute('#reports');});return false;
+  }
+  $('#addBtn').addEventListener('click',function(){go('#add');});
+  $('#pasteBtn').addEventListener('click',function(){go('#paste');});
+  $('#find').addEventListener('input',renderLatest);
+  $('#onlyOut').addEventListener('change',renderDoctor);
+  $('#printBtn').addEventListener('click',function(){window.print();});
+  $('#copyBtn').addEventListener('click',function(){
+    var t=docText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied');},function(){toast('This browser did not allow copying.');});
+  });
+  $('#tBack').addEventListener('click',function(){back('');});
+  $('#tEvery').addEventListener('change',function(){if(this.value==='on'&&!$('#tOn').value)$('#tOn').value=addMonths(today(),6);paintDue();});
+  $('#tOn').addEventListener('change',paintDue);
+  $('#tSave').addEventListener('click',saveTest);
+  $('#tDelete').addEventListener('click',deleteTest);
+  $('#repForm').addEventListener('input',function(e){if(e.target.id!=='pasteBox')touch();});
+  $('#repForm').addEventListener('change',function(e){if(e.target.id!=='pasteBox'&&e.target.id!=='fFile')touch();});
+  $('#repForm').addEventListener('submit',function(e){e.preventDefault();if(FORM)saveForm();});
+  $('#repForm').addEventListener('keydown',function(e){                       /* Enter in a line moves on, it does not save half a report */
+    if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;e.preventDefault();if(!e.target.closest('.res'))return;
+    var row=e.target.closest('.res'),next=row.nextElementSibling;if(!next){addRows([]);$('#fRows').appendChild(next=rowEl({}));}
+    var c=cell(next,'cn');(c.value?cell(next,'cv'):c).focus();
+  });
+  $('#fMore').addEventListener('click',function(){var e=rowEl({});$('#fRows').appendChild(e);cell(e,'cn').focus();});
+  $('#fSame').addEventListener('click',function(){
+    var p=reports()[0],have=rowEls().map(function(e){return norm(readRow(e).name);});if(!p)return;
+    addRows(results(p).map(function(r){var t=one(r.t,'test');return t&&have.indexOf(norm(t.name))<0?{name:t.name,v:'',u:r.u,lo:r.lo,hi:r.hi}:null;}).filter(Boolean));
+    if(!$('#fLab').value)$('#fLab').value=p.lab||'';
+    if(!rowEls().length)addRows([{}]);touch();var f=rowEls().filter(function(e){return !readRow(e).v;})[0];if(f)cell(f,'cv').focus();
+  });
+  $('#fPaste').addEventListener('click',function(){$('#pasteCard').hidden=false;$('#pasteBox').focus();});
+  $('#pasteNo').addEventListener('click',function(){$('#pasteCard').hidden=true;});
+  $('#pasteGo').addEventListener('click',readPaste);
+  $('#fAttach').addEventListener('click',function(){$('#fFile').click();});
+  $('#fFile').addEventListener('change',function(){if(FORM&&this.files.length){FORM.add=FORM.add.concat(Array.prototype.slice.call(this.files));FORM.dirty=true;drawFiles();}this.value='';});
+  $('#fCancel').addEventListener('click',function(){
+    var f=FORM||{},d=!f.id&&f.dirty?JSON.stringify(formData()):'';
+    if(!f.id)lsSet(DRAFT_KEY,null);FORM=null;back(f.id?'#reports':'');
+    if(d)toast('Not saved','Bring it back',function(){lsSet(DRAFT_KEY,d);go('#add');});
+  });
+  $('#fDelete').addEventListener('click',deleteReport);
+  $('#toastAct').addEventListener('click',function(){var f=TOAST_FN;TOAST_FN=null;$('#toast').hidden=true;if(f)f();});
+  $('#setLog').addEventListener('change',function(){put([{id:'settings',kind:'settings',log:this.checked}]);renderAll();});
+  $('#exportBtn').addEventListener('click',exportBackup);
+  $('#importBtn').addEventListener('click',function(){$('#importFile').click();});
+  $('#importFile').addEventListener('change',function(){var f=this.files&&this.files[0];this.value='';if(f)importBackup(f);});
+  $('#themeBtn').addEventListener('click',function(){var next=shownTheme()==='dark'?'light':'dark';lsSet(THEME_KEY,JSON.stringify(next===deviceTheme()?'auto':next));paintTheme();});
+  if(darkQ){if(darkQ.addEventListener)darkQ.addEventListener('change',paintTheme);else if(darkQ.addListener)darkQ.addListener(paintTheme);}
+  window.addEventListener('hashchange',onHash);
+  var sizeT=null;window.addEventListener('resize',function(){clearTimeout(sizeT);sizeT=setTimeout(function(){if(VIEW==='test')renderTest();},150);});
+  window.addEventListener('focus',function(){if(HAS_DRIVE&&auth().signedIn)STORE.sync();});
+  /* the strip at the top asks before leaving what would be lost */
+  window.APPNAV_GUARD=function(){return SENDING?'A report file is still on its way to your Drive.':VIEW==='form'&&FORM&&FORM.dirty&&(FORM.id||FORM.add.length)?'This report has changes that are not saved yet.':'';};
+  window.HealthRecord={parse:parseText,date:parseDate,num:num,state:stateOf,items:function(){return copy(items());}};   /* for tools/check-health-record.py */
+
+  /* ---------- boot ---------- */
+  if(HAS_DRIVE)DriveStore.mountStatus($('#sync'),STORE);else $('#sync').textContent='Saved in this browser only';
+  fill($('#foot'),[document.createTextNode(HAS_DRIVE?'Saved to ':'This copy saves only in this browser. The hosted page saves to '),h('code',{text:'Personal Apps/health-record.json'}),document.createTextNode(' in your own Google Drive. This page compares numbers with the ranges you copied; it does not say what they mean.')]);
+  paintTheme();BOOTED=true;onRoute();
+  if(EV)['eventlog.doc','home.eventlog'].forEach(function(k){EventCore.follow(EV,k,function(){linkDates();});});
+})();
+</script>
+</body>
+</html>
