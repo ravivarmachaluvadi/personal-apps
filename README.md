@@ -12,7 +12,7 @@ that device keeps its data only in its own browser (the header then says *change
 |---|---|---|
 | Keycap Atlas | `docs/keycap-atlas.html` | `keycap-atlas.json` — shortcuts and commands, by app and OS |
 | Strongroom | `docs/strongroom.html` | `strongroom-vault.json` — password vault, ciphertext only |
-| Dumbbell Dojo | `docs/dumbbell-dojo.html` | `dumbbell-dojo.json` — ticks (timestamps), weight logs, sets, plan choice, My setup (body switches, missing machines), day edits, check-ins, links; also ticks one activity in `tally-board.json` |
+| Dumbbell Dojo | `docs/dumbbell-dojo.html` | `dumbbell-dojo.json` — ticks (timestamps), weight logs, sets, plan choice, My setup (body switches, missing machines), day edits, check-ins, your notes on exercises, links; also ticks one activity in `tally-board.json` |
 | Tally Board | `docs/tally-board.html` | `tally-board.json` — activities, session log, plans, milestones, notes |
 | Spine Bell | `docs/spine-bell.html` | `spine-bell.json` — per-device counters and the daily diary |
 | Event Log | `docs/event-log.html` | `event-log.json` — event types, one-off and repeating events, settings |
@@ -550,8 +550,24 @@ all three.
   ring, the section bars, the week strip and the Week plan.
 - **When to add weight** is `nextStep`: two sessions in a row with every set at the top of the range at the same weight, and no more back
   pain on the second than on the first (`check:<date>`). `stepWeight` knows the step (2.5 kg on a bar, a plate on a stack, 1 kg on a dumbbell).
-- **Check-in** (`check:<date>` = `{pain, energy, light, reset}`) and **your week** (`days:<plan>` = seven workouts; `sched()` returns it or the
+- **Check-in** (`check:<date>` = `{pain, energy, had, light, reset}`) and **your week** (`days:<plan>` = seven workouts; `sched()` returns it or the
   plan's own). A record that is malformed is dropped by its `clean…` function, never repaired in place.
+- **What comes before a sore back** (since 2026-12-27): `had` in a check-in lists what the day before was like, with the IDs of `SINCE`
+  (`ride`, `walk`, `sit`, `sleep`; never rename them). `[]` means "none of these"; no `had` at all means not answered, and that day is not
+  counted. `beforePainHTML` on Progress compares the average pain with and without each one over 12 weeks, and does the same for the exercises
+  of the last workout in the three days before a check-in. Exercises that were always done on the same days are one group with one number.
+- **Its bars** (`BAR`) come from a simulation of pain that has nothing to do with anything, 3,000 runs each. Lower them and it blames at random.
+
+| Compared | Needed before it says "worse" | Wrongly names at least one |
+|---|---|---|
+| Four everyday causes | 5 days on each side, 1 point apart, 2.5 standard errors | 0.6 to 4.6% of runs |
+| Exercises | 6 check-ins on each side, 1 point apart, 3 standard errors | up to 3.1% of runs |
+
+  A cause that really adds 2 points of pain was found in 58% of runs after 4 weeks of daily check-ins, 92% after 8 and 99% after 12.
+
+- **Your note on an exercise** (`note:<exercise id>`, at most 80 letters, since 2026-12-27) is shown on its card on every plan. It is a record
+  of its own, not part of `cfg:`, so *Default* under Adjust cannot erase it. Leaving the field saves without drawing the card again:
+  a new card would swallow the tap on a set that made you leave the field.
 - **Today's cards** are drawn by `dayCardHTML`; after a tap only the changed cards are drawn again (`refreshCard`, `refreshDay`).
   `exCardHTML` is the full card of All exercises and Back care. One card is open at a time unless you choose *Open all* (`dd-cards`, per
   device); sections you fold stay folded (`dd-fold:<section>`). `foldify` turns the headings of the long pages into fold-outs.
@@ -581,8 +597,11 @@ all three.
   cards show a "Gym ·" chip. Their IDs are stored in Drive, so never rename them: `bbbench`, `dbbench`, `inclinedb`, `latpull`,
   `cablerow`, `csrow`, `facepull`, `pullthrough`, `seatedpress`, `cablelateral`, `bbcurl`, `pushdown`, `legext`, `legcurl`,
   `hipthrust`, `pallof`, `inclinewalk`, `bike`, `elliptical`; since 2026-12-26 also `chestpress`, `pecdeck`, `machrow`, `revpec`, `straightarm`,
-  `assistpull`, `mshoulder`, `legpress`, `hipabd`, `hipadd`, `calfm`, `cablekick`, `cablecurl`, `curlm`, `antihold`, `recumbent`. The new
-  exercises have no checked page link yet (MuscleWiki refuses scripts), so their cards use the video search.
+  `assistpull`, `mshoulder`, `legpress`, `hipabd`, `hipadd`, `calfm`, `cablekick`, `cablecurl`, `curlm`, `antihold`, `recumbent`.
+- **Videos**: every exercise has one chosen video in `REFS`; a new exercise without one falls back to a YouTube search. 60 were
+  chosen on 2026-12-27 by looking at their frames, so that the machine and the movement match the card. They have no written page link yet
+  (MuscleWiki refuses scripts). `python tools/check-videos.py` asks YouTube whether all of them are still there; it needs the
+  internet, so run it by hand once in a while.
 - **Cardio cards** (`inclinewalk`, `bike`, `elliptical`) are optional (`opt`), count `mins` in the session estimate, have a Log box
   and a "Time N min" button on the rest timer. Every workout ends with the easy flat walk (`flatwalk`) or, on core days, the
   recumbent or spin bike when there is one.
@@ -603,7 +622,7 @@ all three.
   `ankles`, `kneepad`, `kneepads`, `kneetop`, `footplate`.
 - **Checker**: `python tools/check-dumbbell-dojo.py` runs every workout against every place, body switch and a range of
   equipment, the Gym/Home switch, per-place day edits, old edits not leaking, past-day ticks, Add and Swap
-  filtering, cardio cards, the warm-up and cool-down of every workout, backups and every new 3D figure on both `docs/` and `site/`, eight sections at a
+  filtering, cardio cards, notes, what comes before a sore back, the warm-up and cool-down of every workout, backups and every new 3D figure on both `docs/` and `site/`, eight sections at a
   time (`--jobs=1` for one, `--only=name` for part of it). `--sheet DIR` saves a picture of every
   new figure from three angles; look at it after changing a pose.
 

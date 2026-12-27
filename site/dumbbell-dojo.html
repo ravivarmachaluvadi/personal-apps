@@ -276,6 +276,9 @@
   .chart polyline{fill:none; stroke:var(--chart); stroke-width:2; stroke-linejoin:round; stroke-linecap:round}
   .chart .pt{fill:var(--chart); stroke:var(--surface); stroke-width:2} .chart .pt.on{r:6px}
   .pgempty{color:var(--muted); margin:6px 0}
+  .sbox.pg h3{font-size:15px; margin:14px 0 2px} #pglifts p{margin:4px 0 8px; font-size:15px; max-width:64ch}
+  .pgcause{width:100%; border-collapse:collapse; font-size:15px; margin:4px 0 0} .pgcause th,.pgcause td{text-align:left; vertical-align:top; padding:8px 10px 8px 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums}
+  .pgcause thead th{font-size:12.5px; color:var(--muted); font-weight:600} .pgcause tbody th{font-weight:600} .pgcause small{display:block; font-size:12.5px; font-weight:400; color:var(--muted)} .pgcause small.worse{color:var(--accent); font-weight:700}
   .pgtable{font-size:14px; margin-top:6px} .pgtable summary{cursor:pointer; color:var(--pull); font-weight:600; min-height:28px}
   .pgtable table{border-collapse:collapse; margin-top:4px} .pgtable th,.pgtable td{text-align:left; padding:4px 18px 4px 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums}
   .chipbar{display:block; height:4px; border-radius:2px; background:var(--line); overflow:hidden; margin-top:6px}
@@ -290,6 +293,8 @@
   .ci-btns{display:grid; grid-template-columns:repeat(auto-fill,minmax(44px,1fr)); gap:6px; max-width:560px}
   .ci-btns button{min-height:44px; border:1.5px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); font-weight:600; font-size:15px; cursor:pointer; padding:0}
   .ci-btns button.word{grid-column:span 2}
+  .ci-btns.had{grid-template-columns:repeat(auto-fill,minmax(138px,1fr))} .ci-btns.had button{font-size:14px; padding:4px 6px}
+  #cidone{margin:0 0 6px}
   .ci-btns button[aria-pressed="true"]{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
   .ci-line{display:flex; justify-content:space-between; gap:12px; align-items:center}
   .dayedit{margin-top:8px; font-size:13px; cursor:default}
@@ -341,6 +346,12 @@
   .swapbtn:hover{color:var(--accent); border-color:var(--accent)}
   .swapsel{font-family:inherit; font-size:13.5px; padding:6px 8px; border-radius:8px; border:1.5px solid var(--accent); background:var(--surface); color:var(--ink); max-width:100%}
   .rmbtn{padding:6px 12px; min-height:28px}
+  .notebtn{border:1px dashed var(--line); background:transparent; color:var(--muted); padding:6px 12px; min-height:36px; border-radius:999px; font-size:12.5px; font-weight:600; cursor:pointer}
+  .notebtn:hover{color:var(--accent); border-color:var(--accent)}
+  .mynote{display:flex; gap:10px; align-items:center; width:100%; max-width:560px; min-height:48px; margin:0 0 10px; padding:6px 12px; border:0; border-left:3px solid var(--pull); border-radius:0 8px 8px 0; background:color-mix(in srgb, var(--pull) 9%, var(--surface)); color:var(--ink); font:inherit; font-size:15px; text-align:left}
+  button.mynote{cursor:pointer} .mynote b{flex:none; font-size:12.5px; color:var(--muted); font-weight:600} .mynote span{min-width:0; overflow-wrap:anywhere; font-weight:600}
+  .noteinp{flex:1 1 0; min-width:0; min-height:40px; font:inherit; font-size:16px; color:var(--ink); background:var(--surface); border:1.5px solid var(--line); border-radius:8px; padding:4px 10px}
+  .notesave{flex:none; min-height:40px; padding:4px 16px; border:0; border-radius:8px; background:var(--accent); color:var(--surface); font:inherit; font-size:14px; font-weight:700; cursor:pointer}
   .vbtns button{padding:5px 9px; min-height:26px; font-size:11.5px}
   .jumpbtn,.resetbtn{padding:6px 12px}
   .wk-card{cursor:pointer}
@@ -1861,6 +1872,70 @@ standext:{page:{url:'https://www.physio-pedia.com/McKenzie_Method',source:'Physi
 doorway:{page:{url:'https://www.spine-health.com/wellness/exercise/easy-chest-stretches-neck-pain',source:'Spine-health'},video:{url:'https://www.youtube.com/watch?v=M850sCj9LHQ',source:'MedBridge'}},
 pelvictilt:{page:{url:'https://health.clevelandclinic.org/posture-exercises',source:'Cleveland Clinic'},video:{url:'https://www.youtube.com/watch?v=PJJO9PmXm90',source:'Bob & Brad (physios)'}}
 });
+/* Videos only, chosen on 27 December 2026: each was seen playing and its frames show this move on this machine.
+   python tools/check-videos.py asks YouTube whether they are all still there. */
+Object.entries({
+  bbbench:['CjHIKDQ4RQo','PureGym'],
+  dbbench:['AduT4Eq-iP0','PureGym'],
+  inclinedb:['oZVCBM9f8Eo','PureGym'],
+  latpull:['7JnP8dFbS14','PureGym'],
+  cablerow:['lJoozxC0Rns','PureGym'],
+  csrow:['Nx0TzjgsI-0','PureGym'],
+  facepull:['rep-qVOkqgk','ScottHermanFitness'],
+  pullthrough:['fbF4_pn_0xc','Live Lean TV'],
+  seatedpress:['3xHTjKSjaac','CJFIT Coaching'],
+  cablelateral:['K1eQqUAWRDI','FITASTIC'],
+  bbcurl:['QZEqB6wUPxQ','ScottHermanFitness'],
+  pushdown:['vB5OHsJ3EME','ScottHermanFitness'],
+  legext:['4ZDm5EbiFI8','PureGym'],
+  legcurl:['ELOCsoDSmrg','ScottHermanFitness'],
+  hipthrust:['aweBS7K71l8','PureGym'],
+  pallof:['HXrLaqNIkTs','PureGym'],
+  inclinewalk:['HxsFneJFM2c','PureGym'],
+  bike:['NwwDBARCGgo','PureGym'],
+  elliptical:['yISC2qwdh9I','PureGym'],
+  march:['9wl_AiNhYP0','Rehab My Patient'],
+  easywalk:['LOGf-RY_fq4','Bob & Brad (physios)'],
+  armcircles:['MY0Wx6hSdMs','30 Day Fitness Challenges'],
+  wallscap:['G8EYv7HGlUQ','Brisbane Back Pain Program'],
+  bladesqueeze:['QN1oZVMMRjE','Sports Injury Clinic'],
+  hiphinge:['CXEKOSj7n04','Total Physical Therapy'],
+  bwsquat:['l83R5PblSMA','PureGym'],
+  chestpress:['sqNwDkUU_Ps','PureGym'],
+  pecdeck:['-DZXcuPi4vk','Live Lean TV'],
+  machrow:['8MKGArS7w7c','ScottHermanFitness'],
+  revpec:['hmtnyIGgR9A','Ignore Limits'],
+  straightarm:['AjCCGN2tU3Q','ScottHermanFitness'],
+  assistpull:['wFj808u2HWU','PureGym'],
+  mshoulder:['TnhIyp4kmO8','PureGym'],
+  cablecurl:['GNlopToAZyg','PureGym'],
+  curlm:['g7hiWfUH6i8','Live Lean TV'],
+  legpress:['p5dCqF7wWUw','PureGym'],
+  hipabd:['2b97cvyH9sE','ScottHermanFitness'],
+  hipadd:['GmRSV_n2E_0','ScottHermanFitness'],
+  calfm:['QCfQyNXEzS8','MuscleWiki'],
+  cablekick:['-z9iF0OxFKc','Macros Inc.'],
+  antihold:['zZRpWzmHIro','Shore Results'],
+  dbdeadbug:['vr-rHFSVAYk','Viking Strength Systems'],
+  suitcasehold:['y-hn_Ha1-RE','Dr. Carl Baird'],
+  suitcasecarry:['4y8EFpPn1rk','Nottingham Physio'],
+  boxsquat:['1naZfu0lCiw','Rut to Routine Fitness'],
+  seatedcurl:['s9GGVuUXgmY','Live Lean TV'],
+  seatedlateral:['kvjtLMMJZTs','James Kohler'],
+  clamshell:['jF6iE0shJKk','TSAOG Orthopaedics'],
+  sidelegraise:['-pR0Ip38GiY','React Physical Therapy'],
+  bridgewalk:['AGTKcst01XY','Live Lean TV'],
+  wallsit:['y-wV4Venusw','ScottHermanFitness'],
+  pronew:['mP0LyrDSEbk','Ascend Kinetics Fitness'],
+  flatwalk:['LOGf-RY_fq4','Bob & Brad (physios)'],
+  recumbent:['ualUvWZ7bUE','Adita Lang'],
+  torsorot:['YR-XvXi7hO4','HeritageFitCP'],
+  abcrunch:['4sJACG-H4Fs','ScottHermanFitness'],
+  backext:['Kgj1RnL1hzU','Andy Kidd'],
+  stairclimb:['6eMPlQ95gXI','Live Lean TV'],
+  jog:['b-3_HeDERlQ','Global Triathlon Network']
+}).forEach(([id,[v,source]])=>{ REFS[id]={video:{url:'https://www.youtube.com/watch?v='+v, source}}; });
+REFS.wmcgill = REFS.mcgillcurl;                       // the same move with a weight
 const CARE_READS = [
   {title:'Back pain — causes, self-help, and when to get urgent help', url:'https://www.nhs.uk/conditions/back-pain/', source:'NHS'},
   {title:'Back exercises in 15 minutes a day', url:'https://www.mayoclinic.org/healthy-lifestyle/adult-health/in-depth/back-pain/art-20546859', source:'Mayo Clinic'},
@@ -1980,6 +2055,9 @@ function notNowHTML(id){ const c=cautions(id); if(!c.length && !AVOID.has(id)) r
   const why=(c.length? c : TAGS[id]||[]).slice(0,1).map(x=>TAG_WHY[x])[0]||'';
   const swap=(SAFER[id]||[]).filter(x=>!cautions(x).length), mine=swap.filter(haveKit);
   return `<p class="notnow"><b>Not for now:</b> ${esc(why)}.${swap.length? ` Safer: ${(mine.length? mine : swap).slice(0,2).map(x=>esc(EXR[x].name)).join(' or ')}.`:''}</p>`; }
+const NOTE_MAX = 80;
+/* The check-in's last question. Never rename an id: they are saved with the date. */
+const SINCE = [['ride','Long scooter ride'], ['walk','Lots of walking'], ['sit','Long sitting'], ['sleep','Bad sleep']];
 const CFG_MAX = {sets:[1,8], fs:[1,8], lo:[1,120], hi:[1,120], rest:[0,300]};   // what Adjust on a card may set; fs = sets on the Daily full body tab
 function cleanBody(o){ const out={}; BODY.forEach(b=>{ out[b.id]= o&&typeof o==='object'&&typeof o[b.id]==='boolean' ? o[b.id] : !!b.on; }); return out; }
 function cleanKit(o){ const ok=o&&typeof o==='object';
@@ -2320,7 +2398,8 @@ if(!PLACES.includes(place)) place='gym';
 let setsBy = cleanSets(sGet('dd-sets',{}));       // {date:{exId:[{w:'12 kg', r:10}, ...]}}: one entry per finished set
 let cfg = cleanCfg(sGet('dd-cfg',{}));            // {exId:{sets, lo, hi, rest}}: only what you changed
 let dayPlans = cleanDays(sGet('dd-days',{}));     // {plan:[7 workouts]}: a plan's week after your moves
-let checks = cleanChecks(sGet('dd-check',{}));    // {date:{pain, energy, light, reset}}
+let checks = cleanChecks(sGet('dd-check',{}));    // {date:{pain, energy, had, light, reset}}; had = what the day before was like (SINCE), [] = none of it
+let notes = cleanNotes(sGet('dd-note',{}));       // {exId:'seat 4, back pad 2'}: your own words
 let links = cleanLinks(sGet('dd-links',null));     // {tally: the activity a workout ticks, or '', asana: show its rounds}
 let body = cleanBody(sGet('dd-body',null)), kit = cleanKit(sGet('dd-kit',null));   // what to leave out; what you can use
 function todayKey(d){ d=d||new Date();
@@ -2364,6 +2443,7 @@ function persistSets(dk){ sSet('dd-sets',setsBy); }
 function persistCfg(id){ sSet('dd-cfg',cfg); }
 function persistDays(){ sSet('dd-days',dayPlans); }
 function persistCheck(dk){ sSet('dd-check',checks); }
+function persistNote(id){ sSet('dd-note',notes); }
 function persistStand(min){ sSet('dd-stand',min); }
 function persistPlace(){ sSet('dd-place',place); }
 /* Data from Drive or a backup may be malformed or name an exercise that no longer exists: keep only what the views can use. */
@@ -2379,8 +2459,11 @@ function cleanSets(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(dk=>{ co
 function cleanCfg(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(id=>{ if(!EXR[id]||!isObj(o[id])) return; const c={};
   Object.keys(CFG_MAX).forEach(k=>{ const v=o[id][k], [a,b]=CFG_MAX[k]; if(Number.isInteger(v)&&v>=a&&v<=b) c[k]=v; }); if(Object.keys(c).length) out[id]=c; }); return out; }
 function cleanDays(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(m=>{ if(SCHEDULES[m] && Array.isArray(o[m]) && o[m].length===7 && o[m].every(t=>WORKOUTS[t]&&!WORKOUTS[t].daily)) out[m]=o[m].slice(); }); return out; }
+function cleanNote(v){ return typeof v==='string'? v.replace(/\s+/g,' ').trim().slice(0,NOTE_MAX) : ''; }
+function cleanNotes(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(id=>{ const v=cleanNote(o[id]); if(EXR[id]&&v) out[id]=v; }); return out; }
 function cleanChecks(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(dk=>{ const c=o[dk], q={}; if(!isObj(c)) return;
   if(Number.isInteger(c.pain)&&c.pain>=0&&c.pain<=10) q.pain=c.pain; if([1,2,3].includes(c.energy)) q.energy=c.energy; if(c.light===true) q.light=true; if(c.reset===true) q.reset=true;
+  if(Array.isArray(c.had)) q.had=SINCE.map(x=>x[0]).filter(k=>c.had.includes(k));
   if(Object.keys(q).length) out[dk]=q; }); return out; }
 function effectiveList(idx){
   const type = dayType(idx), ck0=checks[todayKey(dayDate(idx))];
@@ -2997,6 +3080,23 @@ function setsHTML(id){ const {dk}=DAY, ex=EXR[id], r=rx(id,dk), have=daySets(dk,
         ${next.text? `<p class="loghint">${esc(next.text)}${next.w? ` <button class="usebtn" type="button" data-w="${escA(next.w)}">Use ${esc(next.w)}</button>`:''}</p>`:''}
         ${last? `<div class="logwrap"><span class="loglast">last: <b>${esc(last.v)}</b> · ${fmtDate(last.d)}</span>${historyHTML(id)}</div>`:''}
       </div>`; }
+/* ---------- your own note on an exercise: seat height, pad, grip ---------- */
+let noteOpen=null;                                    // {id, v}: the one being typed
+function setNote(id, v){ v=cleanNote(v); if((notes[id]||'')===v) return; if(v) notes[id]=v; else delete notes[id]; persistNote(id); }
+function noteHTML(id){ const n=notes[id], name=escA(EXR[id].name);
+  if(noteOpen && noteOpen.id===id) return `<div class="mynote"><input class="noteinp" value="${escA(noteOpen.v)}" maxlength="${NOTE_MAX}" placeholder="${stackKit(id)||EXR[id].mins? 'seat 4, back pad 2' : 'bench notch 3'}" aria-label="Your note on ${name}"><button class="notesave" type="button">Save</button></div>`;
+  return n? `<button class="mynote" type="button" aria-label="Your note on ${name}: ${escA(n)}. Tap to change it"><b>My note</b><span>${esc(n)}</span></button>` : ''; }
+function mountNote(card, id){
+  const inp=card.querySelector('.noteinp'), here=x=>dayRoot().querySelector(`.ex-card[data-exid="${id}"] ${x}`);
+  card.querySelectorAll('button.mynote, .notebtn').forEach(b=>b.addEventListener('click', ()=>{ noteOpen={id, v:notes[id]||''}; refreshCard(id); const i=here('.noteinp'); if(i) i.focus(); }));
+  if(!inp) return;
+  const close=()=>{ noteOpen=null; refreshCard(id); const b=here('button.mynote')||here('.notebtn'); if(b) b.focus({preventScroll:true}); };
+  inp.addEventListener('input', ()=>{ noteOpen={id, v:inp.value}; });
+  inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); setNote(id, inp.value); close(); } else if(e.key==='Escape'){ inp.value=notes[id]||''; close(); } });
+  /* Leaving the field saves too. Only the note itself is redrawn, at the same height, so the button you are tapping stays under your finger. */
+  inp.addEventListener('change', ()=>{ if(!inp.isConnected) return; setNote(id, inp.value); if(noteOpen && noteOpen.id===id) noteOpen=null;
+    if(notes[id]){ inp.closest('.mynote').outerHTML=noteHTML(id); mountNote(card, id); } });
+  card.querySelector('.notesave').addEventListener('click', ()=>{ setNote(id, inp.value); close(); }); }
 function otherSets(){ return daily? 'sets' : 'fs'; }                 // the number of sets the other tab uses: left alone here
 function adjHTML(id){ const r=rx(id), c=Object.keys(cfg[id]||{}).some(k=>k!==otherSets()); if(!r) return '';
   const row=(k,name,v)=>`<span class="fld"><span class="lbl">${name}</span><button class="stepbtn" type="button" data-cfg="${k}" data-d="-1" aria-label="${name}: less">−</button><b>${v}</b><button class="stepbtn" type="button" data-cfg="${k}" data-d="1" aria-label="${name}: more">+</button></span>`;
@@ -3016,11 +3116,11 @@ function dayCardHTML(id, idx){
       <span class="ex-bar" aria-hidden="true"><i style="width:${pct(exFrac(dk,id))}%"></i></span>
     </div>
     ${!open? '' : `<div class="ex-body">
-      ${notNowHTML(id)}
+      ${notNowHTML(id)}${reset? '' : noteHTML(id)}
       ${r? setsHTML(id) : ex.mins? minutesLogHTML(id,dk) : ''}
       <div class="ex-actions">${timersHTML(id,dk)}${ex.opt? '<span class="opt-tag">optional finisher</span>':''}
         ${reset? '' : `<button class="swapbtn" type="button" data-swap="${id}" title="Swap for another exercise from the same group">Swap ⇄</button>
-        <button class="rmbtn" type="button" data-rm="${id}" title="Remove ${escA(ex.name)} from ${escA(editName(DAY.idx))}">Remove</button>`}</div>
+        <button class="rmbtn" type="button" data-rm="${id}" title="Remove ${escA(ex.name)} from ${escA(editName(DAY.idx))}">Remove</button>${notes[id]||(noteOpen&&noteOpen.id===id)? '' : `<button class="notebtn" type="button" aria-label="Add your own note to ${escA(ex.name)}, such as the seat height">+ Note</button>`}`}</div>
       ${adjHTML(id)}
       <details class="more" data-more="${id}"${how?' open':''}><summary>How to do it</summary>
         <div class="more-in">${animHTML(id)}<div class="how-text">${ex.alt? `<p class="ex-alt">${esc(ex.alt)}</p>`:''}${cuesHTML(id)}<div class="vids">${refLinks(id)}</div>${muscleMapHTML(mm.p, mm.s, ex.rxLabel?'Targets':'Works')}</div></div>
@@ -3084,6 +3184,7 @@ function mountDayCard(card){
     const sel=document.createElement('select'); sel.className='swapsel'; sel.setAttribute('aria-label','Swap '+EXR[id].name+' for');
     sel.innerHTML='<option value="">Swap for…</option>'+cands.map(x=>`<option value="${x}">${cautions(x).length?'⚠ ':''}${esc(EXR[x].name)}</option>`).join('');
     sel.addEventListener('change', ()=>{ if(sel.value){ if(openCard===id) openCard=sel.value; swapOnDay(idx, id, sel.value); } }); b.after(sel); sel.focus(); });
+  mountNote(card, id);
   mountCardExtras(card, dk);
 }
 function mountAnims(root, eager){ // eager: build the canvases now (Today's few cards); otherwise when the card scrolls into view
@@ -3219,18 +3320,20 @@ function sameTypeInfo(dayIdx){ // 'Push 2/2 this week · same list as Monday'
   return {k, n:idxs.length, first, same};
 }
 function checkinHTML(dk){
-  const c=checks[dk]||{}, asked=c.pain!==undefined && c.energy!==undefined && !checkEdit, en=['','low','okay','good'];
+  const c=checks[dk]||{}, both=c.pain!==undefined && c.energy!==undefined, asked=both && !!c.had && !checkEdit, en=['','low','okay','good'];
   const before=Object.keys(checks).filter(d=>d<dk && checks[d].pain!==undefined).sort().pop(), was=before? checks[before].pain : null;
   const bad=c.pain>=6, run=daysInRow(dk), soso=c.energy===1 || c.pain>=4 || (was!==null && c.pain>=was+2);
   const lightBtn=`<button class="modebtn" type="button" id="lightbtn" aria-pressed="${!!c.light}">${c.light?'Light day is on ✓':'Make it a light day'}</button>`;
-  const rest= run<6? '' : `<p><b>You have trained ${run} days in a row.</b> A light day, or a day off, lets everything catch up.</p>${asked&&(soso||c.light)? '' : lightBtn}`;
-  const offer= !asked? '' : `${bad? `<p>That is a lot of pain for training. Do the Spine Reset today; the workout is back next time. New pain, or pain running down a leg? Read the doctor list on <button class="linkbtn" type="button" data-goto="care">Back care</button> first.</p><button class="flarebtn" type="button" id="painreset">Switch to the Spine Reset</button>` : ''}
+  const rest= run<6? '' : `<p><b>You have trained ${run} days in a row.</b> A light day, or a day off, lets everything catch up.</p>${both&&(soso||c.light)? '' : lightBtn}`;
+  const offer= !both? '' : `${bad? `<p>That is a lot of pain for training. Do the Spine Reset today; the workout is back next time. New pain, or pain running down a leg? Read the doctor list on <button class="linkbtn" type="button" data-goto="care">Back care</button> first.</p><button class="flarebtn" type="button" id="painreset">Switch to the Spine Reset</button>` : ''}
       ${soso||c.light? `${bad?'':`<p>${c.light? 'Light day: one set fewer on every exercise. Keep the weight the same or lower.' : 'A light day keeps the habit without digging a hole: one set fewer on every exercise.'}</p>`}${lightBtn}`:''}`;
   return `
-    <section class="checkin" id="checkin">${asked? `<div class="ci-line"><span>Today: back <b>${c.pain}/10</b>${was!==null? ` <small>(last time ${was})</small>`:''}, energy <b>${en[c.energy]}</b></span><button class="linkbtn" type="button" data-again>change</button></div>${rest}${offer}` : `
+    <section class="checkin" id="checkin">${asked? `<div class="ci-line"><span>Today: back <b>${c.pain}/10</b>${was!==null? ` <small>(last time ${was})</small>`:''}, energy <b>${en[c.energy]}</b>${c.had&&c.had.length? ` · ${esc(SINCE.filter(x=>c.had.includes(x[0])).map(x=>x[1].toLowerCase()).join(', '))}`:''}</span><button class="linkbtn" type="button" data-again>change</button></div>${rest}${offer}` : `
       <h2>Before you start</h2>
       <div class="ci-row"><span class="lbl">Back pain now, 0 = none</span><div class="ci-btns">${Array.from({length:11},(_,i)=>`<button type="button" data-pain="${i}" aria-pressed="${c.pain===i}">${i}</button>`).join('')}</div></div>
-      <div class="ci-row"><span class="lbl">Energy</span><div class="ci-btns">${[1,2,3].map(i=>`<button type="button" class="word" data-energy="${i}" aria-pressed="${c.energy===i}">${en[i][0].toUpperCase()+en[i].slice(1)}</button>`).join('')}</div></div>${rest}`}
+      <div class="ci-row"><span class="lbl">Energy</span><div class="ci-btns">${[1,2,3].map(i=>`<button type="button" class="word" data-energy="${i}" aria-pressed="${c.energy===i}">${en[i][0].toUpperCase()+en[i].slice(1)}</button>`).join('')}</div></div>
+      <div class="ci-row"><span class="lbl">Since yesterday: tap all that apply</span><div class="ci-btns had">${SINCE.map(([k,n])=>`<button type="button" data-had="${k}" aria-pressed="${!!c.had&&c.had.includes(k)}">${n}</button>`).join('')}<button type="button" data-had="none" aria-pressed="${!!c.had&&!c.had.length}">None of these</button></div></div>
+      ${both&&c.had? '<button class="modebtn" type="button" id="cidone">Done</button>' : ''}${rest}${offer}`}
     </section>`; }
 function daysInRow(dk){ let n=0, d=plusDays(new Date(dk+'T12:00'),-1); while(n<60 && complete[todayKey(d)] && !(checks[todayKey(d)]||{}).reset){ n++; d=plusDays(d,-1); } return n; }   // finished workouts on the days just before
 let checkEdit=false;
@@ -3238,6 +3341,9 @@ function mountCheckin(root, dk){ const box=root.querySelector('#checkin'); if(!b
   const save=o=>{ const edit=checkEdit; putCheck(dk, o); const c=checks[dk]||{}; if(edit) checkEdit=false; if(c.pain===undefined||c.energy===undefined) checkEdit=false; renderToday(); renderStrip(); };
   box.querySelectorAll('[data-pain]').forEach(b=>b.addEventListener('click', ()=>save({pain:+b.dataset.pain})));
   box.querySelectorAll('[data-energy]').forEach(b=>b.addEventListener('click', ()=>save({energy:+b.dataset.energy})));
+  box.querySelectorAll('[data-had]').forEach(b=>b.addEventListener('click', ()=>{ const k=b.dataset.had, had=(checks[dk]&&checks[dk].had)||[]; if(k==='none'){ save({had:[]}); return; }
+    putCheck(dk, {had: SINCE.map(x=>x[0]).filter(x=>(x===k)!==had.includes(x))}); checkEdit=true; renderToday(); const n=dayRoot().querySelector(`[data-had="${k}"]`); if(n) n.focus({preventScroll:true}); }));
+  const end=box.querySelector('#cidone'); if(end) end.addEventListener('click', ()=>{ checkEdit=false; renderToday(); });
   const again=box.querySelector('[data-again]'); if(again) again.addEventListener('click', ()=>{ checkEdit=true; renderToday(); });
   const l=box.querySelector('#lightbtn'); if(l) l.addEventListener('click', ()=>{ putCheck(dk, {light:!(checks[dk]&&checks[dk].light)}); recomputeComplete(DAY.idx); renderToday(); renderStrip(); });
   const p=box.querySelector('#painreset'); if(p) p.addEventListener('click', ()=>startReset(DAY.idx)); }
@@ -3582,6 +3688,36 @@ function lineChart(box, o){
   show(at); }
 function pgTable(id, head, rows){ return `<details class="pgtable" id="${id}"><summary>Show as a table</summary><table><thead><tr>${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`; }
 const ENERGY=['','low','okay','good'];
+/* What comes before a sore back. Each check-in is set against the day before it (had) and the last workout in the three days before it.
+   The bars were set by simulating pain that has nothing to do with anything: with these, a table of four causes wrongly names one about 1 time
+   in 20, and the exercises about 1 time in 30. A cause that really adds 2 points is found in about 8 weeks. Lower them and it blames at random. */
+const BAR = {cause:{n:5, d:1, k:2.5}, lift:{n:6, d:1, k:3}};     // n check-ins on each side; d points apart; k standard errors apart
+function painDays(){ const from=todayKey(plusDays(new Date(), 1-7*PG_WEEKS)), to=todayKey();
+  return Object.keys(checks).filter(k=>k>=from && k<=to && checks[k].pain!==undefined).sort().map(dk=>{ let last=null;
+    for(let i=1;i<4&&!last;i++){ const k=todayKey(plusDays(new Date(dk+'T12:00'),-i)); if(trainedOn(k)) last=[...new Set([...Object.keys(progress[k]||{}), ...Object.keys(setsBy[k]||{})])].filter(id=>EXR[id] && !EXR[id].rxLabel); }
+    return {dk, p:checks[dk].pain, had:checks[dk].had, last}; }); }
+function painSplit(rows, has){ const a=[], b=[]; rows.forEach(r=>(has(r)? a : b).push(r.p));
+  const mean=x=>x.reduce((n,v)=>n+v,0)/x.length, spread=(x,m)=>x.length>1? x.reduce((n,v)=>n+(v-m)**2,0)/(x.length-1)/x.length : Infinity, ma=a.length?mean(a):0, mb=b.length?mean(b):0;
+  return {na:a.length, nb:b.length, a:ma, b:mb, d:ma-mb, se:Math.sqrt(spread(a,ma)+spread(b,mb))}; }
+function enough(q, bar){ return q.na>=bar.n && q.nb>=bar.n; }
+function worse(q, bar){ return enough(q,bar) && q.d>=bar.d && q.d>=bar.k*q.se; }
+/* Exercises that were always done on the same days cannot be told apart, so they are one group with one number. */
+function liftPatterns(rows){ const R=rows.filter(r=>r.last), by={};
+  [...new Set(R.flatMap(r=>r.last))].forEach(id=>{ const k=R.map(r=>+r.last.includes(id)).join(''); (by[k]=by[k]||[]).push(id); });
+  return {n:R.length, out:Object.values(by).map(ids=>({ids, q:painSplit(R, r=>r.last.includes(ids[0]))})).filter(g=>worse(g.q, BAR.lift)).sort((x,y)=>y.q.d-x.q.d).slice(0,3)}; }
+function beforePainHTML(){
+  const all=painDays(), R=all.filter(r=>r.had), L=liftPatterns(all), days=n=>`${n} day${n===1?'':'s'}`, cell=(n,v)=>`<td><b>${n? v.toFixed(1) : '–'}</b><small>${days(n)}</small></td>`;
+  const causes= !R.length? '<p class="pgempty">Answer “Since yesterday” in the check-in and this fills up: your average back pain with and without each of these.</p>' : `
+      <p class="gsub">Your average back pain, 0 to 10.</p>
+      <table class="pgcause" id="pgcause"><thead><tr><th scope="col">Since yesterday</th><th scope="col">Pain with it</th><th scope="col">Without it</th></tr></thead><tbody>${SINCE.map(([k,n])=>{ const q=painSplit(R, r=>r.had.includes(k));
+        return `<tr data-k="${k}"><th scope="row">${n}<small${worse(q,BAR.cause)? ' class="worse">worse by '+(q.a.toFixed(1)-q.b.toFixed(1)).toFixed(1) : enough(q,BAR.cause)? '>no clear difference' : '>too few days to say'}</small></th>${cell(q.na,q.a)}${cell(q.nb,q.b)}</tr>`; }).join('')}</tbody></table>`;
+  const names=ids=>{ const n=ids.map(id=>`<b>${esc(EXR[id].name)}</b>`); return n.length<4? n.join(', ') : `${n.slice(0,2).join(', ')} and ${n.length-2} more`; };
+  const lifts= L.out.length? L.out.map(g=>`<p>After workouts with ${names(g.ids)}, your back was at <b>${g.q.a.toFixed(1)}</b> at the next check-in (${g.q.na} times). After other workouts: <b>${g.q.b.toFixed(1)}</b> (${g.q.nb} times). ${
+      g.ids.length>1? 'They were always done together, so the numbers cannot say which one it is. Swap one out for two weeks and look again.' : 'Swap it for another one for two weeks and look again.'}</p>`).join('')
+    : L.n<2*BAR.lift.n? `<p class="pgempty">This needs at least ${2*BAR.lift.n} check-ins that follow a workout within three days: ${L.n} so far.</p>` : '<p>No exercise stands out so far.</p>';
+  return `<section class="sbox pg" id="pgbefore"><h2>What comes before a sore back</h2>${causes}
+      <h3>Exercises</h3><div id="pglifts">${lifts}</div>
+      <p class="gsub">A pattern is a hint, not proof: a bad week can have a cause that is not listed here.</p></section>`; }
 function drawWeight(){ const box=document.getElementById('pgweight'); if(!box) return; const P=weightPoints(pgEx), u=P[0].u, say=v=>u==='plate'? 'plate '+v : v+' '+u, vs=P.map(p=>p.v), lo=Math.min(...vs), hi=Math.max(...vs);
   const step=[1,2,2.5,5,10,20,25,50,100].find(q=>(hi-lo)/q<=3)||200, y0=Math.max(0, Math.floor(lo/step)*step-(lo===hi&&lo>0?step:0)), y1=Math.max(Math.ceil(hi/step)*step, y0+step), ticks=[]; for(let v=y0; v<=y1+1e-9; v+=step) ticks.push([v, Math.round(v*10)/10]);
   const today=todayKey(), four=todayKey(plusDays(new Date(),-28));
@@ -3618,6 +3754,7 @@ function renderProgress(){
       ${pain.length? `<div class="chart" id="pgpain"></div>${pgTable('pgpain-t', ['Day','Back pain, 0 to 10'], pain.slice().reverse().map(p=>[fmtDate(p.d), p.v]))}
       <p class="gsub">Weights should climb while this line stays level or falls. If it climbs for a few weeks, train lighter and show it to a physiotherapist or doctor.</p>` : `<p class="pgempty">Answer "Before you start" on Today and your back pain is drawn here.</p>`}
     </section>
+    ${beforePainHTML()}
     <section class="sbox pg"><h2>Energy before training</h2>
       ${en.length? `<div class="chart" id="pgenergy"></div>${pgTable('pgenergy-t', ['Day','Energy'], en.slice().reverse().map(p=>[fmtDate(p.d), ENERGY[p.v]]))}
       <p class="gsub">Low on most days for weeks, whatever you train? That is worth telling your doctor.</p>` : `<p class="pgempty">The same check-in fills this one.</p>`}
@@ -3750,6 +3887,9 @@ function renderGuide(){
       <p><b>The percentage</b> counts sets, so two of three sets is two thirds of that exercise. The optional walk or bike never holds back 100%.
       <b>Adjust</b> on a card changes its sets, reps and rest for good. <b>Change or move</b> on the Week plan tab gives a day another workout or trades it with another day.</p>
       <p><b>Before you start</b> asks for your back pain and your energy. A poor day is offered as a light day with one set fewer; a bad one as the Spine Reset, for that date only.</p>
+      <p>Its last question, <b>Since yesterday</b>, is about the day before: a long scooter ride, lots of walking, long sitting, bad sleep. After a few weeks <b>Progress</b> shows which of them, and which
+      exercises, tend to come before your worse days. It is a hint, not proof, and it stays quiet until there is enough to go on.</p>
+      <p><b>+ Note</b> on a card keeps your own words for that machine, such as <i>seat 4, back pad 2</i>. The note is there every time the exercise comes up, on any plan.</p>
 
       <p class="fine">This plan is general fitness guidance for healthy adults, not medical advice. If you have an injury, a
       heart condition, or any medical concern, check with a doctor before starting. Progress data lives only in this browser

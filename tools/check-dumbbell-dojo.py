@@ -91,7 +91,7 @@ STORED_JS = """()=>{
   const g=k=>{ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }; const o={};
   ['body','kit','links'].forEach(k=>{ if(g('dd-'+k)!=null) o[k]=g('dd-'+k); }); if(g('dd-place')!=null) o.place=g('dd-place'); if(g('dd-mode')!=null) o.mode=g('dd-mode');
   const cu=g('dd-customex')||{}; for(const k in cu) o['customex:'+k]=cu[k];
-  [['sets','sets:'],['cfg','cfg:'],['days','days:'],['check','check:'],['log','log:']].forEach(([k,p])=>{ const m=g('dd-'+k)||{}; for(const x in m) o[p+x]=m[x]; });
+  [['sets','sets:'],['cfg','cfg:'],['days','days:'],['check','check:'],['log','log:'],['note','note:']].forEach(([k,p])=>{ const m=g('dd-'+k)||{}; for(const x in m) o[p+x]=m[x]; });
   const cp=g('dd-complete')||{}; for(const k in cp) o['complete:'+k]=cp[k];
   const pr=g('dd-progress')||{}; for(const k in pr) o['progress:'+k]=pr[k];
   return o; }"""
@@ -1084,6 +1084,10 @@ def check_in(s):
     p.locator('#checkin [data-energy="3"]').click()
     check(s.stored().get('check:' + wed) == {'pain': 2, 'energy': 3}, 'saved for the date (%r)' % s.stored().get('check:' + wed))
     check(p.locator('#lightbtn').count() == 0, 'a good day offers nothing special')
+    check(p.locator('#checkin [data-pain]').count() == 11, 'the box waits for the last question')
+    p.locator('#checkin [data-had="none"]').click()
+    check(s.stored().get('check:' + wed) == {'pain': 2, 'energy': 3, 'had': []}, '"None of these" is an answer of its own (%r)' % s.stored().get('check:' + wed))
+    check(p.locator('#checkin [data-pain]').count() == 0, 'then the box folds to one line')
     p.locator('#checkin [data-again]').click()
     p.locator('#checkin [data-energy="1"]').click()
     check(p.locator('#lightbtn').count() == 1, 'low energy offers a light day')
@@ -1101,6 +1105,170 @@ def check_in(s):
     check('Spine' in s.heading(), 'one tap switches to it')
     s.pick_day(MON)
     check(p.locator('#checkin').count() == 0, 'other days do not ask')
+
+
+def videos(s):
+    """Every exercise opens one chosen video, never a search. tools/check-videos.py asks YouTube whether they are still there."""
+    s.open()
+    r = s.ev("""()=>{ const ids=Object.keys(EXR), v=ids.map(i=>[i, REFS[i]&&REFS[i].video]), by={};
+      v.forEach(([i,x])=>{ if(x) (by[x.url]=by[x.url]||[]).push(i); });
+      return {n:ids.length, none:v.filter(x=>!x[1]).map(x=>x[0]), bad:v.filter(x=>x[1]&&(!/^https:\\/\\/www\\.youtube\\.com\\/watch\\?v=[\\w-]{11}$/.test(x[1].url)||!x[1].source)).map(x=>x[0]),
+        twice:Object.values(by).filter(a=>a.length>1), stray:Object.keys(REFS).filter(i=>!EXR[i])}; }""")
+    check(r['n'] > 110 and not r['none'], 'each of the %d exercises has a video (missing: %s)' % (r['n'], r['none']))
+    check(not r['bad'] and not r['stray'], 'each is a link to one video, with its channel (%s, %s)' % (r['bad'], r['stray']))
+    check(sorted(map(sorted, r['twice'])) == [['easywalk', 'flatwalk'], ['mcgillcurl', 'wmcgill']], 'only the same move shares one (%s)' % r['twice'])
+    s.daily()
+    links = s.ev("[...document.querySelectorAll('#view-full .ex-card .vids')].map(d=>d.textContent)")
+    check(len(links) == 9 and all('Video ·' in x for x in links), 'the cards name the channel (%s)' % links)
+    check(s.page.locator('a[href*="search_query"]').count() == 0, 'and no card falls back to a search')
+
+
+def machine_notes(s):
+    s.open()
+    s.daily()
+    p, note = s.page, 'seat 4, back pad 2'
+    c = s.card('machrow')
+    check(c.locator('.mynote').count() == 0, 'no note, no empty box')
+    c.locator('.notebtn').click()
+    check(s.ev("document.activeElement.classList.contains('noteinp')"), 'the button opens the field, ready to type')
+    size = s.ev("parseFloat(getComputedStyle(document.querySelector('.noteinp')).fontSize)")
+    check(size >= 16, 'an iPhone does not zoom in on it (%s px)' % size)
+    p.keyboard.type('  seat 4,   back pad 2 ')
+    p.keyboard.press('Enter')
+    check(s.stored().get('note:machrow') == note, 'Enter saves it, tidied (%r)' % s.stored().get('note:machrow'))
+    check(note in s.card('machrow').locator('button.mynote').inner_text() and s.card('machrow').locator('.notebtn').count() == 0, 'and the card shows it')
+    s.today()
+    s.pick_day(1)
+    check(note in s.card('machrow').locator('.mynote').inner_text(), 'also on Tuesday of the weekly plan, where the same machine comes up')
+    s.reload()
+    s.pick_day(1)
+    # change it, then tap a set straight away: both must count
+    s.card('machrow').locator('button.mynote').click()
+    check(s.card('machrow').locator('.noteinp').input_value() == note, 'a tap on it lets you change it')
+    s.card('machrow').locator('.noteinp').fill('seat 5 <b>&"')
+    s.card('machrow').locator('.setbtn').first.click()
+    check(s.stored().get('note:machrow') == 'seat 5 <b>&"', 'typing and moving on saves too (%r)' % s.stored().get('note:machrow'))
+    check(s.card('machrow').locator('.setbtn[aria-pressed="true"]').count() == 1, 'and the tap on the set is not lost')
+    check('seat 5 <b>&"' in s.card('machrow').locator('button.mynote').inner_text() and s.card('machrow').locator('.mynote b b').count() == 0, 'what you type is shown as text')
+    s.card('machrow').locator('button.mynote').click()
+    s.card('machrow').locator('.noteinp').fill('oops')
+    p.keyboard.press('Escape')
+    check(s.stored().get('note:machrow') == 'seat 5 <b>&"' and s.card('machrow').locator('.noteinp').count() == 0, 'Escape leaves it as it was')
+    s.card('machrow').locator('button.mynote').click()
+    s.card('machrow').locator('.noteinp').fill('W' * 200)
+    n = len(s.card('machrow').locator('.noteinp').input_value())
+    s.card('machrow').locator('.notesave').click()
+    sw, w = s.ev('document.documentElement.scrollWidth'), s.ev('innerWidth')
+    check(len(s.stored().get('note:machrow') or '') == 80 and sw <= w, 'at most 80 letters, and even one long word fits (%d typed, %d of %d px)' % (n, sw, w))
+    small = s.ev("[...document.querySelectorAll('.mynote')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<44).length")
+    check(small == 0, 'it is big enough for a thumb')
+    s.card('machrow').locator('button.mynote').click()
+    s.card('machrow').locator('.noteinp').fill('')
+    s.card('machrow').locator('.notesave').click()
+    check('note:machrow' not in s.stored() and s.card('machrow').locator('.notebtn').count() == 1, 'empty removes it')
+    # a bike has a seat too, and one card's note never lands on another
+    s.daily()
+    s.card('recumbent').locator('.notebtn').click()
+    p.keyboard.type('seat 7')
+    s.card('legext').locator('.notebtn').click()
+    p.keyboard.type('pad 3')
+    p.keyboard.press('Enter')
+    st = s.stored()
+    check((st.get('note:recumbent'), st.get('note:legext')) == ('seat 7', 'pad 3'), 'each machine keeps its own (%r)' % {k: v for k, v in st.items() if k.startswith('note')})
+
+
+def since_yesterday(s):
+    mon = 'check:' + s.dk(MON)
+    s.seed({mon: {'pain': 3, 'energy': 2}})
+    s.open()
+    p, key, box = s.page, 'check:' + s.dk(WED), s.page.locator('#checkin')
+    names = s.ev("[...document.querySelectorAll('#checkin [data-had]')].map(b=>b.textContent)")
+    check(names == ['Long scooter ride', 'Lots of walking', 'Long sitting', 'Bad sleep', 'None of these'], 'it asks about the last day (%s)' % names)
+    box.locator('[data-pain="7"]').click()
+    box.locator('[data-energy="2"]').click()
+    check(box.locator('#painreset').count() == 1, 'a lot of pain gets its advice at once, without waiting for the last question')
+    box.locator('[data-had="ride"]').click()
+    check(s.ev("document.activeElement.dataset.had") == 'ride', 'the keyboard stays where it was')
+    box.locator('[data-had="sleep"]').click()
+    box.locator('[data-had="sit"]').click()
+    box.locator('[data-had="sleep"]').click()
+    check((s.stored().get(key) or {}).get('had') == ['ride', 'sit'], 'more than one can be true, and a second tap takes one back (%r)' % s.stored().get(key))
+    check(box.locator('[data-had="ride"]').get_attribute('aria-pressed') == 'true' and box.locator('[data-had="none"]').get_attribute('aria-pressed') == 'false', 'the buttons show it')
+    box.locator('#cidone').click()
+    line = box.locator('.ci-line').inner_text().lower()
+    check('long scooter ride, long sitting' in line and '7/10' in line, 'Done folds it to one line (%r)' % line)
+    s.reload()
+    check(box.locator('.ci-line').count() == 1 and s.stored().get(key) == {'pain': 7, 'energy': 2, 'had': ['ride', 'sit']}, 'after a reload too')
+    # any order works
+    box.locator('[data-again]').click()
+    box.locator('[data-had="none"]').click()
+    check(s.stored()[key]['had'] == [] and box.locator('.ci-line').count() == 1, '"None of these" clears them and folds')
+    check(s.stored().get(mon) == {'pain': 3, 'energy': 2}, 'a check-in from before this question is left alone')
+    s.pick_day(MON)
+    check(s.heading() != '' and box.count() == 0, 'and an earlier day is never asked again')
+
+
+def pain_rows(n, last, pain, had=None, ids=None):
+    """n days of check-ins up to and including `last`; pain(i), had(i) and ids(i) say what day i was like."""
+    out = {}
+    for i in range(n):
+        d = last - datetime.timedelta(days=n - 1 - i)
+        c = {'pain': pain(i), 'energy': 2}
+        if had:
+            c['had'] = had(i)
+        out['check:' + d.isoformat()] = c
+        if ids and ids(i):
+            out['progress:' + d.isoformat()] = {x: 1766000000000 for x in ids(i)}
+    return out
+
+
+def before_pain(s):
+    """What comes before a sore back: everyday causes. The ride is really worse; sitting is not; sleep is too rare to say."""
+    ride = lambda i: i % 3 == 0
+    s.seed(dict(pain_rows(24, T0.date(), lambda i: (5 if ride(i) else 2) + (i % 2), lambda i: (['ride'] if ride(i) else []) + (['sit'] if i % 4 < 2 else []) + (['sleep'] if i in (4, 11) else [])),
+                **{'check:2026-11-10': {'pain': 9, 'energy': 1}, 'check:2026-08-01': {'pain': 9, 'energy': 1, 'had': ['walk']}}))
+    s.open()
+    s.page.locator('.tab[data-view="progress"]').click()
+    v = s.page.locator('#pgbefore')
+    rows = {r[0]: r[1:] for r in s.ev("[...document.querySelectorAll('#pgcause tbody tr')].map(r=>[r.dataset.k, ...[...r.cells].map(c=>c.innerText.replace(/\\s+/g,' ').trim())])")}
+    check(list(rows) == ['ride', 'walk', 'sit', 'sleep'], 'one line for each cause (%s)' % rows)
+    check('5.5' in rows['ride'][1] and '8 days' in rows['ride'][1] and '2.5' in rows['ride'][2] and '16 days' in rows['ride'][2], 'average pain with it and without it (%s)' % rows['ride'])
+    check('worse by 3.0' in rows['ride'][0].lower(), 'a clear difference is named (%s)' % rows['ride'])
+    sums = s.ev("""()=>{ const t=[...Array(9).keys()]; checks={}; t.forEach(i=>checks['2026-12-0'+(i+1)]={pain:[4,5,5,5,5,1,1,2,1][i], energy:2, had:i<5?['ride']:[]}); checks['2026-12-10']={pain:1,energy:2,had:[]}; checks['2026-12-11']={pain:1,energy:2,had:[]}; renderProgress();
+      const r=document.querySelector('#pgcause tr[data-k="ride"]'); return [...r.querySelectorAll('td b')].map(b=>+b.textContent).concat(+/[\\d.]+$/.exec(r.querySelector('small').textContent)[0]); }""")
+    check(len(sums) == 3 and abs(sums[0] - sums[1] - sums[2]) < 0.001, 'the difference is the one you get from the two numbers shown (%s)' % sums)
+    check('no clear difference' in rows['sit'][0].lower(), 'a small one is not (%s)' % rows['sit'])
+    check('too few' in rows['sleep'][0].lower() and 'too few' in rows['walk'][0].lower(), 'nor is a rare one judged (%s, %s)' % (rows['sleep'], rows['walk']))
+    t = v.inner_text().lower()
+    check('not proof' in t, 'it says a pattern is not proof')
+    check(s.ev('document.documentElement.scrollWidth<=innerWidth'), 'it fits the screen')
+
+
+def before_pain_lifts(s):
+    """Which exercises come before a sore back. Pain is higher after version A; its exercises are always done together, one is not."""
+    a, b = ['legpress', 'chestpress', 'latpull', 'sideplank'], ['hipthrust', 'machrow', 'birddog']
+    ids = lambda i: ((a if i % 2 else b) + (['pallof'] if i % 4 < 2 else [])) if i != 9 else []
+    s.seed(pain_rows(26, T0.date(), lambda i: (5 if (i % 2 == 0 and i != 10) else 2) + (i % 3 == 0), None, ids))
+    s.open()
+    got = s.ev("liftPatterns(painDays()).out.map(g=>[g.ids, g.q.na, g.q.nb, Math.round(g.q.d*10)/10])")
+    check(len(got) == 1 and sorted(got[0][0]) == sorted(a), 'only the ones that came before worse days, as one group (%s)' % got)
+    check(got and got[0][1] + got[0][2] == 25, 'each check-in is set against the last workout before it, rest day or not (%s)' % got)
+    s.page.locator('.tab[data-view="progress"]').click()
+    t = ' '.join(s.page.locator('#pglifts').inner_text().split())
+    check('Leg Press' in t and 'Machine Chest Press' in t and '2 more' in t and 'Hip Thrust' not in t, 'Progress names them (%r)' % t)
+    check('always done together' in t and 'Swap one' in t, 'and says why it cannot tell them apart, and what to try')
+    # pure noise blames nobody
+    s.ev("""()=>{ let z=7; const rnd=()=>(z=(z*1103515245+12345)%2147483648)/2147483648; Object.keys(checks).forEach(k=>checks[k].pain=2+Math.floor(rnd()*3)); renderProgress(); }""")
+    check(s.ev('liftPatterns(painDays()).out.length') == 0 and 'stands out' in s.page.locator('#pglifts').inner_text(), 'noise blames nothing (%r)' % s.page.locator('#pglifts').inner_text())
+
+
+def before_pain_few(s):
+    s.seed(pain_rows(4, T0.date(), lambda i: 3 + i, lambda i: ['ride'] if i > 1 else [], lambda i: ['legpress']))
+    s.open()
+    s.page.locator('.tab[data-view="progress"]').click()
+    check(s.page.locator('#pgcause').count() == 1 and 'worse' not in s.page.locator('#pgcause').inner_text().lower(), 'four days are not enough to blame anything')
+    t = s.page.locator('#pglifts').inner_text()
+    check('3 so far' in t, 'and it says how far along it is (%r)' % t)
 
 
 def progression(s):
@@ -1356,6 +1524,7 @@ def progress_empty(s):
     v = s.page.locator('#view-progress')
     check(v.locator('.pgcell').count() == 84 and v.locator('svg').count() == 0, 'with no records there are no empty charts')
     check(v.locator('.pgempty').count() >= 2, 'it says what will fill them')
+    check(v.locator('#pgbefore').count() == 1 and v.locator('#pgcause').count() == 0, 'also what comes before a sore back')
 
 
 def advice(s):
@@ -1371,6 +1540,7 @@ def advice(s):
     check('chest pain' in t and 'medical help' in t, 'the Guide says when to stop and get help')
     check('dose' in t and 'doctor' in t, 'and leaves medicine doses to the doctor')
     check('daily full body' in t and 'version a' in t and 'skip' in t, 'and explains the Daily full body tab')
+    check('since yesterday' in t and 'not proof' in t and 'seat 4' in t, 'and the question about the last day, and notes on a machine')
 
 
 def backups(s):
@@ -1387,15 +1557,16 @@ def backups(s):
     bad = s.ev("""()=>importDojo({format:'dumbbell-dojo-export', v:2, items:{place:{id:'place', v:'moon', updatedAt:Date.now()+5000}}}, 'merge')""")
     check(s.ev('place') == 'home', 'an invalid place in a backup is ignored (%r)' % bad)
     keep = {'sets:2026-12-01': {'goblet': [{'w': '10 kg', 'r': 8}]}, 'cfg:goblet': {'sets': 4}, 'days:ppl6': ['rest', 'pull', 'legs', 'push', 'pull', 'legs', 'push'],
-            'check:2026-12-01': {'pain': 3, 'energy': 2}, 'body': {'back': True, 'twist': True}, 'kit': {'no': ['legpress'], 'bench': 'flat'}, 'customex:g2:legs': {'add': ['calf'], 'remove': [], 'swap': {}}, 'links': {'tally': 'seed-walk', 'asana': False}}
+            'check:2026-12-01': {'pain': 3, 'energy': 2, 'had': ['sit']}, 'note:legpress': 'seat 4', 'body': {'back': True, 'twist': True}, 'kit': {'no': ['legpress'], 'bench': 'flat'}, 'customex:g2:legs': {'add': ['calf'], 'remove': [], 'swap': {}}, 'links': {'tally': 'seed-walk', 'asana': False}}
     r = s.ev("""(v)=>{ const items={}; for(const k in v) items[k]={id:k, v:v[k], updatedAt:Date.now()+9000}; items['junk:1']={id:'junk:1', v:1, updatedAt:1}; return importDojo({format:'dumbbell-dojo-export', v:2, items}, 'merge'); }""", keep)
     st = s.stored()
     check(r.get('n') == len(keep) and all(k in st for k in keep), 'a backup carries sets, adjustments, day moves, check-ins and My setup (%r)' % r)
     # malformed records must not break the page
-    s.ev("""()=>{ const items={}; [['sets:2026-12-16',{goblet:'x',legcurl:[{w:5},null,{r:'9'}],nope:[]}],['cfg:goblet',{sets:99,hi:'a'}],['days:ppl6',['push','nope']],['check:2026-12-16','bad'],['kit',7],['body',[]],['links',[3]]].forEach(([k,v])=>items[k]={id:k,v,updatedAt:Date.now()+99000}); importDojo({format:'dumbbell-dojo-export', v:2, items}, 'merge'); renderToday(); renderWeek(); }""")
+    s.ev("""()=>{ const items={}; [['sets:2026-12-16',{goblet:'x',legcurl:[{w:5},null,{r:'9'}],nope:[]}],['cfg:goblet',{sets:99,hi:'a'}],['days:ppl6',['push','nope']],['check:2026-12-16',{pain:3,had:['nope',7]}],['check:2026-12-15',{pain:3,had:'ride'}],['note:legpress',{x:1}],['note:nope','x'],['kit',7],['body',[]],['links',[3]]].forEach(([k,v])=>items[k]={id:k,v,updatedAt:Date.now()+99000}); importDojo({format:'dumbbell-dojo-export', v:2, items}, 'merge'); renderToday(); renderWeek(); }""")
     s.reload()
     s.pick_day(1)
     check(len(s.today_ids()) > 3, 'malformed records are ignored (%s)' % s.today_ids())
+    check(s.ev("[Object.keys(notes).length, checks['2026-12-16'].had, checks['2026-12-15'].had]") == [0, [], None], 'also in notes and check-ins (%s)' % s.ev("[notes, checks]"))
 
 
 def figures(s):
@@ -1523,6 +1694,10 @@ def layout_phone(s):
         sw = s.ev('document.documentElement.scrollWidth')
         check(sw <= w, '%s fits %d px with everything open (%d)' % (v, w, sw))
     s.page.locator('.tab[data-view="today"]').click()
+    s.page.locator('#view-today .notebtn').first.click()
+    b = s.page.locator('#view-today .notesave').bounding_box()
+    check(b is not None and b['x'] + b['width'] <= w and b['height'] >= 40, 'a note being typed fits, with its Save button (%s)' % b)
+    s.page.keyboard.press('Escape')
     for p in ('gym', 'home'):
         b = s.place_btn(p).bounding_box()
         check(b is not None and b['x'] >= 0 and b['x'] + b['width'] <= w, 'the %s button is on screen (%s)' % (p, b))
@@ -1546,7 +1721,9 @@ SECTIONS = (('daily lists', daily_lists, None), ('daily tab', daily_tab, None), 
             ('warm-up plans', flow_plans, None), ('warm-up cards', flow_cards, None),
             ('warm-up other days', flow_other_days, None), ('warm-up 390px', flow_phone, (390, 844)),
             ('warm-up 320px', flow_phone, (320, 640)), ('flare-up', flare_up, None), ('set tracking', set_tracking, None), ('set tracking 390px', set_tracking, (390, 844)),
-            ('folding', folding, None), ('folding 390px', folding, (390, 844)), ('adjust', adjust, None), ('check-in', check_in, None), ('progression', progression, None),
+            ('folding', folding, None), ('folding 390px', folding, (390, 844)), ('adjust', adjust, None), ('check-in', check_in, None), ('since yesterday', since_yesterday, None), ('since yesterday 390px', since_yesterday, (390, 844)),
+            ('videos', videos, None), ('machine notes', machine_notes, None), ('machine notes 390px', machine_notes, (390, 844)),
+            ('before pain', before_pain, None), ('before pain 390px', before_pain, (390, 844)), ('before pain lifts', before_pain_lifts, None), ('before pain few', before_pain_few, None), ('progression', progression, None),
             ('day moves', day_moves, None), ('library search', library_search, None), ('library search 390px', library_search, (390, 844)), ('backups', backups, None), ('tally link', tally_link, None), ('tally choice', tally_choice, None), ('tally offline', tally_offline, None),
             ('asana link', asana_link, None), ('asana link 390px', asana_link, (390, 844)), ('progress tab', progress_tab, None), ('progress tab 390px', progress_tab, (390, 844)), ('progress empty', progress_empty, None), ('advice', advice, None), ('3D figures', figures, None),
             ('rest bell sound', rest_sound, None), ('rest bell sound 390px', rest_sound, (390, 844)),
