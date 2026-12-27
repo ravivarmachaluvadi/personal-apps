@@ -59,6 +59,7 @@
   .tab[aria-selected="true"]{background:var(--ink); color:var(--bg); border-color:var(--ink)}
 
   .strip{display:flex; gap:6px; margin:0 0 20px; overflow-x:auto; padding:6px 2px 8px}
+  .strip[hidden]{display:none}
   .daychip{flex:1 0 76px; border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:8px;
     padding:8px 10px; text-align:left; cursor:pointer; min-width:76px}
   .daychip .d{font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:15px;
@@ -480,10 +481,7 @@
   .carecta b{color:var(--care)}
   #coolbox + .carecta{margin-top:16px}
   .how-text .vids{display:flex; gap:4px 16px; flex-wrap:wrap; margin:0 0 10px}
-  .setupcard{display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; background:color-mix(in srgb, var(--accent) 9%, var(--surface));
-    border:1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius:10px; padding:12px 16px; margin:0 0 16px; font-size:14.5px}
-  .setupcard > div{flex:1 1 240px}
-  .setupcard .carebtn{background:var(--accent); border-color:var(--accent)}
+  .donenote{background:color-mix(in srgb, var(--good) 9%, var(--surface)); border:1px solid color-mix(in srgb, var(--good) 45%, var(--line)); border-radius:10px; padding:11px 16px; margin:0 0 16px; font-size:15px; max-width:none}
   .setup{display:grid; gap:16px; max-width:760px}
   .sbox{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:16px 20px}
   .sbox h2{font-family:'Barlow Condensed',sans-serif; text-transform:uppercase; letter-spacing:.04em; font-size:23px; margin:0 0 4px}
@@ -498,6 +496,7 @@
   .srow .outs{font-size:12.5px; opacity:.9}
   .kitgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); column-gap:22px}
   .kitgrid .srow{border-top:1px solid var(--line)}
+  .misskit > summary{cursor:pointer; min-height:44px; display:flex; align-items:center; font-weight:600; font-size:15px; color:var(--pull)}
   .linkbtn{border:0; background:none; padding:0; font:inherit; color:var(--pull); text-decoration:underline; cursor:pointer}
   .notnow{margin:8px 0; padding:8px 12px; font-size:13.5px; border-left:3px solid var(--shoul); background:color-mix(in srgb, var(--shoul) 12%, transparent); border-radius:0 6px 6px 0}
   .paddbtn.careful{border-style:dashed; color:var(--muted)}
@@ -538,7 +537,7 @@
   .remind .note{color:var(--muted); font-size:13px; width:100%}
   .timerbar.flash{box-shadow:0 -4px 24px color-mix(in srgb, var(--accent) 45%, transparent)}
 
-  @media (max-width:560px){ .daychip{flex:1 0 64px; min-width:64px; padding:8px 8px} }
+  @media (max-width:560px){ .daychip{flex:1 0 64px; min-width:64px; padding:8px 8px} .daychip .d{gap:4px; letter-spacing:.02em} .daychip{position:relative} .daychip .done{position:absolute; top:5px; right:6px} }
   @media (max-width:660px){
     header{padding:14px 0 8px; gap:6px 12px} .brand{font-size:28px} .tagline{display:none}
     nav[role="tablist"],.planbar{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin-inline:-16px; padding:3px 16px}
@@ -574,6 +573,7 @@
 
   <nav role="tablist" aria-label="Sections">
     <button class="tab" role="tab" id="tab-today" data-view="today" aria-selected="true" aria-controls="view-today">Today</button>
+    <button class="tab" role="tab" id="tab-full" data-view="full" aria-selected="false" aria-controls="view-full">Daily full body</button>
     <button class="tab" role="tab" id="tab-week" data-view="week" aria-selected="false" aria-controls="view-week">Week plan</button>
     <button class="tab" role="tab" id="tab-progress" data-view="progress" aria-selected="false" aria-controls="view-progress">Progress</button>
     <button class="tab" role="tab" id="tab-library" data-view="library" aria-selected="false" aria-controls="view-library">All exercises</button>
@@ -588,6 +588,7 @@
 
   <main>
     <section id="view-today" role="tabpanel" aria-labelledby="tab-today"></section>
+    <section id="view-full" role="tabpanel" aria-labelledby="tab-full" hidden></section>
     <section id="view-week" role="tabpanel" aria-labelledby="tab-week" hidden></section>
     <section id="view-progress" role="tabpanel" aria-labelledby="tab-progress" hidden></section>
     <section id="view-library" role="tabpanel" aria-labelledby="tab-library" hidden></section>
@@ -1923,14 +1924,22 @@ const WORKOUTS = {
         slots:[['pallof','dbdeadbug'], ['wmcgill'], ['sideplank'], ['birddog'], EASY_SEAT]},
   coreB:{name:'Core B + Easy Cardio', focus:'Holding still under a load · Hips · Easy cardio', c:'--core',
         slots:[['antihold','plank'], ['dbdeadbug'], ['suitcasehold'], ['hipabd','cablekick','clamshell'], EASY_SEAT]},
+  /* The Daily full body tab. A and B take turns by the date (dailyType), share nothing at the gym, and ask for two sets of each (rx). */
+  dailyA:{name:'Daily Full Body', focus:'Legs · Chest · Back · Shoulders · Arms · Core', c:'--push', daily:'A',
+        slots:[['legpress','goblet','boxsquat'], ['chestpress','dbbench','floorpress'], ['latpull','assistpull','onearmrow'], ['legcurl','bridgewalk'],
+               ['mshoulder','seatedpress','seatedlateral'], ['curlm','bbcurl','seatedcurl'], ['pallof','dbdeadbug'], ['sideplank'], EASY]},
+  dailyB:{name:'Daily Full Body', focus:'Hips · Back · Chest · Legs · Rear shoulders · Arms · Core', c:'--pull', daily:'B',
+        slots:[['hipthrust','bridge'], ['machrow','csrow','onearmrow'], ['pecdeck','inclinedb','squeeze'], ['legext','boxsquat','wallsit'],
+               ['revpec','facepull','pronew'], ['pushdown','skullcrusher'], ['wmcgill'], ['birddog'], EASY_SEAT]},
   rest:{name:'Rest Day', focus:'Recovery', c:'--restc', slots:[]}
 };
 /* ---------- what suits you: equipment and body switches ----------
-   Both are set on the My setup tab and saved in Drive as 'kit' and 'body'. Never rename an id. */
-const KIT_GYM = [   // on = ticked until you say otherwise
-  {id:'bench', name:'Adjustable bench', on:1}, {id:'barbell', name:'Barbell and plates', on:1}, {id:'cable', name:'Cable pulley, height adjustable', on:1},
-  {id:'lat', name:'Lat pulldown and low row', on:1}, {id:'legext', name:'Leg extension', on:1}, {id:'legcurl', name:'Leg curl', on:1},
-  {id:'treadmill', name:'Treadmill', on:1}, {id:'bike', name:'Spin bike', on:1}, {id:'elliptical', name:'Elliptical', on:1},
+   Both can be changed on the My setup tab and are saved in Drive as 'kit' and 'body'. Never rename an id. Every machine is taken to be
+   there: kit.no holds the ones you say are missing. kit.gym is what is left. (Until 27 December 2026 gym was a list of ticks; it is not read any more.) */
+const KIT_GYM = [
+  {id:'bench', name:'Adjustable bench'}, {id:'barbell', name:'Barbell and plates'}, {id:'cable', name:'Cable pulley, height adjustable'},
+  {id:'lat', name:'Lat pulldown and low row'}, {id:'legext', name:'Leg extension'}, {id:'legcurl', name:'Leg curl'},
+  {id:'treadmill', name:'Treadmill'}, {id:'bike', name:'Spin bike'}, {id:'elliptical', name:'Elliptical'},
   {id:'legpress', name:'Leg press'}, {id:'chestpress', name:'Chest press machine'}, {id:'machrow', name:'Row machine with a chest pad'},
   {id:'mshoulder', name:'Shoulder press machine'}, {id:'pecdeck', name:'Pec deck (also used backwards for rear delts)'}, {id:'assistpull', name:'Assisted pull-up machine'},
   {id:'hipabd', name:'Hip abduction / adduction'}, {id:'calfm', name:'Seated calf raise'}, {id:'curlm', name:'Biceps curl machine'}, {id:'recumbent', name:'Recumbent bike (with a backrest)'}
@@ -1949,8 +1958,8 @@ function haveKit(id){ const need=KIT_OF[id]; if(!need) return !EXR[id].eq;
 const AVOID = new Set(['torsorot','abcrunch','backext','stairclimb','jog']);
 const BODY = [
   {id:'back', name:'Back-friendly', sub:'My lower back gets sore. Leaves out bent-over lifts without support, loaded sit-ups and standing overhead presses.', on:1, tags:['bent','flex','arch']},
-  {id:'twist', name:'Twisting hurts', sub:'Leaves out every move that turns the spine, stretches included.', tags:['twist']},
-  {id:'impact', name:'Jolts or fast walking hurt', sub:'Leaves out jogging, fast or uphill walking and walking with a weight. Easy, flat walking stays.', tags:['impact','brisk']},
+  {id:'twist', name:'Twisting hurts', sub:'Leaves out every move that turns the spine, stretches included.', on:1, tags:['twist']},
+  {id:'impact', name:'Jolts or fast walking hurt', sub:'Leaves out jogging, fast or uphill walking and walking with a weight. Easy, flat walking stays.', on:1, tags:['impact','brisk']},
   {id:'knees', name:'Careful with my knees', sub:'Leaves out lunges, step-ups and other moves where one bent knee carries everything.', tags:['step']},
   {id:'tired', name:'I get tired easily', sub:'Leaves out the most draining moves. Weight still goes up, in small steps.', tags:['brisk','hard']}
 ];
@@ -1971,11 +1980,11 @@ function notNowHTML(id){ const c=cautions(id); if(!c.length && !AVOID.has(id)) r
   const why=(c.length? c : TAGS[id]||[]).slice(0,1).map(x=>TAG_WHY[x])[0]||'';
   const swap=(SAFER[id]||[]).filter(x=>!cautions(x).length), mine=swap.filter(haveKit);
   return `<p class="notnow"><b>Not for now:</b> ${esc(why)}.${swap.length? ` Safer: ${(mine.length? mine : swap).slice(0,2).map(x=>esc(EXR[x].name)).join(' or ')}.`:''}</p>`; }
-const CFG_MAX = {sets:[1,8], lo:[1,120], hi:[1,120], rest:[0,300]};   // what Adjust on a card may set
+const CFG_MAX = {sets:[1,8], fs:[1,8], lo:[1,120], hi:[1,120], rest:[0,300]};   // what Adjust on a card may set; fs = sets on the Daily full body tab
 function cleanBody(o){ const out={}; BODY.forEach(b=>{ out[b.id]= o&&typeof o==='object'&&typeof o[b.id]==='boolean' ? o[b.id] : !!b.on; }); return out; }
 function cleanKit(o){ const ok=o&&typeof o==='object';
-  return {gym: ok&&Array.isArray(o.gym)? KIT_GYM.map(k=>k.id).filter(id=>o.gym.includes(id)) : KIT_GYM.filter(k=>k.on).map(k=>k.id),
-          bench: ok&&BENCHES.some(b=>b[0]===o.bench)? o.bench : 'none'}; }
+  const no= ok&&Array.isArray(o.no)? KIT_GYM.map(k=>k.id).filter(id=>o.no.includes(id)) : [];
+  return {gym: KIT_GYM.map(k=>k.id).filter(id=>!no.includes(id)), no, bench: ok&&BENCHES.some(b=>b[0]===o.bench)? o.bench : 'none'}; }
 /* Where you train. Stored in Drive as 'place'; never rename these two. */
 const PLACES = ['gym','home'];
 const PLACE_LABEL = {gym:'Gym', home:'Home'};
@@ -1986,7 +1995,7 @@ const EQ_LABEL = {bench:'Gym · bench', barbell:'Gym · barbell', cable:'Gym · 
    never count as an exercise of the workout or as part of the Spine Reset. Stored in Drive: never rename a key.
    Stretches you hold come after lifting. The cool-downs end on a move that opens the front of the body, not one that bends it. */
 const FLOW_KIND = {push:'upper', chest:'upper', shouldersday:'upper', armsday:'upper', upperA:'upper', upperB:'upper', pull:'pull', backday:'pull',
-  legs:'lower', lowerA:'lower', lowerB:'lower', legsday:'lower', coreday:'core', coreA:'core', coreB:'core', fullA:'full', fullB:'full', fullC:'full', rest:'full'};
+  legs:'lower', lowerA:'lower', lowerB:'lower', legsday:'lower', coreday:'core', coreA:'core', coreB:'core', fullA:'full', fullB:'full', fullC:'full', dailyA:'full', dailyB:'full', rest:'full'};
 const FLOW_START = {
   gym:[['elliptical','Or the spin bike (sit tall, handlebars high), or an easy treadmill walk.'], ['recumbent','Or an easy treadmill walk.'], ['bike','Sit tall, handlebars high.'],
        ['treadmill','Flat and easy, slow enough to chat.']].map(([k,note])=>({kit:k, id:k==='treadmill'?'flatwalk':k, dose:'5 min, easy pace', secs:300, timer:300, note})),
@@ -2046,7 +2055,7 @@ const MODE_LABELS = {
   full3:'3-day · Full body A / B / C · Mon / Wed / Fri',
   bro5:'6-day · One body part per day + core Saturday'
 };
-const MODE_SHORT = {back5:'Strong Back', ppl6:'Push / Pull / Legs', ul4:'Upper / Lower', full3:'Full body', bro5:'Body part'};
+const MODE_SHORT = {back5:'Strong Back', ppl6:'Push / Pull / Legs', ul4:'Upper / Lower', full3:'Full body ×3', bro5:'Body part'};
 const DAY_NAMES = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const DAY_SHORT = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const STRIP_LABEL = {push:'Push', pull:'Pull', legs:'Legs + Core', chest:'Chest', backday:'Back',
@@ -2313,13 +2322,20 @@ let cfg = cleanCfg(sGet('dd-cfg',{}));            // {exId:{sets, lo, hi, rest}}
 let dayPlans = cleanDays(sGet('dd-days',{}));     // {plan:[7 workouts]}: a plan's week after your moves
 let checks = cleanChecks(sGet('dd-check',{}));    // {date:{pain, energy, light, reset}}
 let links = cleanLinks(sGet('dd-links',null));     // {tally: the activity a workout ticks, or '', asana: show its rounds}
-let setupDone = !!(sGet('dd-body',null)||sGet('dd-kit',null));   // false until the first visit to My setup
 let body = cleanBody(sGet('dd-body',null)), kit = cleanKit(sGet('dd-kit',null));   // what to leave out; what you can use
 function todayKey(d){ d=d||new Date();
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function weekdayIdx(d){ d=d||new Date(); return (d.getDay()+6)%7; }
 function dateForWeekday(idx){ const now=new Date(); const d=new Date(now); d.setDate(now.getDate()+idx-weekdayIdx(now)); return d; }
 let selectedDay = weekdayIdx();
+/* A day reference is 0–6, a weekday of the plan, or 10–16: the Daily full body workout on that weekday. `daily` is true while its tab is open. */
+const DAILY=10;
+let daily=false;
+function dailyType(dk){ return dayNo(dk)%2? 'dailyB' : 'dailyA'; }
+function dayDate(idx){ return dateForWeekday(idx%DAILY); }
+function dayType(idx){ return idx>=DAILY? dailyType(todayKey(dayDate(idx))) : sched()[idx]; }
+function otherList(idx){ return (idx+DAILY)%(2*DAILY); }        // the day's plan workout from its daily one, and back
+function dayRoot(){ return document.getElementById(daily? 'view-full' : 'view-today'); }
 let pickerFilter = 'all';
 /* Day edits belong to one place, weekday and workout: 'g2:legs' is the gym Wednesday while it is Legs + Core. Before December 2026 the
    key was only 'g2' (or '2' at home), so an edit followed the weekday into every plan. Those records are still read, but only where
@@ -2327,18 +2343,18 @@ let pickerFilter = 'all';
 function ck(idx){ return (place==='gym'?'g':'')+idx; }
 /* The week you train: the plan's own, or yours if you moved or changed a day. */
 function sched(){ return dayPlans[mode]||SCHEDULES[mode]; }
-function editKey(idx){ return ck(idx)+':'+sched()[idx]; }
+function editKey(idx){ return ck(idx>=DAILY? 7 : idx)+':'+dayType(idx); }   // 'g7:dailyA': an edit of version A, whatever the weekday
 function baseList(type){ const out=[];
   WORKOUTS[type].slots.forEach(sl=>{ const id=sl.find(x=>!out.includes(x) && haveKit(x) && !cautions(x).length); if(id) out.push(id); });
   return out; }
 function focusOf(w){ return w.focus; }
-function oldEdit(idx){ const c=customEx[ck(idx)]; if(!c) return null; const w=WORKOUTS[sched()[idx]], mine=new Set(w.slots.flat().concat(w.was||[]));
+function oldEdit(idx){ const c=idx<DAILY && customEx[ck(idx)]; if(!c) return null; const w=WORKOUTS[sched()[idx]], mine=new Set(w.slots.flat().concat(w.was||[]));
   return (c.remove||[]).concat(Object.keys(c.swap||{})).every(id=>mine.has(id)) ? c : null; }
 function dayCustom(idx){ const c=customEx[editKey(idx)]||oldEdit(idx); return {add:(c&&Array.isArray(c.add)?c.add:[]), remove:(c&&Array.isArray(c.remove)?c.remove:[]), swap:(c&&c.swap&&typeof c.swap==='object'?c.swap:{})}; }
 /* Persistence seams. The build swaps each body for a Drive write; the source keeps localStorage. */
 function saveCustom(idx){ sSet('dd-customex', customEx); }
-function persistBody(){ setupDone=true; sSet('dd-body', body); }
-function persistKit(){ setupDone=true; sSet('dd-kit', kit); }
+function persistBody(){ sSet('dd-body', body); }
+function persistKit(){ sSet('dd-kit', kit); }
 function persistProgress(dk){ sSet('dd-progress',progress); }
 function persistComplete(dk){ sSet('dd-complete',complete); }
 function persistLog(exId){ sSet('dd-log',logs); }
@@ -2351,7 +2367,7 @@ function persistCheck(dk){ sSet('dd-check',checks); }
 function persistStand(min){ sSet('dd-stand',min); }
 function persistPlace(){ sSet('dd-place',place); }
 /* Data from Drive or a backup may be malformed or name an exercise that no longer exists: keep only what the views can use. */
-function cleanCustom(o){ const out={}; Object.keys(o||{}).forEach(k=>{ const c=o[k]; if(!c||typeof c!=='object'||!/^g?[0-6](:[A-Za-z0-9]+)?$/.test(String(k))) return;
+function cleanCustom(o){ const out={}; Object.keys(o||{}).forEach(k=>{ const c=o[k]; if(!c||typeof c!=='object'||!/^g?[0-7](:[A-Za-z0-9]+)?$/.test(String(k))) return;
   const add=(Array.isArray(c.add)?c.add:[]).filter(id=>EXR[id]), remove=(Array.isArray(c.remove)?c.remove:[]).filter(id=>EXR[id]), swap={};
   Object.keys(c.swap&&typeof c.swap==='object'?c.swap:{}).forEach(f=>{ if(EXR[f]&&EXR[c.swap[f]]) swap[f]=c.swap[f]; });
   if(add.length||remove.length||Object.keys(swap).length||String(k).includes(':')) out[k]={add, remove, swap}; }); return out; }   // an empty record says: ignore the old edit here
@@ -2362,12 +2378,12 @@ function cleanSets(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(dk=>{ co
   const a=o[dk][id].filter(x=>isObj(x)&&+x.r>0).map(x=>({w:typeof x.w==='string'?x.w.slice(0,20):'', r:Math.min(999,Math.round(+x.r))})); if(a.length) day[id]=a; }); if(Object.keys(day).length) out[dk]=day; }); return out; }
 function cleanCfg(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(id=>{ if(!EXR[id]||!isObj(o[id])) return; const c={};
   Object.keys(CFG_MAX).forEach(k=>{ const v=o[id][k], [a,b]=CFG_MAX[k]; if(Number.isInteger(v)&&v>=a&&v<=b) c[k]=v; }); if(Object.keys(c).length) out[id]=c; }); return out; }
-function cleanDays(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(m=>{ if(SCHEDULES[m] && Array.isArray(o[m]) && o[m].length===7 && o[m].every(t=>WORKOUTS[t])) out[m]=o[m].slice(); }); return out; }
+function cleanDays(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(m=>{ if(SCHEDULES[m] && Array.isArray(o[m]) && o[m].length===7 && o[m].every(t=>WORKOUTS[t]&&!WORKOUTS[t].daily)) out[m]=o[m].slice(); }); return out; }
 function cleanChecks(o){ const out={}; Object.keys(isObj(o)?o:{}).forEach(dk=>{ const c=o[dk], q={}; if(!isObj(c)) return;
   if(Number.isInteger(c.pain)&&c.pain>=0&&c.pain<=10) q.pain=c.pain; if([1,2,3].includes(c.energy)) q.energy=c.energy; if(c.light===true) q.light=true; if(c.reset===true) q.reset=true;
   if(Object.keys(q).length) out[dk]=q; }); return out; }
 function effectiveList(idx){
-  const type = sched()[idx], ck0=checks[todayKey(dateForWeekday(idx))];
+  const type = dayType(idx), ck0=checks[todayKey(dayDate(idx))];
   if(ck0 && ck0.reset) return {type, list:CARE[0].ex.slice(), reset:true};   // "Sore back today": this date only
   const cu = dayCustom(idx);
   const base = (type==='rest' ? [] : baseList(type).slice()).map(id=>cu.swap[id]||id);
@@ -2406,12 +2422,13 @@ function swapOnDay(idx, fromId, toId){
   cu.remove = cu.remove.filter(id=>id!==toId);
   commitCustom(idx, cu);
 }
-function recomputeComplete(dayIdx){
-  const dk=todayKey(dateForWeekday(dayIdx)); const list=effectiveList(dayIdx).list;
-  const fin = list.length>0 && list.every(x=>(progress[dk]&&progress[dk][x])||EXR[x].opt);
-  const was=!!complete[dk];
+/* Everything on the list is ticked. Optional cardio is not asked for, but a list of nothing else needs its own tick. */
+function listDone(idx){ const p=progress[todayKey(dayDate(idx))]||{}, list=effectiveList(idx).list; return list.some(x=>p[x]) && list.every(x=>p[x]||EXR[x].opt); }
+/* A day is complete when the plan's workout or the daily full-body one is finished: one workout a day is enough. */
+function recomputeComplete(idx){
+  const day=idx%DAILY, dk=todayKey(dateForWeekday(day)), plan=listDone(day), fin=plan||listDone(day+DAILY), was=!!complete[dk];
   if(fin) complete[dk]=true; else delete complete[dk];
-  if(fin!==was){ persistComplete(dk); tallyDay(dk, dayIdx, fin); }
+  if(fin!==was){ persistComplete(dk); tallyDay(dk, plan? day : day+DAILY, fin); }
   return fin;
 }
 /* ---------- sets, reps and how much of a day is done ---------- */
@@ -2420,8 +2437,10 @@ function recomputeComplete(dayIdx){
 function rxBase(id){ const ex=EXR[id]; if(ex.rxLabel||ex.mins) return null;
   const m=/^(\d+)\s*×\s*(\d+)(?:\s*[–-]\s*(\d+))?(\s*s\b)?(\s*\/\s*side)?(.*)$/.exec(ex.sets||''); if(!m) return null;
   return {sets:+m[1], lo:+m[2], hi:+(m[3]||m[2]), secs:!!m[4], side:!!m[5], tail:m[6]||'', rest:parseInt(ex.rest,10)||0}; }
-function rx(id, dk){ const b=rxBase(id); if(!b) return null; const r={...b, ...(cfg[id]||{})}; if(r.hi<r.lo) r.hi=r.lo;
-  if(dk && checks[dk] && checks[dk].light && r.sets>2) r.sets--; return r; }
+function rx(id, dk){ const b=rxBase(id); if(!b) return null; const c=cfg[id]||{}, r={...b, ...c}; if(r.hi<r.lo) r.hi=r.lo;
+  if(daily) r.sets=c.fs||dailySets(b);
+  if(dk && checks[dk] && checks[dk].light && r.sets>(daily?1:2)) r.sets--; return r; }
+function dailySets(b){ return Math.min(2, b.sets); }     // few enough to come back tomorrow
 function rxText(id, dk){ const r=rx(id, dk); return r? `${r.sets} × ${r.lo}${r.hi>r.lo?'–'+r.hi:''}${r.secs?' s':''}${r.side?' / side':''}${r.tail}` : EXR[id].sets; }
 function restOf(id){ const r=rx(id); return r? r.rest : (parseInt(EXR[id].rest,10)||0); }
 function daySets(dk, id){ return (setsBy[dk]&&setsBy[dk][id])||[]; }
@@ -2431,7 +2450,10 @@ function isDone(dk, id){ return !!(progress[dk]&&progress[dk][id]); }
 function exFrac(dk, id){ if(isDone(dk,id)) return 1; const r=rx(id,dk); return r? Math.min(1, daySets(dk,id).length/r.sets) : 0; }
 /* Optional cardio never holds a day back; a list of nothing else counts itself. */
 function listFrac(dk, list){ const need=list.filter(id=>!EXR[id].opt), l=need.length? need : list; return l.length? l.reduce((n,id)=>n+exFrac(dk,id),0)/l.length : 0; }
-function dayFrac(idx){ const dk=todayKey(dateForWeekday(idx)); return complete[dk]? 1 : listFrac(dk, effectiveList(idx).list); }
+function dayFrac(idx){ const dk=todayKey(dayDate(idx)); return complete[dk]? 1 : listFrac(dk, effectiveList(idx).list); }
+/* The day was finished with its other list: the plan's while you look at the daily one, or the other way round. */
+function doneElsewhere(idx){ return !listDone(idx) && listDone(otherList(idx)); }
+function ringFrac(idx){ return doneElsewhere(idx)? listFrac(todayKey(dayDate(idx)), effectiveList(idx).list) : dayFrac(idx); }
 function pct(f){ return f>=1? 100 : Math.min(99, Math.round(f*100)); }
 function fmtSets(id, arr){ if(!arr.length) return ''; const r=rxBase(id), unit=r&&r.secs?' s':'', out=[]; let w=null;
   arr.forEach(x=>{ if(x.w!==w){ out.push((x.w? x.w+' × ' : '')+x.r); w=x.w; } else out[out.length-1]+=', '+x.r; });
@@ -2453,7 +2475,7 @@ function nextStep(id, dk){
     if(!m) return {text: w? 'First time: pick a weight you could lift two or three times more than asked.' : ''};
     return {text: +m[2]>=r.hi? `Hit ${m[2]} last time. Do that on every set, twice in a row, before you add weight.` : `Aim for ${+m[2]+1} ${unit} this time.`}; }
   const a=h[0], b=h[1], wa=a.sets[a.sets.length-1].w;
-  if(!full(a)){ const low=Math.min(...a.sets.map(q=>q.r)); return {text: low<r.lo&&w? `Below ${r.lo} last time: same weight or one step lighter, clean ${unit}.` : `Same${w?' weight':''}. Aim for 1 more on each set that stopped short of ${r.hi}.`}; }
+  if(!full(a)){ const low=Math.min(...a.sets.map(q=>q.r)); if(low>=r.hi) return {text:`${w?'Same weight, and all':'All'} ${r.sets} sets this time.`}; return {text: low<r.lo&&w? `Below ${r.lo} last time: same weight or one step lighter, clean ${unit}.` : `Same${w?' weight':''}. Aim for 1 more on each set that stopped short of ${r.hi}.`}; }
   const same=b && full(b) && b.sets.every(q=>q.w===wa) && a.sets.every(q=>q.w===wa);
   if(!same) return {text:`All sets at ${r.hi}. Do it once more${w?' at this weight':''}, then go up.`};
   const pa=checks[a.d]&&checks[a.d].pain, pb=checks[b.d]&&checks[b.d].pain;
@@ -2522,7 +2544,7 @@ function homeGroup(m){ if(m==='all') return true; const g=LIB_GROUPS.find(x=>x[0
 /* A switch or a machine changes the lists of today and the days ahead, and the marks in All exercises. */
 function setupChanged(){ recheckAhead(); rendered.delete('library'); renderStrip(); renderWeek(); renderToday(); }
 function setBody(id, on){ body[id]=!!on; persistBody(); setupChanged(); }
-function setKit(id, on){ kit={...kit, gym:KIT_GYM.map(k=>k.id).filter(k=>k===id? on : kit.gym.includes(k))}; persistKit(); setupChanged(); }
+function setKit(id, on){ kit=cleanKit({bench:kit.bench, no:kit.no.filter(k=>k!==id).concat(on? [] : [id])}); persistKit(); setupChanged(); }
 function setBench(b){ kit={...kit, bench:b}; persistKit(); setupChanged(); }
 /* The Spine Reset in place of a workout: all of its moves are gentle, though not all are in the Back care group. */
 function isReset(list){ return list.length>0 && list.every(id=>EXR[id].mus==='Back care'||CARE[0].ex.includes(id)) && list.some(id=>EXR[id].mus==='Back care'); }
@@ -2866,8 +2888,8 @@ function renderDos(){
 /* ============================================================
    Views
    ============================================================ */
-const views=['today','week','progress','library','guide','care','dos','setup'];
-const rendered=new Set(['today','week','guide']);   // library, care and dos render on first visit
+const views=['today','full','week','progress','library','guide','care','dos','setup'];
+const rendered=new Set(['today','full','week','guide']);   // library, care and dos render on first visit
 function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
 function ytUrl(q){ return 'https://www.youtube.com/results?search_query='+encodeURIComponent(q); }
 function refLinks(exId){
@@ -2954,6 +2976,7 @@ function sectionOf(id){ return EXR[id].mus==='Cardio'? 'cardio' : EXR[id].mus===
 function sectionsOf(list){ return ['main','core','cardio'].map(k=>[k, list.filter(id=>sectionOf(id)===k)]).filter(x=>x[1].length); }
 let cardMode = sGet('dd-cards','one')==='all'? 'all' : 'one';   // one card open at a time, or all of them; per device
 let openCard, foldedCards=new Set(), adjOpen=null, draft={};     // openCard: undefined = the next one to do, null = none
+function editName(idx){ return idx>=DAILY? 'version '+WORKOUTS[dayType(idx)].daily : DAY_NAMES[idx]; }   // what an edit belongs to
 let DAY=null;                                                    // what Today is showing: {idx, dk, list, order, real, color, reset}
 function nextToDo(after){ const o=DAY.order, i=after? o.indexOf(after)+1 : 0, todo=o.filter(id=>!isDone(DAY.dk,id)); return o.slice(i).find(id=>todo.includes(id)) || todo[0] || null; }
 function cardIsOpen(id){ return cardMode==='all'? !foldedCards.has(id) : id===(openCard===undefined? nextToDo() : openCard); }
@@ -2974,7 +2997,8 @@ function setsHTML(id){ const {dk}=DAY, ex=EXR[id], r=rx(id,dk), have=daySets(dk,
         ${next.text? `<p class="loghint">${esc(next.text)}${next.w? ` <button class="usebtn" type="button" data-w="${escA(next.w)}">Use ${esc(next.w)}</button>`:''}</p>`:''}
         ${last? `<div class="logwrap"><span class="loglast">last: <b>${esc(last.v)}</b> · ${fmtDate(last.d)}</span>${historyHTML(id)}</div>`:''}
       </div>`; }
-function adjHTML(id){ const r=rx(id), c=cfg[id]; if(!r) return '';
+function otherSets(){ return daily? 'sets' : 'fs'; }                 // the number of sets the other tab uses: left alone here
+function adjHTML(id){ const r=rx(id), c=Object.keys(cfg[id]||{}).some(k=>k!==otherSets()); if(!r) return '';
   const row=(k,name,v)=>`<span class="fld"><span class="lbl">${name}</span><button class="stepbtn" type="button" data-cfg="${k}" data-d="-1" aria-label="${name}: less">−</button><b>${v}</b><button class="stepbtn" type="button" data-cfg="${k}" data-d="1" aria-label="${name}: more">+</button></span>`;
   return `<details class="adj"${adjOpen===id?' open':''}><summary>Adjust${c?' · changed':''}</summary><div class="setin">
         ${row('sets','Sets',r.sets)}${row('lo',r.secs?'From (s)':'Reps from',r.lo)}${row('hi',r.secs?'To (s)':'Reps to',r.hi)}${row('rest','Rest (s)',r.rest)}
@@ -2996,7 +3020,7 @@ function dayCardHTML(id, idx){
       ${r? setsHTML(id) : ex.mins? minutesLogHTML(id,dk) : ''}
       <div class="ex-actions">${timersHTML(id,dk)}${ex.opt? '<span class="opt-tag">optional finisher</span>':''}
         ${reset? '' : `<button class="swapbtn" type="button" data-swap="${id}" title="Swap for another exercise from the same group">Swap ⇄</button>
-        <button class="rmbtn" type="button" data-rm="${id}" title="Remove ${escA(ex.name)} from ${escA(DAY_NAMES[DAY.idx])}">Remove</button>`}</div>
+        <button class="rmbtn" type="button" data-rm="${id}" title="Remove ${escA(ex.name)} from ${escA(editName(DAY.idx))}">Remove</button>`}</div>
       ${adjHTML(id)}
       <details class="more" data-more="${id}"${how?' open':''}><summary>How to do it</summary>
         <div class="more-in">${animHTML(id)}<div class="how-text">${ex.alt? `<p class="ex-alt">${esc(ex.alt)}</p>`:''}${cuesHTML(id)}<div class="vids">${refLinks(id)}</div>${muscleMapHTML(mm.p, mm.s, ex.rxLabel?'Targets':'Works')}</div></div>
@@ -3010,12 +3034,12 @@ function dayListHTML(){ const {list, dk, reset}=DAY; let n=0;
 function secHeadHTML(dk, ids){ const f=ids.reduce((x,id)=>x+exFrac(dk,id),0)/ids.length; return `<span class="secbar" aria-hidden="true"><i style="width:${pct(f)}%"></i></span><span class="secn">${ids.filter(id=>isDone(dk,id)).length} of ${ids.length}</span>`; }
 function ringHTML(id, f, label){ return `<div class="ring" style="--p:${pct(f)}" role="img" aria-label="${label}: ${pct(f)}%"><span id="${id}">${pct(f)}%</span></div>`; }
 /* After a tap only the cards that changed are drawn again, so the page never jumps and nothing you typed elsewhere is lost. */
-function refreshCard(id){ const root=document.getElementById('view-today'), old=root.querySelector(`.ex-card[data-exid="${id}"]`); if(!old) return;
+function refreshCard(id){ const root=dayRoot(), old=root.querySelector(`.ex-card[data-exid="${id}"]`); if(!old) return;
   const t=document.createElement('template'); t.innerHTML=dayCardHTML(id, DAY.order.indexOf(id)).trim(); const card=t.content.firstChild; old.replaceWith(card); mountDayCard(card); mountAnims(card, true); }
-function refreshDay(){ const root=document.getElementById('view-today'), {dk, list, idx}=DAY;
+function refreshDay(){ const root=dayRoot(), {dk, list, idx}=DAY;
   root.querySelectorAll('.ex-card.day').forEach(c=>{ const id=c.dataset.exid; if(c.classList.contains('open')!==cardIsOpen(id)) refreshCard(id); });
   root.querySelectorAll('details.sec').forEach(d=>{ const ids=[...d.querySelectorAll('.ex-card')].map(c=>c.dataset.exid); d.querySelectorAll('.secbar,.secn').forEach(x=>x.remove()); d.querySelector('summary').insertAdjacentHTML('beforeend', secHeadHTML(dk, ids)); });
-  const ring=root.querySelector('.ring'); if(ring) ring.outerHTML=ringHTML('daypct', dayFrac(idx), 'Done');
+  const ring=root.querySelector('.ring'); if(ring) ring.outerHTML=ringHTML('daypct', ringFrac(idx), 'Done');
   const sd=root.querySelector('#subdone'); if(sd) sd.textContent=doneCountText(dk, list);
   renderSummary(root, dk, list, finishedList(dk, list)); renderStrip(); }
 function finishedList(dk, list){ return list.length>0 && list.every(id=>isDone(dk,id)||EXR[id].opt); }
@@ -3024,9 +3048,9 @@ function afterTick(id, moved){ const {dk, idx, list, real}=DAY, was=!!complete[d
   if(moved && isDone(dk,id)) openCard=undefined;
   refreshCard(id); refreshDay();
   if(fin && !was){ const box=document.getElementById('summary'); if(box) box.scrollIntoView({block:'center', behavior:REDUCED?'auto':'smooth'}); return; }
-  if(moved && isDone(dk,id) && cardMode==='one'){ const nx=nextToDo(id), c=nx&&document.querySelector(`#view-today .ex-card[data-exid="${nx}"]`); if(c){ openCard=nx; refreshDay(); showCard(nx); } }
+  if(moved && isDone(dk,id) && cardMode==='one'){ const nx=nextToDo(id), c=nx&&dayRoot().querySelector(`.ex-card[data-exid="${nx}"]`); if(c){ openCard=nx; refreshDay(); showCard(nx); } }
   if(moved && !fin && real){ const rs=restOf(id); if(rs && !EXR[id].rxLabel) startTimer(rs); } }
-function showCard(id){ const c=document.querySelector(`#view-today .ex-card[data-exid="${id}"]`); if(!c) return; const b=c.getBoundingClientRect(), nav=document.querySelector('.appnav'), top=nav? nav.getBoundingClientRect().bottom : 0;
+function showCard(id){ const c=dayRoot().querySelector(`.ex-card[data-exid="${id}"]`); if(!c) return; const b=c.getBoundingClientRect(), nav=document.querySelector('.appnav'), top=nav? nav.getBoundingClientRect().bottom : 0;
   if(b.top<top || b.top>innerHeight*0.6) window.scrollBy({top:b.top-top-10, behavior:REDUCED?'auto':'smooth'}); }
 function tapSet(id, k, w, reps){ const {dk}=DAY, a=daySets(dk,id).slice(), r=rx(id,dk), adding=k>=a.length;
   if(adding) a.push({w:takesWeight(id)? w.trim().slice(0,20) : '', r:Math.min(999, Math.max(1, Math.round(+reps)||r.lo))}); else a.splice(k,1);
@@ -3038,23 +3062,23 @@ function tapDone(id){ const {dk}=DAY, had=daySets(dk,id).slice(), on=flipTick(dk
   if(!on && had.length){ const r=rx(id,dk), all=had.length>=r.sets; putSets(dk, id, []); setLog(id, dk, '');
     toast(`Cleared ${EXR[id].name}`, ()=>{ putSets(dk, id, had); setLog(id, dk, fmtSets(id, had)); if(all && !isDone(dk,id)) flipTick(dk, id); if(DAY.dk===dk) afterTick(id, false); }); }
   afterTick(id, on); }
-function setCfg(id, k, d){ const b=rxBase(id), r=rx(id), c={...(cfg[id]||{})}, [lo,hi]=CFG_MAX[k]; let v=r[k]+d*(k==='rest'?15:r.secs&&k!=='sets'?5:1); v=Math.min(hi, Math.max(lo, v));
+function setCfg(id, k, d){ const b=rxBase(id), r=rx(id), c={...(cfg[id]||{})}, [lo,hi]=CFG_MAX[k], key=k==='sets'&&daily? 'fs' : k; let v=r[k]+d*(k==='rest'?15:r.secs&&k!=='sets'?5:1); v=Math.min(hi, Math.max(lo, v));
   if(k==='lo'&&v>r.hi || k==='hi'&&v<r.lo) return;
-  c[k]=v; if(v===b[k]) delete c[k]; if(Object.keys(c).length) cfg[id]=c; else delete cfg[id]; persistCfg(id); adjOpen=id; refreshCard(id); refreshDay(); }
+  c[key]=v; if(v===(key==='fs'? dailySets(b) : b[k])) delete c[key]; if(Object.keys(c).length) cfg[id]=c; else delete cfg[id]; persistCfg(id); adjOpen=id; refreshCard(id); refreshDay(); }
 function mountDayCard(card){
   const id=card.dataset.exid, {dk, idx, list}=DAY, q=x=>card.querySelector(x), on=(sel,fn)=>card.querySelectorAll(sel).forEach(b=>b.addEventListener('click', ()=>fn(b)));
   on('.ex-fold', ()=>{ const was=cardIsOpen(id); if(cardMode==='all'){ if(was) foldedCards.add(id); else foldedCards.delete(id); } else openCard=was? null : id;
-    refreshDay(); const f=document.querySelector(`#view-today .ex-card[data-exid="${id}"] .ex-fold`); if(f) f.focus({preventScroll:true}); });
-  on('.donebtn', ()=>{ tapDone(id); const b=document.querySelector(`#view-today .donebtn[data-ex="${id}"]`); if(b) b.focus({preventScroll:true}); });
+    refreshDay(); const f=dayRoot().querySelector(`.ex-card[data-exid="${id}"] .ex-fold`); if(f) f.focus({preventScroll:true}); });
+  on('.donebtn', ()=>{ tapDone(id); const b=dayRoot().querySelector(`.donebtn[data-ex="${id}"]`); if(b) b.focus({preventScroll:true}); });
   const w=q('.winp'), r=q('.rinp'), keep=()=>{ draft[dk+id]={w:w? w.value : '', r:r.value}; };
   [w,r].forEach(x=>x&&x.addEventListener('input', keep));
-  on('.setbtn', b=>{ const k=+b.dataset.k; tapSet(id, k, w? w.value : '', r.value); const n=document.querySelector(`#view-today .ex-card[data-exid="${id}"] .setbtn[data-k="${k}"]`); if(n) n.focus({preventScroll:true}); });
+  on('.setbtn', b=>{ const k=+b.dataset.k; tapSet(id, k, w? w.value : '', r.value); const n=dayRoot().querySelector(`.ex-card[data-exid="${id}"] .setbtn[data-k="${k}"]`); if(n) n.focus({preventScroll:true}); });
   on('[data-step]', b=>{ const s=b.dataset.step; if(s[0]==='w') w.value=stepWeight(w.value, s[1]==='+'?1:-1, id); else r.value=Math.max(1, (Math.round(+r.value)||0)+(s[1]==='+'?1:-1)*(rx(id).secs?5:1)); keep(); });
   on('.usebtn', b=>{ w.value=b.dataset.w; r.value=rx(id).lo; keep(); });
-  on('[data-cfg]', b=>{ const k=b.dataset.cfg, d=b.dataset.d; setCfg(id, k, +d); const n=document.querySelector(`#view-today .ex-card[data-exid="${id}"] [data-cfg="${k}"][data-d="${d}"]`); if(n) n.focus({preventScroll:true}); });
-  on('.cfgreset', ()=>{ delete cfg[id]; persistCfg(id); refreshCard(id); refreshDay(); });
+  on('[data-cfg]', b=>{ const k=b.dataset.cfg, d=b.dataset.d; setCfg(id, k, +d); const n=dayRoot().querySelector(`.ex-card[data-exid="${id}"] [data-cfg="${k}"][data-d="${d}"]`); if(n) n.focus({preventScroll:true}); });
+  on('.cfgreset', ()=>{ const k=otherSets(), v=(cfg[id]||{})[k]; if(v) cfg[id]={[k]:v}; else delete cfg[id]; persistCfg(id); refreshCard(id); refreshDay(); });
   const adj=q('details.adj'); if(adj) adj.addEventListener('toggle', ()=>{ if(adj.open) adjOpen=id; else if(adjOpen===id) adjOpen=null; });
-  on('.rmbtn', ()=>{ removeFromDay(idx, id); toast(`Removed ${EXR[id].name} from this ${DAY_NAMES[idx]} workout`, ()=>addToDay(idx, id)); });
+  on('.rmbtn', ()=>{ removeFromDay(idx, id); toast(`Removed ${EXR[id].name} from ${daily? editName(idx) : 'this '+DAY_NAMES[idx]+' workout'}`, ()=>addToDay(idx, id)); });
   on('.swapbtn', b=>{ const old=q('.swapsel'); if(old){ old.remove(); return; }
     const grp=LIB_GROUPS.find(g=>g[3].includes(id)), cands=(grp?grp[3]:[]).filter(x=>x!==id && !list.includes(x) && haveKit(x) && !AVOID.has(x)).sort((x,y)=>cautions(x).length-cautions(y).length);
     const sel=document.createElement('select'); sel.className='swapsel'; sel.setAttribute('aria-label','Swap '+EXR[id].name+' for');
@@ -3197,15 +3221,18 @@ function sameTypeInfo(dayIdx){ // 'Push 2/2 this week · same list as Monday'
 function checkinHTML(dk){
   const c=checks[dk]||{}, asked=c.pain!==undefined && c.energy!==undefined && !checkEdit, en=['','low','okay','good'];
   const before=Object.keys(checks).filter(d=>d<dk && checks[d].pain!==undefined).sort().pop(), was=before? checks[before].pain : null;
-  const bad=c.pain>=6, soso=c.energy===1 || c.pain>=4 || (was!==null && c.pain>=was+2);
+  const bad=c.pain>=6, run=daysInRow(dk), soso=c.energy===1 || c.pain>=4 || (was!==null && c.pain>=was+2);
+  const lightBtn=`<button class="modebtn" type="button" id="lightbtn" aria-pressed="${!!c.light}">${c.light?'Light day is on ✓':'Make it a light day'}</button>`;
+  const rest= run<6? '' : `<p><b>You have trained ${run} days in a row.</b> A light day, or a day off, lets everything catch up.</p>${asked&&(soso||c.light)? '' : lightBtn}`;
   const offer= !asked? '' : `${bad? `<p>That is a lot of pain for training. Do the Spine Reset today; the workout is back next time. New pain, or pain running down a leg? Read the doctor list on <button class="linkbtn" type="button" data-goto="care">Back care</button> first.</p><button class="flarebtn" type="button" id="painreset">Switch to the Spine Reset</button>` : ''}
-      ${soso||c.light? `${bad?'':`<p>${c.light? 'Light day: one set fewer on every exercise. Keep the weight the same or lower.' : 'A light day keeps the habit without digging a hole: one set fewer on every exercise.'}</p>`}<button class="modebtn" type="button" id="lightbtn" aria-pressed="${!!c.light}">${c.light?'Light day is on ✓':'Make it a light day'}</button>`:''}`;
+      ${soso||c.light? `${bad?'':`<p>${c.light? 'Light day: one set fewer on every exercise. Keep the weight the same or lower.' : 'A light day keeps the habit without digging a hole: one set fewer on every exercise.'}</p>`}${lightBtn}`:''}`;
   return `
-    <section class="checkin" id="checkin">${asked? `<div class="ci-line"><span>Today: back <b>${c.pain}/10</b>${was!==null? ` <small>(last time ${was})</small>`:''}, energy <b>${en[c.energy]}</b></span><button class="linkbtn" type="button" data-again>change</button></div>${offer}` : `
+    <section class="checkin" id="checkin">${asked? `<div class="ci-line"><span>Today: back <b>${c.pain}/10</b>${was!==null? ` <small>(last time ${was})</small>`:''}, energy <b>${en[c.energy]}</b></span><button class="linkbtn" type="button" data-again>change</button></div>${rest}${offer}` : `
       <h2>Before you start</h2>
       <div class="ci-row"><span class="lbl">Back pain now, 0 = none</span><div class="ci-btns">${Array.from({length:11},(_,i)=>`<button type="button" data-pain="${i}" aria-pressed="${c.pain===i}">${i}</button>`).join('')}</div></div>
-      <div class="ci-row"><span class="lbl">Energy</span><div class="ci-btns">${[1,2,3].map(i=>`<button type="button" class="word" data-energy="${i}" aria-pressed="${c.energy===i}">${en[i][0].toUpperCase()+en[i].slice(1)}</button>`).join('')}</div></div>`}
+      <div class="ci-row"><span class="lbl">Energy</span><div class="ci-btns">${[1,2,3].map(i=>`<button type="button" class="word" data-energy="${i}" aria-pressed="${c.energy===i}">${en[i][0].toUpperCase()+en[i].slice(1)}</button>`).join('')}</div></div>${rest}`}
     </section>`; }
+function daysInRow(dk){ let n=0, d=plusDays(new Date(dk+'T12:00'),-1); while(n<60 && complete[todayKey(d)] && !(checks[todayKey(d)]||{}).reset){ n++; d=plusDays(d,-1); } return n; }   // finished workouts on the days just before
 let checkEdit=false;
 function mountCheckin(root, dk){ const box=root.querySelector('#checkin'); if(!box) return;
   const save=o=>{ const edit=checkEdit; putCheck(dk, o); const c=checks[dk]||{}; if(edit) checkEdit=false; if(c.pain===undefined||c.energy===undefined) checkEdit=false; renderToday(); renderStrip(); };
@@ -3214,7 +3241,7 @@ function mountCheckin(root, dk){ const box=root.querySelector('#checkin'); if(!b
   const again=box.querySelector('[data-again]'); if(again) again.addEventListener('click', ()=>{ checkEdit=true; renderToday(); });
   const l=box.querySelector('#lightbtn'); if(l) l.addEventListener('click', ()=>{ putCheck(dk, {light:!(checks[dk]&&checks[dk].light)}); recomputeComplete(DAY.idx); renderToday(); renderStrip(); });
   const p=box.querySelector('#painreset'); if(p) p.addEventListener('click', ()=>startReset(DAY.idx)); }
-function startReset(idx){ putCheck(todayKey(dateForWeekday(idx)), {reset:true}); openCard=undefined; recomputeComplete(idx); renderToday(); renderStrip(); window.scrollTo({top:0}); toast(`${DAY_NAMES[idx]} is now the Spine Reset. The workout is back next ${DAY_NAMES[idx]}.`); }
+function startReset(idx){ putCheck(todayKey(dayDate(idx)), {reset:true}); openCard=undefined; recomputeComplete(idx); renderToday(); renderStrip(); window.scrollTo({top:0}); toast(daily? 'Today is now the Spine Reset. The workout is back tomorrow.' : `${DAY_NAMES[idx]} is now the Spine Reset. The workout is back next ${DAY_NAMES[idx]}.`); }
 function doneCountText(dk, list){ const n=list.filter(x=>progress[dk]&&progress[dk][x]).length; return `${n} of ${list.length} done`; }
 function renderSummary(root, dk, list, fin){
   const box=root.querySelector('#summary'); if(!box) return;
@@ -3248,15 +3275,16 @@ function safeRenderToday(){
 document.addEventListener('focusout', e=>{
   if(pendingToday && typing(e.target)) setTimeout(safeRenderToday, 0);
 });
+/* Draws the open training tab: the selected day of the plan, or today's daily full-body workout. */
 function renderToday(){
-  const root=document.getElementById('view-today');
+  const root=dayRoot();
   const wd=weekdayIdx();
-  const dayIdx=selectedDay;
-  const isRealToday = dayIdx===wd;
+  const dayIdx=daily? DAILY+wd : selectedDay, dayLong=DAY_NAMES[dayIdx%DAILY];
+  const isRealToday = dayIdx%DAILY===wd;
   const {type,list,reset}=effectiveList(dayIdx);
   const wo=WORKOUTS[type];
-  const dk=todayKey(dateForWeekday(dayIdx));
-  const dateLabel=dateForWeekday(dayIdx).toLocaleDateString(undefined,{day:'numeric', month:'long'});
+  const dk=todayKey(dayDate(dayIdx));
+  const dateLabel=dayDate(dayIdx).toLocaleDateString(undefined,{day:'numeric', month:'long'});
   const cu=dayCustom(dayIdx);
   const hasCustom = reset || cu.add.length>0 || cu.remove.length>0 || Object.keys(cu.swap).length>0;
   const jumpBtn = isRealToday? '' : `<button class="jumpbtn" type="button" id="jumptoday">Jump to today →</button>`;
@@ -3268,13 +3296,14 @@ function renderToday(){
   const headerName = isFlare ? 'Spine Reset' : isCustomSession? 'Custom Session' : (type==='rest'? 'Rest Day' : wo.name);
   DAY={idx:dayIdx, dk, list, order:isFlare? list : sectionsOf(list).flatMap(x=>x[1]), real:isRealToday, color:headerColor, reset:!!reset};
   const nameHtml = esc(headerName).replace(' ', ' <span class="accent">')+'</span>';
-  const focusPart = isFlare ? ' · flare-up day, the workout waits' : type!=='rest' ? ' · '+esc(focusOf(wo)) : '';
+  const focusPart = isFlare ? ' · flare-up day, the workout waits' : type!=='rest' && !daily ? ' · '+esc(focusOf(wo)) : '';
   const plain = list.length===0 || isFlare;   // a rest day and the Spine Reset are gentle already: no warm-up, no cool-down
   const warm = plain? [] : flowSteps('warm', type, list), cool = plain? [] : flowSteps('cool', type, list);
-  const estPart = list.length? ` · ≈ ${estMinutes(list, isFlare? 300 : flowSecs(warm)+flowSecs(cool), dk)} min` : '';
-  const sub = `${esc(DAY_NAMES[dayIdx])}${todayPill} · ${dateLabel}${focusPart} · ${list.length} exercise${list.length===1?'':'s'}${estPart}${list.length? ` · <span id="subdone">${doneCountText(dk,list)}</span>`:''}`;
-  const rp = isFlare? null : sameTypeInfo(dayIdx);
-  const ordText = rp ? `<b>${['1st','2nd','3rd'][rp.k-1]||rp.k+'th'} ${esc(STRIP_LABEL[type])} of ${rp.n} this week.</b> ${rp.k>1 ? (rp.same ? `Same list as ${DAY_NAMES[rp.first]}: the second session is on purpose, a muscle is ready again after two to three days.` : `${DAY_NAMES[rp.first]}'s list, with your changes.`) : `It comes round again on ${DAY_NAMES[sched().indexOf(type, dayIdx+1)]}.`}` : '';
+  const timed = daily&&!isFlare? list.filter(id=>!EXR[id].opt) : list, extra=list.filter(id=>!timed.includes(id)).reduce((n,id)=>n+(EXR[id].mins||0),0);
+  const estPart = list.length? ` · ≈ ${estMinutes(timed, isFlare? 300 : flowSecs(warm)+flowSecs(cool), dk)} min${extra? ` + ${extra} optional`:''}` : '';
+  const sub = `${esc(dayLong)}${todayPill} · ${dateLabel}${focusPart} · ${list.length} exercise${list.length===1?'':'s'}${estPart}${list.length? ` · <span id="subdone">${doneCountText(dk,list)}</span>`:''}`;
+  const rp = isFlare||daily? null : sameTypeInfo(dayIdx);
+  const ordText = daily&&!isFlare ? `<b>Version ${wo.daily} today, version ${wo.daily==='A'?'B':'A'} tomorrow.</b> Two sets each, stopping two or three reps early. Sore or tired? Skip a day, it costs you nothing.` : rp ? `<b>${['1st','2nd','3rd'][rp.k-1]||rp.k+'th'} ${esc(STRIP_LABEL[type])} of ${rp.n} this week.</b> ${rp.k>1 ? (rp.same ? `Same list as ${DAY_NAMES[rp.first]}: the second session is on purpose, a muscle is ready again after two to three days.` : `${DAY_NAMES[rp.first]}'s list, with your changes.`) : `It comes round again on ${DAY_NAMES[sched().indexOf(type, dayIdx+1)]}.`}` : '';
   const flareBtn = (type!=='rest' && !isFlare) ? `<button class="flarebtn" type="button" id="flarebtn" title="Replace today's exercises with the Spine Reset">Sore back today? Do the Spine Reset instead</button>` : '';
   const resetDone=CARE[0].ex.filter(id=>progress[todayKey()]&&progress[todayKey()][id]).length, resetN=CARE[0].ex.length;
   const careCta = `
@@ -3290,7 +3319,7 @@ function renderToday(){
         <h2>${isNaturalRest? 'Recover':'Nothing scheduled'}</h2>
         <p>${isNaturalRest
           ? 'No lifting scheduled — muscles grow while they recover, not while they work.'
-          : `You removed every exercise from ${esc(DAY_NAMES[dayIdx])}. Add some below, or reset to the default ${esc(wo.name)}.`}</p>
+          : `You removed every exercise from ${esc(editName(dayIdx))}. Add some below, or reset to the default ${esc(wo.name)}.`}</p>
         ${isNaturalRest? `<ul>
             <li>${place==='gym'? 'Walk 20–30 minutes on the treadmill at an easy pace you could talk through (incline 0–4 %), or outside. Walking is the best everyday medicine for a back that sits all day.' : 'Take a 20–30 minute walk.'}</li>
             <li>Do the <b>Spine Reset</b> from the Back care tab — 15 minutes on the floor is the best thing you can do for a stiff back today.</li>
@@ -3304,7 +3333,7 @@ function renderToday(){
       <div class="restcard" style="border-color:var(--care)">
         <h2>Flare-up day</h2>
         <p>Today is the Spine Reset instead of the workout. Tick the moves as you go; the session counts as done when the list is finished.
-        ${reset? `This is for today only; next ${esc(DAY_NAMES[dayIdx])} the workout is back. Feeling better already? Use the button below the list.` : `Tap <b>Reset ${esc(DAY_NAMES[dayIdx])} to default</b> below to get the workout back.`}</p>
+        ${reset? `This is for today only; ${daily? 'tomorrow' : 'next '+esc(dayLong)} the workout is back. Feeling better already? Use the button below the list.` : `Tap <b>Reset ${esc(editName(dayIdx))} to default</b> below to get the workout back.`}</p>
       </div>
       ${dayListHTML()}
       <div id="summary" class="summary" role="status"></div>`;
@@ -3319,24 +3348,25 @@ function renderToday(){
   }
 
   const dm=listMuscles(list);
-  const setupCard = setupDone? '' : `
-    <div class="setupcard" id="setupcard"><div><b>Make this yours.</b> Tell the app what hurts and which machines your gym has. Every day then picks exercises that fit. It takes a minute.</div>
-      <button class="carebtn" type="button" data-goto="setup">Open My setup →</button></div>`;
+  const other = doneElsewhere(dayIdx)? otherList(dayIdx) : null, otherType = other===null? '' : effectiveList(other).type;
+  const doneNote = other===null? '' : `
+    <p class="donenote">✓ ${daily? `<b>${esc(otherType==='rest'? 'Your own session' : WORKOUTS[otherType].name)}</b> from the week plan is done today. One workout a day is enough.`
+      : `<b>Daily full body</b> is done. It counts as ${isRealToday? "today's" : "this day's"} workout, so this one can wait.`}</p>`;
   root.innerHTML=`
     <div class="dayhead withmap" style="--tc:var(${headerColor})">
       <div class="dh-t"><h1>${nameHtml}</h1>
       <div class="sub">${sub}${jumpBtn}</div>
       ${ordText? `<div class="sub ord">${ordText}</div>`:''}
       ${flareBtn? `<div class="sub">${flareBtn}</div>`:''}</div>
-      ${list.length? `<div class="dh-side">${ringHTML('daypct', dayFrac(dayIdx), 'Done')}${muscleMapHTML(dm.p, dm.s, isFlare?'Targets':'Today')}</div>` : ''}
+      ${list.length? `<div class="dh-side">${ringHTML('daypct', ringFrac(dayIdx), 'Done')}${muscleMapHTML(dm.p, dm.s, isFlare?'Targets':'Today')}</div>` : ''}
     </div>
     <div class="asana-slot" data-asana="${dk}"${isRealToday?' data-now="1"':''}></div>
-    ${setupCard}
+    ${doneNote}
     ${isRealToday && list.length && !isFlare? checkinHTML(dk) : ''}
     ${bodyHtml}
-    ${hasCustom? `<p class="wk-note"><button class="resetbtn" type="button" id="resetday">${reset? 'Back to the workout' : `Reset ${esc(DAY_NAMES[dayIdx])} to default`}</button></p>`:''}
+    ${hasCustom? `<p class="wk-note"><button class="resetbtn" type="button" id="resetday">${reset? 'Back to the workout' : `Reset ${esc(editName(dayIdx))} to default`}</button></p>`:''}
     ${reset? '' : `<details class="pickwrap" id="pickwrap"${pickerOpen?' open':''}><summary>${type==='rest'&&!list.length? 'Train anyway — add exercises' : 'Add an exercise'}</summary>${pickerHTML(dayIdx, list)}</details>`}
-    <p class="wk-note"><button class="linkbtn" type="button" data-goto="week">Change or move this day's workout →</button></p>`;
+    ${daily? '' : `<p class="wk-note"><button class="linkbtn" type="button" data-goto="week">Change or move this day's workout →</button></p>`}`;
   root.querySelectorAll('.exlist').forEach(x=>mountAnims(x, true)); mountAnims(root);   // the warm-up and cool-down figures wait until they scroll into view
   mountFlow(root, 'warm', warm, dk); mountFlow(root, 'cool', cool, dk);
 
@@ -3358,10 +3388,9 @@ function renderToday(){
 }
 
 let dayEdit=null;
-function weekStreak(){ // consecutive scheduled sessions completed, counting back from the last scheduled day (today does not break it)
+function weekStreak(){ // finished workouts counting back from today; a planned day left out ends it, a rest day or today does not
   let n=0; const now=new Date();
-  for(let i=0;i<180;i++){ const d=new Date(now); d.setDate(now.getDate()-i); const list=effectiveList(weekdayIdx(d)).list; if(!list.length) continue;
-    if(complete[todayKey(d)]) n++; else if(i===0) continue; else break; }
+  for(let i=0;i<180;i++){ const d=new Date(now); d.setDate(now.getDate()-i); if(complete[todayKey(d)]) n++; else if(i===0 || !effectiveList(weekdayIdx(d)).list.length) continue; else break; }
   return n;
 }
 function renderWeek(){
@@ -3370,7 +3399,7 @@ function renderWeek(){
   const days=week.map((t,i)=>({t, i, list:effectiveList(i).list, dk:todayKey(dateForWeekday(i))}));
   const sessions=days.filter(d=>d.list.length).length;
   const doneDays=days.filter(d=>d.list.length && complete[d.dk]);
-  const trained=[]; doneDays.forEach(d=>trained.push(...d.list)); const tm=listMuscles(trained); const streak=weekStreak();
+  const trained=[]; days.filter(d=>complete[d.dk]).forEach(d=>trained.push(...(doneElsewhere(d.i)? effectiveList(otherList(d.i)).list : d.list))); const tm=listMuscles(trained); const streak=weekStreak();
   root.innerHTML=`
     <div class="dayhead withmap">
       <div class="dh-t"><h1>Week <span class="accent">Plan</span></h1>
@@ -3388,7 +3417,7 @@ function renderWeek(){
     </div>
     <div class="weekgrid">
       ${days.map(({t,i,list,dk})=>{
-        const wo=WORKOUTS[t]; const isToday=i===wd; const isDone=list.length>0&&complete[dk]; const cu=dayCustom(i);
+        const wo=WORKOUTS[t]; const isToday=i===wd; const isDone=!!complete[dk]; const cu=dayCustom(i);
         const edited=cu.add.length||cu.remove.length||Object.keys(cu.swap).length;
         const isFlare=isReset(list); const custom=t==='rest'&&list.length>0;
         const color=isFlare?'--care':custom?'--core':wo.c;
@@ -3397,11 +3426,12 @@ function renderWeek(){
           <h3><span class="dot"></span><button type="button" class="wkgo" data-day="${i}" aria-label="Open ${DAY_NAMES[i]}: ${escA(isFlare?'Spine Reset':custom?'Custom session':t==='rest'?'Rest':wo.name)}${isDone?', done':''}${isToday?', today':''}">${DAY_NAMES[i]}</button>${isDone?' <span class="wkdone">✓</span>':''}${isToday?' · today':''}${list.length?mmMini(listMuscles(list)):''}</h3>
           <div class="focus">${title}</div>
           ${list.length?'<ul>'+list.map(id=>'<li>'+esc(EXR[id].name)+(baseList(t).includes(id)?'':' <span class="added" title="not in the base plan">+</span>')+'</li>').join('')+'</ul>':''}
+          ${doneElsewhere(i)?'<div class="edited">✓ Daily full body</div>':''}
           ${edited?'<div class="edited">edited · reset from the Today tab</div>':''}
           ${list.length? `<span class="chipbar"><i style="width:${pct(dayFrac(i))}%"></i></span>`:''}
           <div data-asana="${dk}"></div>
           <details class="dayedit"${dayEdit===i?' open':''}><summary>Change or move</summary>
-            <label>Workout <select class="daysel">${Object.keys(WORKOUTS).map(x=>`<option value="${x}"${x===t?' selected':''}>${esc(WORKOUTS[x].name)}</option>`).join('')}</select></label>
+            <label>Workout <select class="daysel">${Object.keys(WORKOUTS).filter(x=>!WORKOUTS[x].daily).map(x=>`<option value="${x}"${x===t?' selected':''}>${esc(WORKOUTS[x].name)}</option>`).join('')}</select></label>
             <label>Trade places with <select class="daymove"><option value="">choose a day</option>${week.map((x,j)=>j===i?'':`<option value="${j}">${DAY_NAMES[j]} (${esc(STRIP_LABEL[x])})</option>`).join('')}</select></label>
           </details>
         </div>`;
@@ -3470,7 +3500,7 @@ function foldify(box, tag, firstOpen){ if(!box) return; const kids=[...box.child
     else if(d){ if(el.matches('.fine,.wk-note')) keep.push(el); else d.appendChild(el); } });
   keep.forEach(el=>box.appendChild(el)); }
 
-/* ---------- My setup: body switches, equipment, plan ---------- */
+/* ---------- My setup: body switches, missing machines, bench at home, plan ---------- */
 function fillTallyActs(){ const sel=document.getElementById('tallyact'); if(!sel) return; const acts=(tallyActs||[]).slice();
   if(links.tally && !acts.some(a=>a[0]===links.tally)) acts.unshift([links.tally, links.tally==='seed-dumbbell'? 'Dumbbells' : 'the activity you chose']);
   sel.innerHTML=[...acts, ['','Do not tick anything']].map(([id,n])=>`<option value="${escA(id)}"${id===links.tally?' selected':''}>${esc(n)}</option>`).join('');
@@ -3481,7 +3511,7 @@ function renderSetup(){
   root.innerHTML=`
     <div class="dayhead">
       <h1>My <span class="accent">Setup</span></h1>
-      <div class="sub">Every day of every plan is filled from these choices. Change them any time.</div>
+      <div class="sub">Nothing here is required. The workouts are filled from these choices; change them any time.</div>
     </div>
     <div class="setup">
       <section class="sbox"><h2>My body</h2>
@@ -3490,8 +3520,10 @@ function renderSetup(){
         <p class="fine">These switches choose exercises; they do not diagnose anything. Back pain that walking or bumps set off, and that has lasted more than a few weeks, deserves one visit to a physiotherapist or doctor.</p>
       </section>
       <section class="sbox"><h2>Machines at my gym</h2>
-        <p class="gsub">Tick what is really there. A machine you tick takes its place in the plan; without it the cable, bench or dumbbell version is used.</p>
-        <div class="kitgrid">${KIT_GYM.map(k=>`<label class="srow"><input type="checkbox" data-kit="${k.id}"${kit.gym.includes(k.id)?' checked':''}><span>${esc(k.name)}</span></label>`).join('')}</div>
+        <p class="gsub">All of them are taken to be there. For one day, <b>Swap</b> on the card is enough.</p>
+        <details class="misskit"><summary>A machine is missing at my gym?</summary>
+        <p class="gsub">Untick it, and every workout uses the cable, bench or dumbbell version instead.</p>
+        <div class="kitgrid">${KIT_GYM.map(k=>`<label class="srow"><input type="checkbox" data-kit="${k.id}"${kit.gym.includes(k.id)?' checked':''}><span>${esc(k.name)}</span></label>`).join('')}</div></details>
       </section>
       <section class="sbox"><h2>Bench at home</h2>
         <p class="gsub">Dumbbells and the floor are assumed. A bench adds presses, the hip thrust and, if it tilts, the chest-supported row.</p>
@@ -3571,7 +3603,7 @@ function renderProgress(){
     <div class="pgtiles">
       <div class="pgtile"><span>Workouts, last 4 weeks</span><b>${w1}</b><small>${w0} in the 4 weeks before</small></div>
       <div class="pgtile"><span>Sets, last 4 weeks</span><b>${sets}</b><small>counted from the set buttons</small></div>
-      <div class="pgtile"><span>Streak</span><b>${streak}</b><small>planned sessions in a row</small></div>
+      <div class="pgtile"><span>Streak</span><b>${streak}</b><small>without missing a planned day</small></div>
     </div>
     <section class="sbox pg"><h2>Days you trained</h2>
       <p class="readout" id="pgday" role="status">${say(days.find(x=>x.dk===today))}</p>
@@ -3627,9 +3659,19 @@ function renderGuide(){
       <p>Pick one on the Week tab. <b>Swapping varieties:</b> any exercise can be replaced by another from the same muscle
       group with the <b>Swap</b> button on its card, same sets and reps. Rotate varieties every 4–6 weeks to keep progressing.</p>
 
+      <h2>Daily full body</h2>
+      <p>The <b>Daily full body</b> tab is one ready-made workout for any day, whatever plan you follow. It has two versions that take turns by the date.
+      <b>Version A</b>: leg press, chest press, pulldown, leg curl, shoulder press, curls, Pallof press, side plank. <b>Version B</b>: hip thrust, row, pec deck, leg
+      extension, rear delts, triceps, a weighted curl-up, bird dog. Each covers the whole body in about 40 minutes, and at the gym no exercise comes two days running.</p>
+      <ul>
+        <li><b>Why only two sets?</b> The usual advice is about 48 hours between hard sessions for the same muscle. Training daily works while every session stays easy enough to repeat: two sets, two or three reps left in reserve.</li>
+        <li><b>Skip a day whenever you are sore or tired.</b> It costs you nothing. After six days in a row the page offers a light day by itself. In your first weeks, every other day is plenty.</li>
+        <li><b>It counts as the day's workout</b>, on rest days too, so there is no need to do the Today list as well. Swap, Remove, Add and Adjust work as on Today, and version A and B each keep their own changes.</li>
+      </ul>
+
       <h2>Training at the gym</h2>
       <p>The <b>Gym / Home</b> buttons above the week switch every plan between the apartment gym and the dumbbells at home. The plan
-      and its days stay the same: Gym fills each day with the machines, cables and bench you ticked on <b>My setup</b>, Home with dumbbells, the floor and your bench if you have one. Each
+      and its days stay the same: Gym fills each day with machines, cables and the bench (say on <b>My setup</b> if one is missing), Home with dumbbells, the floor and your bench if you have one. Each
       place keeps its own day edits (Remove, Swap, Add), and your ticks and weight logs carry over. On a day you can't get to the gym, tap Home.</p>
       <p><b>Starting from no exercise, with a back that is sore from sitting:</b></p>
       <ul>
@@ -3718,17 +3760,18 @@ function renderGuide(){
 
 function renderPlanBar(){
   const bar=document.getElementById('planbar'); if(!bar) return;
-  bar.innerHTML=`<span class="lab">At</span>${PLACES.map(p=>`<button type="button" class="pbtn" data-place="${p}" aria-pressed="${place===p}" title="${p==='gym'?'Train at the apartment gym: bench, cables, machines, barbell':'Train with the dumbbells at home'}">${PLACE_LABEL[p]}</button>`).join('')}<span class="gap" aria-hidden="true"></span><span class="lab">Plan</span>${Object.keys(SCHEDULES).map(m=>`<button type="button" class="pbtn" data-mode="${m}" aria-pressed="${mode===m}" title="${escA(MODE_LABELS[m])}">${esc(MODE_SHORT[m])}</button>`).join('')}<button type="button" class="pbtn more" data-goto="week">what they mean →</button>`;
+  bar.innerHTML=`<span class="lab">At</span>${PLACES.map(p=>`<button type="button" class="pbtn" data-place="${p}" aria-pressed="${place===p}" title="${p==='gym'?'Train at the apartment gym: bench, cables, machines, barbell':'Train with the dumbbells at home'}">${PLACE_LABEL[p]}</button>`).join('')}${daily? '' : `<span class="gap" aria-hidden="true"></span><span class="lab">Plan</span>${Object.keys(SCHEDULES).map(m=>`<button type="button" class="pbtn" data-mode="${m}" aria-pressed="${mode===m}" title="${escA(MODE_LABELS[m])}">${esc(MODE_SHORT[m])}</button>`).join('')}<button type="button" class="pbtn more" data-goto="week">what they mean →</button>`}`;
   bar.querySelectorAll('.pbtn[data-mode]').forEach(b=>b.addEventListener('click', ()=>setMode(b.getAttribute('data-mode'))));
   bar.querySelectorAll('.pbtn[data-place]').forEach(b=>b.addEventListener('click', ()=>setPlace(b.getAttribute('data-place'))));
   bar.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click', ()=>showView(b.getAttribute('data-goto'))));
 }
 function renderStrip(){
   const strip=document.getElementById('weekstrip');
+  strip.hidden=daily; if(daily){ renderPlanBar(); return; }        // the daily tab is about today, whatever the plan
   const wd=weekdayIdx(); const week=sched();
   strip.innerHTML=week.map((t,i)=>{
     const list=effectiveList(i).list;
-    const isDone=list.length>0&&complete[todayKey(dateForWeekday(i))], part=list.length&&!isDone? pct(dayFrac(i)) : 0;
+    const isDone=!!complete[todayKey(dateForWeekday(i))], part=list.length&&!isDone? pct(dayFrac(i)) : 0;
     const n=week.filter(x=>x===t).length, k=week.slice(0,i+1).filter(x=>x===t).length, rep=t!=='rest'&&n>1;
     const cls=[i===wd?'today':'', i===selectedDay?'selected':''].filter(Boolean).join(' ');
     return `<button class="daychip ${cls}" type="button" style="--tc:var(${WORKOUTS[t].c})" data-day="${i}"${i===selectedDay?' aria-current="true"':''} aria-label="${DAY_NAMES[i]}: ${STRIP_LABEL[t]}${rep?' '+k+' of '+n:''}${isDone?', done':part?`, ${part}% done`:''}${i===wd?', today':''}${i===selectedDay?', selected':''}">
@@ -3751,7 +3794,10 @@ function showView(v){
   if(!rendered.has(v)){ rendered.add(v); try{ if(v==='library') renderLibrary(); else if(v==='care') renderCare(); else if(v==='dos') renderDos(); }catch(e){ console.error(e); } }
   /* Today, Week and Back care all read live tick data, so they are rebuilt on entry rather than
      left as they were on first visit. All exercises and Do & Don't are static once rendered. */
-  try{ if(v==='today') safeRenderToday(); else if(v==='week') renderWeek(); else if(v==='care') renderCare(); else if(v==='setup') renderSetup(); else if(v==='progress') document.getElementById('view-progress').innerHTML=''; }catch(e){ console.error(e); }
+  const was=daily; daily=v==='full'; if(daily!==was){ openCard=undefined; foldedCards.clear(); checkEdit=false; renderStrip(); }
+  document.getElementById(daily? 'view-today' : 'view-full').innerHTML='';       // both draw the same parts, so only one is on the page
+  if(v==='today'||daily) sSet('dd-home', v);                                       // the page opens on the one you used last, on this device
+  try{ if(v==='today'||daily) safeRenderToday(); else if(v==='week') renderWeek(); else if(v==='care') renderCare(); else if(v==='setup') renderSetup(); else if(v==='progress') document.getElementById('view-progress').innerHTML=''; }catch(e){ console.error(e); }
   views.forEach(name=>{ document.getElementById('view-'+name).hidden=(name!==v); });
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected', t.getAttribute('data-view')===v?'true':'false'));
   const tb=document.querySelector('.tab[data-view="'+v+'"]'), nv=tb.parentElement; nv.scrollLeft=Math.max(0, tb.offsetLeft-nv.offsetLeft-(nv.clientWidth-tb.offsetWidth)/2);   // one row on a phone
@@ -3861,7 +3907,7 @@ document.querySelectorAll('.tbtn[data-sec]').forEach(btn=>{
 document.getElementById('tstop').addEventListener('click',()=>{ stopTimer(); stopRinging(); wake(false); clearOver(); });
 /* keep the page content clear of the fixed bar whatever height it wraps to, and show the bar on any tab while a rest is running */
 function setBarPadding(){ const bar=document.getElementById('timerbar'); const h=bar.style.display==='none'? 0 : bar.offsetHeight; document.body.style.paddingBottom=(h? h+16 : 24)+'px'; document.documentElement.style.setProperty('--barh', h+'px'); }
-function updateBar(){ const bar=document.getElementById('timerbar'); bar.style.display=(currentView==='today'||timerInt||barOver)?'':'none'; setBarPadding(); }
+function updateBar(){ const bar=document.getElementById('timerbar'); bar.style.display=(currentView==='today'||currentView==='full'||timerInt||barOver)?'':'none'; setBarPadding(); }
 if('ResizeObserver' in window){ new ResizeObserver(()=>setBarPadding()).observe(document.getElementById('timerbar')); }
 document.addEventListener('focusin', e=>{ if(IS_MOBILE && e.target.classList && e.target.classList.contains('loginp')) document.getElementById('timerbar').classList.add('typing'); });
 document.addEventListener('focusout', e=>{ if(e.target.classList && e.target.classList.contains('loginp')) document.getElementById('timerbar').classList.remove('typing'); });
@@ -3979,8 +4025,8 @@ function renderCare(){
     CARE.forEach(r=>{ const el=root.querySelector(`[data-rdone="${r.id}"]`); if(!el) return;
       const n=r.ex.filter(id=>progress[dk]&&progress[dk][id]).length; el.textContent = n? `${n} of ${r.ex.length} done today` : ''; });
     /* the Spine Reset can BE today's session (flare-up day), and Legs + Core shares side plank and
-       dead bug with the Big 3, so a tick here can finish or un-finish the day */
-    for(let i=0;i<7;i++) recomputeComplete(i);
+       dead bug with the Big 3, so a tick here can finish or un-finish today. Other days are not judged again. */
+    recomputeComplete(weekdayIdx());
     renderStrip();
   });
   mountCardExtras(root, dk);
@@ -4029,7 +4075,7 @@ document.getElementById('standdone').addEventListener('click', ()=>{
 document.getElementById('standoff').addEventListener('click', ()=>{ stopRinging(); standStart(0); });
 
 /* ---------- boot ---------- */
-renderStrip(); renderToday(); renderWeek(); renderLibrary(); renderGuide(); renderCare(); showView('today');
+renderStrip(); renderToday(); renderWeek(); renderLibrary(); renderGuide(); renderCare(); showView(sGet('dd-home','today')==='full'? 'full' : 'today');
 if(standEvery) applyStand(standEvery, false);
 resumeRest();
 /* A tab left open past midnight must not write ticks to yesterday: re-render when the date changes. */

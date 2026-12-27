@@ -179,14 +179,14 @@ old_store = dj[dj.index('/* ---------- storage (safe) ---------- */'):dj.index('
 dj = dj.replace(old_store, r"""/* ---------- storage: one JSON file in Google Drive, cached in this browser ---------- */
 function sGet(k, fb){ try{ const v = localStorage.getItem(k); return v===null? fb : JSON.parse(v); }catch(e){ return fb; } }
 function sSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
-let mode='ppl6', place='gym', body=cleanBody(null), kit=cleanKit(null), setupDone=false, progress={}, complete={}, customEx={}, logs={}, standEvery=0, setsBy={}, cfg={}, dayPlans={}, checks={}, links=cleanLinks(null);
+let mode='ppl6', place='gym', body=cleanBody(null), kit=cleanKit(null), progress={}, complete={}, customEx={}, logs={}, standEvery=0, setsBy={}, cfg={}, dayPlans={}, checks={}, links=cleanLinks(null);
 const STORE = DriveStore.open({file:'dumbbell-dojo.json', cacheKey:'dd.doc', empty:()=>({v:1, app:'dumbbell-dojo', items:{}}),
   onStatus:st=>{ if(BOOTED && st.state==='saved') linkSoon(400); },
   onChange:(doc, src)=>{ const prevStand=standEvery; hydrate(); if(src==='remote' && BOOTED){ rendered.delete('library'); renderStrip(); safeRenderToday(); renderWeek(); renderCare(); if(currentView==='setup') renderSetup(); else if(currentView==='progress') renderProgress(); else if(currentView==='library'){ rendered.add('library'); renderLibrary(); } if(standEvery!==prevStand) applyStand(standEvery, true); } }});
 let BOOTED=false;
 function itemVal(k, fb){ const it=STORE.doc.items[k]; return (it && !it.deleted && it.v!==undefined) ? it.v : fb; }
 function collect(prefix){ const out={}; Object.keys(STORE.doc.items).forEach(k=>{ if(k.startsWith(prefix)){ const it=STORE.doc.items[k]; if(it && !it.deleted && it.v!==undefined) out[k.slice(prefix.length)]=it.v; } }); return out; }
-function hydrate(){ mode=itemVal('mode','ppl6'); if(!SCHEDULES[mode]) mode='ppl6'; place=itemVal('place','gym'); if(!PLACES.includes(place)) place='gym'; const bo=itemVal('body',null), ki=itemVal('kit',null); body=cleanBody(bo); kit=cleanKit(ki); setupDone=!!(bo||ki); progress=cleanProgress(collect('progress:')); complete=collect('complete:'); customEx=cleanCustom(collect('customex:')); logs=cleanLogs(collect('log:')); setsBy=cleanSets(collect('sets:')); cfg=cleanCfg(collect('cfg:')); dayPlans=cleanDays(collect('days:')); checks=cleanChecks(collect('check:')); links=cleanLinks(itemVal('links',null)); const st=+itemVal('stand',0); standEvery=[0,30,45,60].includes(st)? st : 0; }
+function hydrate(){ mode=itemVal('mode','ppl6'); if(!SCHEDULES[mode]) mode='ppl6'; place=itemVal('place','gym'); if(!PLACES.includes(place)) place='gym'; body=cleanBody(itemVal('body',null)); kit=cleanKit(itemVal('kit',null)); progress=cleanProgress(collect('progress:')); complete=collect('complete:'); customEx=cleanCustom(collect('customex:')); logs=cleanLogs(collect('log:')); setsBy=cleanSets(collect('sets:')); cfg=cleanCfg(collect('cfg:')); dayPlans=cleanDays(collect('days:')); checks=cleanChecks(collect('check:')); links=cleanLinks(itemVal('links',null)); const st=+itemVal('stand',0); standEvery=[0,30,45,60].includes(st)? st : 0; }
 function saveKey(k, v){ STORE.mutate(d=>{ d.items[k] = (v===undefined||v===null) ? {id:k, deleted:true, updatedAt:Date.now()} : {id:k, v:v, updatedAt:Date.now()}; }); }
 /* Backups. A v2 file carries every item with its timestamp and its tombstones, so a merge can keep whichever side is newer;
    a v1 file (mode, progress, log, ...) is stamped with its export date. how='merge' keeps the newer of file and Drive per key;
@@ -233,8 +233,8 @@ hydrate();
 """)
 # persistence seams: the source keeps localStorage, the site writes one Drive item per key
 dj = rep(dj, "function saveCustom(idx){ sSet('dd-customex', customEx); }", "function saveCustom(idx){ const k=editKey(idx); saveKey('customex:'+k, customEx[k]||null); }")
-dj = rep(dj, "function persistBody(){ setupDone=true; sSet('dd-body', body); }", "function persistBody(){ setupDone=true; saveKey('body', body); }")
-dj = rep(dj, "function persistKit(){ setupDone=true; sSet('dd-kit', kit); }", "function persistKit(){ setupDone=true; saveKey('kit', kit); }")
+dj = rep(dj, "function persistBody(){ sSet('dd-body', body); }", "function persistBody(){ saveKey('body', body); }")
+dj = rep(dj, "function persistKit(){ sSet('dd-kit', kit); }", "function persistKit(){ saveKey('kit', kit); }")
 dj = rep(dj, "function persistProgress(dk){ sSet('dd-progress',progress); }", "function persistProgress(dk){ saveKey('progress:'+dk, progress[dk]||null); }")
 dj = rep(dj, "function persistComplete(dk){ sSet('dd-complete',complete); }", "function persistComplete(dk){ saveKey('complete:'+dk, complete[dk]||null); }")
 dj = rep(dj, "function persistLog(exId){ sSet('dd-log',logs); }", "function persistLog(exId){ saveKey('log:'+exId, logs[exId]||null); }")
@@ -279,7 +279,7 @@ dj = rep(dj, "  foldify(root.querySelector('.guide'), 'guide:', true);\n}\n\nfun
   function afterImport(r, how){
     if(r.err){ msg.textContent = r.err==='not-json' ? 'That file is not JSON.' : r.err==='not-dojo' ? (r.app? 'That is the '+r.app+' file, not a Dumbbell Dojo backup. Nothing imported.' : 'That is not a Dumbbell Dojo backup. Nothing imported.')
       : 'That backup holds no usable records.'; return; }   // nothing was written, so change nothing on screen
-    hydrate(); for(let i=0;i<7;i++) recomputeComplete(i); renderStrip(); safeRenderToday(); renderWeek(); renderCare(); applyStand(standEvery, true);
+    hydrate(); recheckAhead(); renderStrip(); safeRenderToday(); renderWeek(); renderCare(); applyStand(standEvery, true);
     msg.textContent = how==='replace' ? `Replaced: ${r.n} record${r.n===1?'':'s'} restored, ${r.removed} removed.` : `Merged: ${r.n} newer record${r.n===1?'':'s'} taken from the file, ${r.kept} kept because Drive was newer.`; }
   function readFile(f, cb){ const rd=new FileReader(); rd.onload=()=>{ let o=null; try{ o=JSON.parse(rd.result); }catch(e){ cb({err:'not-json'}); return; } cb(null, o); }; rd.readAsText(f); }
   const im=document.getElementById('ddImport'), rp=document.getElementById('ddReplace');
@@ -296,10 +296,10 @@ dj = rep(dj, "  foldify(root.querySelector('.guide'), 'guide:', true);\n}\n\nfun
 }
 
 function renderPlanBar(){""")
-dj = rep(dj, "/* ---------- boot ---------- */\nrenderStrip(); renderToday(); renderWeek(); renderLibrary(); renderGuide(); renderCare(); showView('today');",
-         "/* ---------- boot ---------- */\nDriveStore.mountStatus(document.getElementById('sync'), STORE);\n[renderStrip, renderWeek, renderGuide].forEach(f=>{ try{ f(); }catch(e){ console.error(e); } }); showView('today'); BOOTED=true;")
+dj = rep(dj, "/* ---------- boot ---------- */\nrenderStrip(); renderToday(); renderWeek(); renderLibrary(); renderGuide(); renderCare(); showView(sGet('dd-home','today')==='full'? 'full' : 'today');",
+         "/* ---------- boot ---------- */\nDriveStore.mountStatus(document.getElementById('sync'), STORE);\n[renderStrip, renderWeek, renderGuide].forEach(f=>{ try{ f(); }catch(e){ console.error(e); } }); showView(sGet('dd-home','today')==='full'? 'full' : 'today'); BOOTED=true;")
 chk = dj
-for ok in ["sSet('dd-vol'", "sSet('dd-more:'", "sSet('dd-warm'", "sSet('dd-cool'", "sSet('dd-standnext'", "sSet('dd-silentring'", "sSet('dd-cards'", "sSet('dd-fold:'", "sSet('dd-tallyq'"]:
+for ok in ["sSet('dd-vol'", "sSet('dd-more:'", "sSet('dd-warm'", "sSet('dd-cool'", "sSet('dd-standnext'", "sSet('dd-silentring'", "sSet('dd-cards'", "sSet('dd-fold:'", "sSet('dd-tallyq'", "sSet('dd-home'"]:
     chk = chk.replace(ok, '')
 assert "sSet('dd-" not in chk, 'stale sSet'
 wr('docs/dumbbell-dojo.html', dj)

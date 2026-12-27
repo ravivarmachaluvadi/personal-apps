@@ -12,7 +12,7 @@ that device keeps its data only in its own browser (the header then says *change
 |---|---|---|
 | Keycap Atlas | `docs/keycap-atlas.html` | `keycap-atlas.json` — shortcuts and commands, by app and OS |
 | Strongroom | `docs/strongroom.html` | `strongroom-vault.json` — password vault, ciphertext only |
-| Dumbbell Dojo | `docs/dumbbell-dojo.html` | `dumbbell-dojo.json` — ticks (timestamps), weight logs, sets, plan choice, My setup (body switches, equipment), day edits, check-ins, links; also ticks one activity in `tally-board.json` |
+| Dumbbell Dojo | `docs/dumbbell-dojo.html` | `dumbbell-dojo.json` — ticks (timestamps), weight logs, sets, plan choice, My setup (body switches, missing machines), day edits, check-ins, links; also ticks one activity in `tally-board.json` |
 | Tally Board | `docs/tally-board.html` | `tally-board.json` — activities, session log, plans, milestones, notes |
 | Spine Bell | `docs/spine-bell.html` | `spine-bell.json` — per-device counters and the daily diary |
 | Event Log | `docs/event-log.html` | `event-log.json` — event types, one-off and repeating events, settings |
@@ -516,11 +516,20 @@ all three.
   twice a week) is the default; `ul4` is the 4-day Upper / Lower plan for sport or flare-up weeks; `full3` is a real full-body A / B / C;
   `bro5` is the six-session body-part split; `back5` (Strong Back, added 2026-12-26) is three full-body days, two short core and
   easy-cardio days and two rests, recommended on My setup but never switched on by the page. The plan bar above the week strip switches between them from the Today tab.
+- **Daily full body** (tab `full`, since 2026-12-27): one workout for any day, in two versions that take turns by the date (`dailyType(date)`:
+  even days since 1970 are `dailyA`, odd ones `dailyB`). Both are ordinary `WORKOUTS` entries with a `daily` letter, kept out of the week
+  editor and `cleanDays`. They share no exercise at the gym and ask for two sets each: `rx` returns `dailySets`, or your own number
+  (`fs` in `cfg:<exercise>`), while the global `daily` is true. A day reference is 0–6 for a weekday of the plan and 10–16 for the daily
+  workout of that weekday (`dayDate`, `dayType`, `otherList`). `renderToday` draws whichever of the two tabs is open into `dayRoot()`, and
+  `showView` empties the other one, so ids such as `#summary` exist once. Edits go to `customex:g7:dailyA` (gym) or `customex:7:dailyA` (home).
+- **A day is complete** when the plan's list *or* the daily one is finished (`recomputeComplete`, `listDone`); a list with only optional cardio
+  left needs a tick of its own. The tab that was not used says so (`doneElsewhere`), Tally Board gets the name of the one that was. After six
+  finished days in a row (`daysInRow`) the check-in offers a light day. The page opens on the training tab used last (`dd-home`, per device).
 - **Day edits** are stored per weekday as `{add, remove, swap}`; Swap keeps the replacement in the original's slot. "Reset Wednesday
   to default" (whichever day it is) undoes them and keeps that day's ticks and logs. "Sore back today" is not a day edit any more: it sets
   `reset` in that date's check-in, so the Spine Reset is there for one date and the workout is back the next week.
 - **Ticks** store a timestamp (not `true`) so the session summary can say how long the session took. Completion is recomputed
-  whenever the list changes (`recomputeComplete`).
+  whenever the list changes (`recomputeComplete`), for today and later days; a tick on Back care re-judges today only.
 - **Backups**: the export is v2 (`items` with timestamps and tombstones). *Merge a backup* keeps whichever is newer per key;
   *Replace everything* makes the file the truth and tombstones what it lacks. Files from the other apps are refused.
 - **Tombstones** in `drive-sync.js` are kept for ten years (`TOMBSTONE_DAYS`), so a device left closed for months cannot resurrect
@@ -560,8 +569,8 @@ all three.
   (`cautions`) and is not on the list yet; a slot with nothing that fits is skipped. So a machine exercise always has its dumbbell or
   floor version behind it. `place` (`gym`, the default, or `home`) decides which equipment counts.
 - **My setup** (keys `body` and `kit`): `BODY` lists the switches and the tags each one leaves out, `TAGS` the tags of each exercise,
-  `SAFER` what a "Not for now" note suggests instead. `KIT_GYM` is the equipment list (`on` = ticked until told otherwise), `KIT_OF` what
-  each exercise needs; at home only a bench counts (`none`, `flat`, `adj`). A tagged exercise leaves the plans but can still be added by
+  `SAFER` what a "Not for now" note suggests instead. `KIT_GYM` is the equipment list, `KIT_OF` what each exercise needs. Every machine is
+  assumed to be there; `kit.no` holds the ones marked missing. The list of ticks that `kit.gym` was before 2026-12-27 is ignored on reading; at home only a bench counts (`none`, `flat`, `adj`). A tagged exercise leaves the plans but can still be added by
   hand (⚠ in Add and Swap). `AVOID` exercises are only shown in All exercises, so they can be recognised. Never rename an id in any of these.
 - **Day edits belong to place, weekday and workout**: `customex:<day>:<workout>` at home, `customex:g<day>:<workout>` at the gym. Records
   from before that (`customex:0`, `customex:g0`) are still read, but only where everything they remove or swap belongs to that workout
