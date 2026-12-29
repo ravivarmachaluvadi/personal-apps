@@ -2705,6 +2705,56 @@ def seq_ids(p):
         if(!out.includes(e.dataset.flEdge))out.push(e.dataset.flEdge);});return out;}""")
 
 
+def pinch(p, steps, x, y):
+    """Two fingers on a Mac's trackpad, as the plugin hands them in: factors, one after the other, around one point."""
+    p.evaluate("([s,x,y])=>{for(const f of s)window.FlowLens.pinch(f,x,y);}", [steps, x, y])
+    p.evaluate("()=>new Promise(d=>requestAnimationFrame(()=>requestAnimationFrame(d)))")
+
+
+def at_point(p, x, y):
+    """What part of the drawing is under a point of the window."""
+    return p.evaluate("""([x,y])=>{const r=document.querySelector('#stage').getBoundingClientRect(),v=document.querySelector('#stage svg').viewBox.baseVal;
+        return [v.x+(x-r.left)/r.width*v.width, v.y+(y-r.top)/r.height*v.height];}""", [x, y])
+
+
+def pinched(p, where):
+    """The IDE hands in a pinch as many small factors; the same two fingers send wheel steps as well."""
+    p.locator('#stage').focus()
+    p.keyboard.press('f')
+    settled(p)
+    b = p.locator('#stage').bounding_box()
+    x, y = b['x'] + b['width'] * 0.3, b['y'] + b['height'] * 0.4   # not the middle
+    z, under = zoom_real(p), at_point(p, x, y)
+    pinch(p, [1.1, 1.05, 1.2], x, y)
+    want, got = z * 1.1 * 1.05 * 1.2, zoom_real(p)
+    check(abs(got - want) < want * 0.01, '%s: a pinch zooms by all its steps together (%.1f%% -> %.1f%%, expected %.1f%%)' % (where, z, got, want))
+    now = at_point(p, x, y)
+    check(abs(now[0] - under[0]) < 1.5 and abs(now[1] - under[1]) < 1.5, '%s: around the fingers, not the middle (%s -> %s)' % (where, under, now))
+    check(zoom_shown(p) == '%d%%' % round(got), '%s: and the zoom bar says so (%s, really %.1f%%)' % (where, zoom_shown(p), got))
+    before = zoom_real(p)
+    p.evaluate("""([x,y])=>{window.FlowLens.pinch(1.0001,x,y);document.querySelector('#stage').dispatchEvent(
+        new WheelEvent('wheel',{deltaY:-300,clientX:x,clientY:y,bubbles:true,cancelable:true}));}""", [x, y])
+    pinch(p, [], x, y)
+    check(abs(zoom_real(p) - before) < before * 0.01, '%s: the wheel steps of the same fingers don\'t zoom on top (%.1f%% -> %.1f%%)' % (where, before, zoom_real(p)))
+    p.wait_for_timeout(400)
+    p.mouse.move(x, y)
+    p.mouse.wheel(0, -300)
+    settled(p)
+    check(zoom_real(p) > before * 1.2, '%s: after the pinch the wheel zooms again (%.1f%% -> %.1f%%)' % (where, before, zoom_real(p)))
+    pinch(p, [1.5] * 40, x, y)
+    check(abs(zoom_real(p) - 800) < 1, '%s: a pinch stops at 800%% (%.1f%%)' % (where, zoom_real(p)))
+    pinch(p, [0.5], x, y)
+    check(abs(zoom_real(p) - 400) < 1, '%s: and turning round counts at once, not after what was too much (%.1f%%)' % (where, zoom_real(p)))
+    pinch(p, [0.5] * 40, x, y)
+    check(abs(zoom_real(p) - 2) < 0.1, '%s: inwards it stops at 2%% (%.2f%%)' % (where, zoom_real(p)))
+    pinch(p, [50], x, y)
+    before = view(p)
+    pinch(p, [0, -1, float('nan')], x, y)
+    p.evaluate("()=>{window.FlowLens.pinch(Infinity,5,5);window.FlowLens.pinch();}")
+    pinch(p, [], x, y)
+    check(view(p) == before, '%s: a factor that is no zoom changes nothing (%s -> %s)' % (where, before, view(p)))
+
+
 def embedded(p, where):
     """The checks shared by the served page and the standalone file the plugin carries."""
     hidden = [sel for sel in EMBED_HIDDEN if p.locator(sel).count() and any(p.locator(sel).nth(i).is_visible() for i in range(p.locator(sel).count()))]
@@ -2788,12 +2838,16 @@ def embedded(p, where):
     fl_load(p, RB_FLOW)
     settled(p)
     typed_zoom(p, where)
+    fl_load(p, RB_FLOW)
+    settled(p)
+    pinched(p, where)
 
     p.evaluate("()=>window.FlowLens.theme('light')")
     check(p.evaluate("()=>document.documentElement.getAttribute('data-theme')") == 'light', '%s: theme() follows the IDE\'s theme' % where)
     check(p.evaluate("()=>localStorage.getItem('flowlens.theme')") is None, '%s: without saving it as the page\'s own choice' % where)
     fl_load(p, '')
     check(p.locator('#empty').is_visible() and badges(p) == [], '%s: an empty diagram clears the drawing' % where)
+    pinch(p, [1.2], 50, 50)   # nothing to zoom: s.clean() reports an error of the page
 
 
 def embed(browser, base):

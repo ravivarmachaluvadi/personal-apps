@@ -405,7 +405,7 @@ html[data-embed] #folderBtn,html[data-embed] #reopenBtn,html[data-embed] #pageTh
   var CAP = 500;   /* paths listed at most; a lattice can have millions */
   var FL = window.FlowLens = { lastTraceMs: null, focusSource: null, gliding: false };
   /* ?embed=1: shown inside Review Buddy (an IntelliJ plugin), which hands in each diagram and hears about double-clicks and
-     walk steps through FL.load / select / onOpen / onWalk / theme (set up at the end). Nothing of it changes the page
+     walk steps through FL.load / select / pinch / onOpen / onWalk / theme (set up at the end). Nothing of it changes the page
      without ?embed=1, except that a page that defines window.FLOW_LENS_SOURCE opens that diagram */
   var EMBED = document.documentElement.hasAttribute('data-embed'), HOOK = { open: null, walk: null };
   /* a drawing whose text would show smaller than MIN_TEXT px at Fit opens at READ_TEXT px instead (labels are 14 px) */
@@ -2309,9 +2309,25 @@ html[data-embed] #folderBtn,html[data-embed] #reopenBtn,html[data-embed] #pageTh
   }
   stage.addEventListener('pointerup', pointerEnd);
   stage.addEventListener('pointercancel', pointerEnd);
+  /* a pinch on a Mac's trackpad doesn't reach a page inside IntelliJ; the plugin hands it in as many small factors around
+     a point of the window (FL.pinch). The drawing follows once a frame. The same fingers send wheel steps too, which would
+     zoom on top of it, so the wheel rests until PINCH_REST ms after the last factor */
+  var PINCH_REST = 150, given = null, givenAt = -PINCH_REST;
+  function pinchBy(f, x, y) {
+    if (!CUR || !VS || !(f > 0) || !isFinite(f)) return;
+    givenAt = performance.now();
+    if (given) { given.f *= f; given.x = x; given.y = y; return; }
+    given = { f: f, x: x, y: y };
+    requestAnimationFrame(function () {
+      var g = given, r = stage.getBoundingClientRect();
+      given = null;
+      zoomAt(g.f, g.x - r.left, g.y - r.top);
+    });
+  }
   stage.addEventListener('wheel', function (e) {
     if (!CUR || e.target.closest('#find,#stageTop')) return;
     e.preventDefault();
+    if (performance.now() - givenAt < PINCH_REST) return;
     if (e.target.closest('#minimap')) { zoomCenter(Math.exp(-e.deltaY * (e.deltaMode ? 33 : 1) * 0.0015)); return; }
     var r = stage.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
     zoomAt(Math.exp(-e.deltaY * k * 0.0015), e.clientX - r.left, e.clientY - r.top);
@@ -3046,6 +3062,8 @@ html[data-embed] #folderBtn,html[data-embed] #reopenBtn,html[data-embed] #pageTh
       }
       return false;
     },
+    /* one step of a pinch on a Mac's trackpad: zoom by this factor around a point of the window */
+    pinch: pinchBy,
     onOpen: function (fn) { HOOK.open = typeof fn === 'function' ? fn : null; },
     onWalk: function (fn) { HOOK.walk = typeof fn === 'function' ? fn : null; },
     /* the IDE's light or dark theme, not saved as this device's choice */
