@@ -2493,6 +2493,10 @@ def readable_phone(browser, base):
             inside = mm['x'] >= st['x'] and mm['y'] >= st['y'] and mm['x'] + mm['width'] <= st['x'] + st['width'] and mm['y'] + mm['height'] <= st['y'] + st['height']
             check(apart and inside, 'clear of the zoom bar and inside the drawing (%s, %s)' % (mm, zb))
             check(mm['width'] <= 130, 'and small (%d px wide)' % mm['width'])
+        for w in (260, 300, 330, 331):   # Review Buddy's tool window can be narrower than any phone
+            p.set_viewport_size({'width': w, 'height': 600})
+            zb = p.locator('.zoombar').bounding_box()
+            check(zb['x'] >= 0 and zb['x'] + zb['width'] <= w, 'at %d px the whole zoom bar shows (%s)' % (w, zb))
         s.clean()
     finally:
         s.close()

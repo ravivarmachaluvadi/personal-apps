@@ -256,6 +256,11 @@ html[data-embed] #folderBtn,html[data-embed] #reopenBtn,html[data-embed] #pageTh
   .brand{font-size:0;gap:0;margin-right:0}
   #oneBtn,.zoombar .nlbl{display:none}
 }
+@media (max-width:330px){   /* a tool window as narrow as it gets: the bar takes the whole row, and its buttons share it */
+  .zoombar{left:4px;right:4px;gap:0;justify-content:space-between}
+  .zoombar .btn{flex:0 1 auto;min-width:0;padding:0 4px}
+  #zoomLbl{flex:0 1 48px;min-width:38px}
+}
 </style>
 <script src="vendor/mermaid@12.4.1/mermaid.min.js"></script>
 </head>
